@@ -84,10 +84,13 @@ def leaf():
     for i, (z, width, bow, bend) in enumerate(rows):
         full = min(1, width / .17)
         section = []
-        for x, y, tone in [(1, -.060, .95), (.55, .022, .73), (0, .047, .59),
-                           (-.55, .022, .67), (-1, -.066, 1), (-.18, -.010, .46),
-                           (0, -.067, .99), (.18, -.010, .52)]:
+        margin = .86 if i%2 else .54
+        for x, y, tone in [(1, -.060, margin), (.55, .022, .51), (0, .047, .95),
+                           (-.55, .022, .50), (-1, -.066, margin), (-.24, -.010, .45),
+                           (0, -.067, 1), (.24, -.010, .45)]:
             wave = .045 * (-1)**i if abs(x) == 1 else 0
+            if abs(x) == 1 and i in (2, 4):
+                wave -= .08*x
             section.append(s.point((bend + width*(x + wave), bow + y*(.24+.76*full),
                                     z + .027*x*full), tone - .14*(1-full)))
         if i == 0:
@@ -110,9 +113,11 @@ def sprig():
     for side, prev, length, rise in [(-1, left, .246, .185), (1, right, .354, .326)]:
         for t, radius in [(.13, .038), (.34, .094), (.56, .112), (.79, .075)]:
             section = []
-            for x, y, tone in [(1, -.4, 1), (.43, .54, .74), (-.43, .54, .62),
-                               (-1, -.4, .95), (-.24, -.11, .45), (.08, -.72, .98)]:
+            for x, y, tone in [(1, -.4, .63), (.43, .54, .94), (-.43, .54, .49),
+                               (-1, -.4, .68), (-.24, -.11, .45), (.08, -.72, 1)]:
                 w = radius * rise / .326
+                if abs(x) == 1 and t == .34:
+                    x *= .78
                 section.append(s.point((side*(.020 + (length-.020)*t) + x*w*.72,
                                         .043*sin(pi*t) + y*w*.66,
                                         .12 + t*rise + .032*sin(pi*t) - side*x*w*.67), tone))
@@ -125,16 +130,16 @@ def sprig():
 def petal():
     s = Shape()
     # Two soft lobes with a dipped centre. The outside rolls back at the lip.
-    half = [(0, 0), (.091, .074), (.199, .23), (.276, .434), (.287, .60),
-            (.246, .738), (.151, .8), (.070, .782), (0, .691)]
+    half = [(0, 0), (.092, .088), (.187, .23), (.266, .434), (.287, .60),
+            (.246, .738), (.146, .8), (.070, .771), (0, .638)]
     outline = half + [(-x, z) for x, z in half[-2:0:-1]]
-    edge = [s.point((x, -.13*(x/.29)**2 - .075*((z-.4)/.4)**2, z), .69+.43*z)
+    edge = [s.point((x, -.13*(x/.29)**2 - .075*((z-.4)/.4)**2, z), .46+.64*z)
             for x, z in outline]
     for side in (-1, 1):
-        ring = [s.point((x*.59, .055 + side*.045 - .06*(x/.29)**2, .45+.62*(z-.45)),
-                        (.51 if side < 0 else .66)+.31*z) for x, z in outline[::2]]
+        ring = [s.point((x*.73, .055 + side*.045 - .129*(x/.29)**2, .45+.75*(z-.45)),
+                        .45 if x == 0 else .5+.38*z) for x, z in outline[::2]]
         s.double(ring, edge)
-        s.join(ring, s.pole((0, .111 + side*.048, .416), .45 if side < 0 else .76))
+        s.join(ring, s.pole((0, .111 + side*.048, .416), .45))
     return s
 
 
@@ -150,14 +155,14 @@ def star():
                                      x*sin(a)+z*cos(a)), tone + .07*cos(a)))
         return ring
 
-    edge = contour([(-.14, .24, 0, .61), (-.078, .462, 0, .94), (0, .524, 0, 1),
-                    (.078, .462, 0, .94), (.14, .24, 0, .61)], 0)
+    edge = contour([(-.135, .216, 0, .46), (-.078, .462, 0, .57), (0, .524, 0, .77),
+                    (.078, .462, 0, .54), (.135, .216, 0, .46)], 0)
     for side in (-1, 1):
-        puff = contour([(-.094, .193, .132, .71), (-.059, .361, .109, .89),
-                        (0, .414, .096, .99), (.059, .361, .109, .89),
-                        (.094, .193, .132, .71)], side)
+        puff = contour([(-.096, .166, .116, .46), (-.053, .354, .094, .68),
+                        (0, .428, .114, 1), (.053, .354, .094, .54),
+                        (.096, .166, .116, .46)], side)
         s.join(edge, puff)
-        s.join(puff, s.pole((0, .227*side, 0), .97))
+        s.join(puff, s.pole((0, .227*side, 0), .94))
     s.fit_width(1)
     return s
 
@@ -183,7 +188,8 @@ def rock(outline, depth, slope):
     low = min(v.co.z for v in bm.verts)
     for v in bm.verts:
         x, y, z = v.co
-        s.point((x, y, z), .46+.51*(z-low)/(high-low) + .07*sin(9*x-4*y+3*z))
+        # Dark broken faces below the sunlit cut, with mineral flecks on the bevel.
+        s.point((x, y, z), .34+.59*(z-low)/(high-low) + .17*sin(9*x-4*y+3*z))
     s.faces = [tuple(v.index for v in f.verts) for f in bm.faces]
     bm.free()
     s.fit_width(1)
@@ -193,9 +199,14 @@ def rock(outline, depth, slope):
 def droplet():
     s = Shape()
     prev = s.pole((0, 0, 0), .48)
-    for z, r, tone in [(.047, .171, .55), (.158, .278, .71), (.317, .309, .82),
-                       (.469, .255, .92), (.700, .097, .83)]:
-        ring = s.oval(10, 0, z, r, r, tone)
+    for z, r, tone, x in [(.048, .169, .52, 0), (.168, .275, .56, 0),
+                          (.317, .309, .58, 0), (.508, .245, .53, .015),
+                          (.718, .105, .61, .058)]:
+        ring = s.oval(10, x, z, r, r, tone)
+        # One reflected glint on either side as the drop spins.
+        if z == .508:
+            for i in (2,7):
+                s.tones[ring[i]] = 1
         s.join(prev, ring)
         prev = ring
     s.join(prev, s.pole((.025, 0, 1), 1))
@@ -205,12 +216,13 @@ def droplet():
 def shard():
     s = Shape()
     prev = s.pole((-.065, 0, 0), .62)
-    for z, scale in [(.244, 1), (.789, .81)]:
+    for z, scale in [(.244, 1), (.66, .82), (.789, .81)]:
         ring = []
         for i, r in enumerate([.177, .21, .144, .191, .153, .195]):
             a = i*tau/6 + .23
+            tone = .45+.14*z+.28*(i%2) if z != .66 else .99-.53*(i%2)
             ring.append(s.point((scale*r*cos(a)+.04*z, scale*r*sin(a),
-                                 z+.052*sin(a*2)), .49+.44*z+.11*cos(a*3)))
+                                 z+.052*sin(a*2)), tone))
         s.join(prev, ring)
         prev = ring
     s.join(prev, s.pole((.071, -.035, 1), 1))
@@ -229,13 +241,13 @@ def crown():
             row = []
             for i, h in enumerate(heights):
                 for j in range(3):
-                    t = (0, .337, .663)[j]
+                    t = (0, .259, .741)[j]
                     wave = sin(i*2.38)
-                    lip = .31 + .062*wave if not j else .21+.40*h
+                    lip = .245 + .067*wave if not j else .16+.40*h
                     a = tau*(i + (t if level == 2 else j/3))/bays
                     z = [0, .161 + .024*wave, lip][level]
                     r = [.50, .547, .557 + .266*lip][level] + side*[.052, .035, .017][level]
-                    tone = [.49, .665+.06*cos(i*2), .93 if not j else .77][level]
+                    tone = [.45, .49+.08*cos(i*2), 1 if not j else .92][level]
                     row.append(s.point((r*cos(a), r*sin(a), z), tone+.055*side))
                     s.flow[row[-1]] = [0, .21, (.43 if not j else .62) - side*.013][level]
             if wall:
@@ -257,14 +269,17 @@ def crown():
         across = cos(bend)*out - sin(bend)*up
         size = .054 + .022*(.5+.5*cos(2.7*i))
         centre = out*(.861+.052*sin(2.23*i)) + up*(h-.91*size) + tangent*(.048*cos(i*3))
+        # Give the short jets a rounder head while keeping the outermost spray.
+        if h < .9 and abs(out.x) < .94 and abs(out.y) < .94:
+            size *= 1.36
         neck = []
         for j in range(4):
             u = pi/4+j*pi/2
             neck.append(s.point(centre-axis*(1.34*size) +
-                                size*(.43*cos(u)*across + .64*sin(u)*tangent), .81))
+                                size*(.61*cos(u)*across + .78*sin(u)*tangent), .93))
         s.join(base, neck)
         s.flow.update(dict.fromkeys(neck, .77))
-        for d, r, tone in [(-.79, .645, .68), (0, 1., .89), (.76, .67, .99)]:
+        for d, r, tone in [(-.79, .645, .85), (0, 1., .99), (.76, .67, 1)]:
             bead = []
             for j in range(6):
                 u = pi/6+j*pi/3
@@ -369,8 +384,18 @@ def build(name, shape, limit):
     check_topology(name, bm, limit)
     for face in bm.faces:
         face.smooth = name != "shard"
+    if name.startswith("rock_"):
+        # Broad fractures stay planar. Let only the narrow bevels roll into them.
+        bm.verts.index_update()
+        normals = [sum((f.normal * f.calc_area() for f in v.link_faces), V()).normalized() for v in bm.verts]
     bm.to_mesh(me)
     bm.free()
+    if name.startswith("rock_"):
+        me.update()
+        me.normals_split_custom_set([
+            normals[me.loops[i].vertex_index].lerp(face.normal, .58).normalized()
+            for face in me.polygons for i in face.loop_indices
+        ])
     me.update()
     paint_uvs(me, shape)
     ob = bpy.data.objects.new(name, me)

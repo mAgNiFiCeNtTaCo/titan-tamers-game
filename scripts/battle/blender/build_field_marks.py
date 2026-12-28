@@ -23,7 +23,7 @@ UP = Vector((0, 0, 1))
 FRONT = Vector((0, -1, 0))
 X = Vector((1, 0, 0))
 GOLD = 'ffc24a'
-BLUE = '2864aa'
+BLUE = '133b9b'
 IVORY = 'fff1ce'
 
 
@@ -73,9 +73,34 @@ def openness(tree, p, n):
     return max(.35, min(.35 + 7*max(p.z, 0), 1 - blocked/len(RAYS)))
 
 
+def fewer_sides(rows):
+    """Use fewer radial samples for Shellport's many small shells and knots.
+    Fit each loft back to the same six contact planes before computing normals.
+    """
+    sides = max(map(len,rows))
+    keep = {6:5, 7:5, 8:5, 9:6, 10:6, 11:7, 12:8}.get(sides,sides)
+    if keep == sides:
+        return rows
+    indices = [round(i*sides/keep) for i in range(keep)]
+    reduced = [[Vector(row[i]) for i in indices] if len(row)>1 else [Vector(row[0])] for row in rows]
+    for axis in range(3):
+        values = [p[axis] for row in rows for p in row]
+        samples = [p[axis] for row in reduced for p in row]
+        lo,hi = min(samples),max(samples)
+        if hi > lo:
+            start = min(values)
+            scale = (max(values)-start)/(hi-lo)
+            for row in reduced:
+                for p in row:
+                    p[axis] = start+(p[axis]-lo)*scale
+    return reduced
+
+
 class Piece:
-    def __init__(self, seed):
-        self.rng = random.Random(seed)
+    def __init__(self, place, name):
+        self.rng = random.Random(place+name)
+        self.place = place
+        self.small_sections = place == 'shellport'
         self.bm = bmesh.new()
         self.rgb = self.bm.verts.layers.float_vector.new('paint')
         self.weight = self.bm.verts.layers.float.new('weight')
@@ -85,6 +110,8 @@ class Piece:
         A single vertex row gives a pointed end. Colour can vary along the loft.
         """
         bm = self.bm
+        if self.small_sections:
+            rows = fewer_sides(rows)
         shade = self.rng.uniform(.95,1.04)
         low = min(p[2] for row in rows for p in row)
         high = max(p[2] for row in rows for p in row)
@@ -94,10 +121,15 @@ class Piece:
             for i,p in enumerate(row):
                 v = bm.verts.new(p)
                 x,y,z = p
-                light = .76 + .33*(z-low)/max(.001,high-low) + .04*sin(11*x+8*y+4*z)
+                height = (z-low)/max(.001,high-low)
+                light = .58 + .57*height + .07*sin(11*x+8*y+4*z)
                 light += grain * sin(15*i+1.2*z)
                 base = color(j,i) if callable(color) else color
-                v[self.rgb] = linear(base)*(light*shade)
+                dark, _, bright = base.partition('/')
+                rgb = linear(dark)
+                if bright:
+                    rgb = rgb.lerp(linear(bright),height)
+                v[self.rgb] = rgb*(light*shade)
                 v[self.weight] = weight
                 ring.append(v)
             rings.append(ring)
@@ -206,11 +238,39 @@ def rock(p, at, size, color, profile=BOULDER, n=9, lean=0, slope=.07, angle=0, m
             z = t*(1+slope*(x+.32*y)+.022*noise[i])
             row.append(Vector(at)+rot @ Vector((x*w/2+lean*t,y*d/2,h*z)))
         rows.append(row)
+    # Keep the outline and the contact points. The pebbles under the
+    # fighters repeat five times, so close each foot with a single fan.
+    if profile == CHIP:
+        rows[0] = [Vector(at)]
+    elif profile == COBBLE:
+        # Keep the smooth round underside on the stacked river stones.
+        rows = [rows[0],rows[1],rows[2],rows[3],rows[5]]
     def paint(j,i):
-        if moss and j>=len(rows)-1-(noise[i]>.03) and noise[i]>-.73:
-            return moss
+        if moss and j >= len(rows)-1-(noise[i]>-.46) and noise[i]>-.85:
+            return '155938/91ce39' if moss=='8dae42' else '11544c/65bc53'
+        if profile == FIN:
+            # Chalk bands on the windward edge, ice-blue on the summit.
+            sand = p.place == 'galecrest'
+            if j == 3 or j == 2 and noise[i]>.33:
+                return 'ffdd95' if sand else '8a9ee2'
+            if j == 1:
+                return 'ac6039' if sand else '33296a'
+        if profile == BLOCK:
+            if j == 3 or j == 2 and noise[i]>.52:
+                return '9f4c36' if p.place=='cinder-hollow' else '6550a0'
+            if j == 1:
+                return '311c35'
+        if profile == COBBLE:
+            if j == 3:
+                return '93c8c7' if noise[i]>.05 else '6298a0'
+            if j == 2:
+                return '355379' if color!='98b5b7' else '5594a5'
+        if profile == CHIP and j == 2 and noise[i]>.02:
+            return {'bc9875':'ffcd80','987965':'e28c60','61838e':'62ced1','3c6276':'65b8c9',
+                    'a64d31':'ff9523','d06b36':'ffb32e','453441':'cc4832','352937':'8c3143',
+                    'd8bb8e':'ffcc65','b6916a':'e89150','4b5477':'787de5','65578b':'ba78db'}.get(color,color)
         return color
-    p.solid(rows,paint,weight=.22 if profile==COBBLE else .66)
+    p.solid(rows,paint,weight=.21 if profile==COBBLE else .66,grain=.12)
 
 
 def lens(p, at, along, across, thick, color, n=7, cup=0, **kw):
@@ -219,7 +279,13 @@ def lens(p, at, along, across, thick, color, n=7, cup=0, **kw):
     normal = u.cross(v).normalized()*thick
     rim = [mid+u*cos(a)+v*sin(a)*(1+.23*cos(a))+normal*cup*cos(a)**2
            for a in (tau*i/n for i in range(n))]
-    p.solid([[mid-normal],rim,[mid+normal]],color,weight=.55,**kw)
+    def veins(j,i):
+        if j == 1 and color in ('599637','88bd3b','77af32','398556','57ab56','8eca55','b4d759'):
+            return '137b40' if i not in (0,n-1) else 'c4eb46'
+        if color in ('ff92ad','ffb7be','ff9eaa'):
+            return 'ff4274/ffc6d4' if j==1 else 'ff598a'
+        return color
+    p.solid([[mid-normal],rim,[mid+normal]],veins,weight=.55,**kw)
 
 
 def fan(p, at, r, colors, count, turn, tilt, n=8):
@@ -243,7 +309,7 @@ def dogwood(p, at, r, turn, pink=False):
 def hearth(p,k):
     x,y,w,d,h,lean = [(-.068,.026,.78,.62,.46,-.055),(.055,.04,.57,.56,.619,.09),
                       (-.07,.06,.88,.55,.38,.09)][k]
-    rock(p,(x,y,-.035),(w,d,h),'b6997b',lean=lean,slope=[.11,-.13,.06][k],moss='8dae42')
+    rock(p,(x,y,-.035),(w,d,h),'865037/d8a663',lean=lean,slope=[.11,-.13,.06][k],moss='8dae42')
     side = [1,-1,1][k]
     rock(p,(.30*side,-.12,-.022),(.37,.35,[.23,.32,.18][k]),'95816a',n=7,moss='799a3d')
     clover(p,(.24*side,-.24,[.182,.248,.138][k]),.135,.6+k)
@@ -279,7 +345,13 @@ def branch(p, path, color, n=10, grain=.13):
         across = tangent.cross(side).normalized()
         side = across.cross(tangent)
         rows.append([pt+path[j][3]*(side*cos(a)+across*sin(a)) for a in (i*tau/n for i in range(n))])
-    p.solid(rows,color,grain=grain)
+    def bark(j,i):
+        if i%4 == 1:
+            return '843f25' if color!='45353a' else '1b1529'
+        if i%4 == 2:
+            return 'e99747' if color!='45353a' else '935034'
+        return color
+    p.solid(rows,bark,grain=grain)
 
 
 def shellport(p,k):
@@ -317,7 +389,8 @@ def lichen(p, at, r):
         if point is None:
             continue
         point += normal*(.006+.009*s)
-        lens(p,point,X*s*r,normal.cross(X)*s*r*.86,.039*s+.012,c,8)
+        lens(p,point,X*s*r,normal.cross(X)*s*r*.86,.039*s+.012,
+             'ff3104/ffb71d' if c=='df5420' else 'ff670b/fff25e',8)
 
 
 def cinder(p,k):
@@ -348,13 +421,13 @@ def goldenrod(p, at, scale):
     for j,(dx,dz) in enumerate([(-.012,.275),(.155,.35),(.239,.223)]):
         stem = Vector((dx,(j-1)*-.077,dz))*scale
         leaf = Vector((stem.z,.084*(1.4-j),-stem.x)).normalized()
-        lens(p,root+stem*.35,stem*.5,leaf*.057*scale,.027,'a19332')
+        lens(p,root+stem*.35,stem*.5,leaf*.057*scale,.027,'426633/9ea339')
         lathe(p,root+stem*.57,[(0,.034*scale),(.045*scale,.063*scale),
               (.108*scale,.047*scale),(.145*scale,.02*scale)],
-              lambda i,_:['ca7224','fba523','ffce32','ffeb75'][i],6,stem)
+              lambda i,_:['af2615','ff5404','ffb309','fff156'][i],6,stem)
     for j in [-1,1]:
         lens(p,root+Vector((.064*j,-.071+.022*j,.072))*scale,Vector((.093*j,-.055,.087))*scale,
-             Vector((-.04*j,.024*j,.04))*scale,.03,'b79432')
+             Vector((-.04*j,.024*j,.04))*scale,.03,'535917/b9a926')
 
 
 def gale(p,k):
@@ -373,7 +446,8 @@ def crystal(p,at,h,r,tilt,color='bf86fa'):
     # Separate shoulder and point, with a cool root and a warm sky reflection.
     axis = Vector((tilt,.092,1)).normalized()
     lathe(p,at,[(0,r*.72),(h*.17,r),(h*.71,r*.92),(h*.78,r*.78),(h,r*.13)],
-          lambda j,i:['664da7','935bda',color,'dfbfff','fff0fc'][j],6,axis,weight=1)
+          lambda j,i:['34157e','6421d6',('8642ef',color,'faaaff')[i%3],
+                      'c982ff' if i%3 else '953aff','fff6ff'][j],6,axis,weight=1)
 
 
 def summit(p,k):
@@ -395,7 +469,7 @@ def scatter(p, place):
     # Three pockets of chips with bare ground between them.
     colors = {
         'hearthfield': ['bc9875','987965','e4c49c'],
-        'shellport': ['61838e','91aeb6','3c6276'],
+        'shellport': ['61838e','358391','3c6276'],
         'cinder-hollow': ['a64d31','453441','d06b36','352937'],
         'galecrest': ['d8bb8e','f1dfbd','b6916a'],
         'starfall-summit': ['4b5477','797fa6','65578b']
@@ -412,7 +486,7 @@ def scatter(p, place):
                  .024,'ff9eaa' if x!=.053 else 'fff3da',8)
     if place=='shellport':
         fern(p,(-.24,.05,.013),(.49,.025,.012),.141,4)
-        rock(p,(.32,-.197,-.007),(.24,.19,.109),'456479',BOULDER,6)
+        rock(p,(.32,-.197,-.007),(.24,.19,.109),'285484/8ecabf',BOULDER,6)
     if place=='cinder-hollow':
         for i,(x,y) in enumerate([(-.51,-.127),(-.253,.13),(.041,.195),(.218,-.079),(.325,-.1)]):
             rock(p,(x,y,-.01),(.121,.093,.087),colors[(i+1)%4],CHIP,5,slope=.28)
@@ -437,7 +511,7 @@ def ribbon(p, path, width, colors, vertical=False):
         u = (X if vertical else UP)*width*s
         rows.append([Vector((x,y,z))+u*cos(a)+FRONT*(.039*sin(a)+.021*cos(a))
                      for a in (i*tau/8 for i in range(8))])
-    p.solid(rows,lambda j,i: colors[j],weight=.46)
+    p.solid(rows,lambda j,i: colors[j] if i else 'ffbf47',weight=.46)
 
 
 def cedar(p):
@@ -460,11 +534,12 @@ def cedar(p):
           (.139,.247),(.126,.231),(.126,.161),(.147,.147),(.177,.104)],
           lambda j,i:['693922','a66232','da8f38',GOLD,'ffdb70','ac5121','bb5821','ffa821',
                       'ffdd55'][j],18,FRONT)
+    pad(p,(0,-.196,1.17),.087,.041,GOLD,8,FRONT)
     for i in range(8):
         a = i*pi/4
         direction = Vector((cos(a),0,sin(a)))
-        lens(p,Vector((.01,-.23,1.48))+direction*.194,direction*.043,
-             Vector((-sin(a),0,cos(a)))*.022,.018,'ffe078',6)
+        lens(p,Vector((.01,-.23,1.48))+direction*.194,direction*.058,
+             Vector((-sin(a),0,cos(a)))*.035,.018,'ffed98',6)
 
 
 def lantern(p):
@@ -475,8 +550,10 @@ def lantern(p):
               (.19,.049,1.756,.108),(.186,.055,1.854,.068)],'b49267',12,.22)
     branch(p,[(-.021,.058,1.318,.115),(-.182,.077,1.545,.094),(-.292,.09,1.63,.076),
               (-.308,.097,1.72,.052)],'9e7955',9)
-    for i in range(3):
-        pad(p,(-.122,.061,.835+i*.067),.178,.066,['c59551','e6bb77','d6954d'][i],12)
+    # Three turns of rope share their tucked-in edges.
+    lathe(p,(-.122,.061,.835),[(-.036,.14),(0,.178),(.035,.155),(.067,.178),
+          (.101,.155),(.134,.178),(.2,.13)],
+          lambda j,i:['904223','d3762b','af4c28','ffdf84','a44723','ef8d2f','c56025'][j],10)
     pad(p,(-.105,-.113,.902),.091,.07,'f3c777',9,FRONT)
     fern(p,(-.148,-.086,.156),(-.177,.026,.351),.116)
     lathe(p,(-.028,.018,1.306),[(0,.097),(.081,.117),(.193,.092)],'845840',10,FRONT)
@@ -488,9 +565,9 @@ def lantern(p):
         root = Vector((-.028,-.162,1.19))
         length = .489-.041*abs(i)
         center = root+u*length*.46+FRONT*(.054-.021*abs(i))
-        lens(p,center,u*length*.56,side*.114,.086,'26758c',9)
+        lens(p,center,u*length*.56,side*.114,.086,'103b70',9)
         lens(p,center+FRONT*.053,u*length*.502,side*.088,.082,
-             ['1fc0ff','40defe','56ebff'][2-abs(i)],9,glow=True)
+             ['004bc3/26c4ff','0075cd/58edff','0a98d6/bbffff'][2-abs(i)],9,glow=True)
     pad(p,(-.026,-.166,1.223),.119,.078,'cc8e47',10,FRONT)
 
 
@@ -503,6 +580,11 @@ def brazier(p):
     lathe(p,(0,0,1.351),[(0,.138),(.069,.181),(.159,.298),(.241,.348),(.27,.34),
           (.28,.308),(.23,.278),(.136,.189)],
           lambda j,i:['482d39','7e4137','b06038','df883d','ffb344','c4582b','81312b','531f29'][j],16)
+    for i in range(8):
+        a = i*tau/8
+        lens(p,(.288*sin(a),-.288*cos(a),1.51),(.044*cos(a),.044*sin(a),0),UP*.042,.026,'ffd76a',6)
+    # A second patch of ember lichen in the cleft between the middle blocks.
+    lichen(p,(-.11,-.175,.875),.072)
     for i in [-1,1,0]:
         branch_path = [(i*.13,0,1.462,.085),(i*.143,0,1.626,.103),
                        (i*.151,-.017,1.747,.076),(i*.171+.024,0,1.827,.026)]
@@ -511,7 +593,8 @@ def brazier(p):
                            (-.042,-.068,1.777,.122),(.033,-.05,1.919,.062),(.019,-.046,1.98,.018)]
         rows = [[(x+r*cos(a),y+r*sin(a),z) for a in (j*tau/10 for j in range(10))]
                 for x,y,z,r in branch_path]
-        p.solid(rows,lambda j,_:['ff5614','ffac19','ff8311','ff4a0a','ff7721'][j],glow=True)
+        p.solid(rows,lambda j,_:['ff2700','ff6100','ff4600','ff1800'][j] if i else
+                ['ff8200','ffcf18','ffac0a','ff7300','ff3600'][j],glow=True)
 
 
 def windsock(p):
@@ -523,13 +606,17 @@ def windsock(p):
     goldenrod(p,(.11,-.174,.095),.89)
     for z in (.645,1.341,1.78):
         pad(p,(-.04 if z<1 else -.082,0,z),.124,.054,'d49033',12)
-    red = 'd52a32'
+    pad(p,(-.036,0,.72),.119,.039,'233565',10)
+    pad(p,(-.078,0,1.262),.119,.039,'233565',10)
+    red = 'a40730/ff3620'
     ribbon(p,[(-.073,-.036,1.54,.92),(.032,-.093,1.582,1),(.057,-.111,1.612,1),
               (.148,-.153,1.671,.98),(.165,-.155,1.675,.99),(.276,-.124,1.655,1),
               (.351,-.061,1.585,.99),(.363,-.047,1.577,.98),(.428,.03,1.549,.91),
               (.443,.039,1.549,.89),(.526,.05,1.612,.78),(.56,.04,1.673,.74)],
            .176,[red,red,IVORY,IVORY,red,red,red,IVORY,IVORY,red,red,red])
     pad(p,(-.084,0,1.902),.124,.093,red,12)
+    for z in (.92,1.05):
+        lens(p,(-.056,-.088,z),(.062,0,.04),(-.016,0,.03),.021,IVORY,6)
 
 
 def spark(p, at, r, color, glow=False):
@@ -548,23 +635,25 @@ def beacon(p):
           (1.17,.316,.207),(1.391,.275,.177),(1.519,.183,.147),(1.559,.122,.109)],
           lambda j,i:['434166','536084','425178','657397','747da1','9995bb','d1acc5'][j],
           12,square=.44,weight=.66)
-    gold = 'ffd574'
+    gold = 'ffa10a/ffef83'
     # A constellation set in the stone winds up to the little summit light.
     path = [(-.073,-.201,.665),(.078,-.214,.932),(-.12,-.211,1.166),
             (.04,-.215,1.401),(.001,-.169,1.625)]
     for a,b in itertools.pairwise(path):
         mid = (Vector(a)+Vector(b))*.5
         u = (Vector(b)-Vector(a))*.56
-        lens(p,mid,u,u.cross(FRONT).normalized()*.024,.024,gold,8)
+        lens(p,mid,u,u.cross(FRONT).normalized()*.033,.024,gold,8)
     for i,pt in enumerate(path):
         if i in (1,3):
-            spark(p,pt,.119,gold)
+            spark(p,pt,.146,gold)
         else:
             pad(p,pt,.052,.031,gold,8,FRONT)
     pad(p,(0,0,1.699),.155,.063,'d89751',12)
-    spark(p,(0,0,1.852),.189,'ffc32e',True)
+    spark(p,(0,0,1.852),.189,'ff5d00/fff22b',True)
     for i in (-1,0,1):
         crystal(p,(.15+i*.07,-.172,.159),.39-i*.081,.089,i*.53)
+    for x,z,r in [(.15,1.24,.036),(-.15,.83,.04),(.19,.79,.023),(-.04,1.48,.025)]:
+        pad(p,(x,-.164 if z>1.4 else -.185,z),r,.033,'fff2c6',6,FRONT)
 
 
 SETS = {
@@ -646,7 +735,7 @@ def main():
         bpy.context.preferences.filepaths.save_version = 0
         small,tall = SETS[place]
         for k,name in enumerate(PIECES):
-            p = Piece(place+name)
+            p = Piece(place,name)
             if k<3:
                 small(p,k)
             elif name=='Tall':

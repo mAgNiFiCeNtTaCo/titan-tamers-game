@@ -3,7 +3,8 @@ blender -b --factory-startup -P scripts/battle/blender/build_gym_arenas.py --
     --out assets/battle/arena --blend-dir <scratch> [--only first] [--sheet]
 
 Metres, Z up, fronts looking down -Y. Each builder draws into one piece.
-Paint is linear RGB. ! marks luminous enamel. Alpha carries visibility, never opacity.
+Paint uses sRGB hex swatches (low/high for a wash), stored as linear RGB.
+! marks luminous enamel. Alpha carries visibility, never opacity.
 """
 
 import argparse
@@ -188,6 +189,21 @@ def stand(wood, dark):
     box((0, 0.055, -0.44), (0.66, 0.05, 0.07), wood, 0.014)
 
 
+def jewel(p, w, h, c, r=I):
+    """A small raised enamel lozenge."""
+    relief(p, [(0, h), (w, 0), (0, -h), (-w, 0)], 0.034, c, 0, r)
+
+
+def wash(c, t, normal):
+    """Two paint stops per piece, with a narrow sunlit rollover on the bevel."""
+    low, _, high = c.lstrip("!").partition("/")
+    base = linear(low)
+    if high:
+        end = linear(high)
+        return tuple(a + (b - a) * t for a, b in zip(base, end))
+    return tuple(a * (0.82 + 0.26 * t + 0.13 * max(0, normal.z)) for a in base)
+
+
 def assemble(name, builder, mats, easel=None):
     parts.clear()
     builder()
@@ -221,8 +237,9 @@ def assemble(name, builder, mats, easel=None):
             else:
                 normal = v.normal.copy()
             normals.append(normal)
-            k = tint * (0.78 + 0.34 * (v.co.z - lo) / (hi - lo) + 0.045 * sin(7 * v.co.x + 4 * v.co.y + 3 * v.co.z))
-            paints.append(tuple(min(1, a * k) for a in linear(c.lstrip("!"))))
+            t = (v.co.z - lo) / (hi - lo)
+            k = tint * (0.76 + 0.31 * t + 0.07 * sin(7 * v.co.x + 4 * v.co.y + 3 * v.co.z))
+            paints.append(tuple(min(1, a * k) for a in wash(c, t, normal)))
         bmesh.ops.triangulate(bm, faces=list(bm.faces))
         for f in bm.faces:
             faces.append([start + v.index for v in f.verts])
@@ -277,13 +294,13 @@ def assemble(name, builder, mats, easel=None):
 
 # Garden • dogwood and new growth
 CREAM = "ffe6b4"
-GOLD = "ffbf46"
+GOLD = "e67616/ffdb53"
 WHITE = "fff9e6"
-LEAF = "65bb43"
-PINK = "ff92a5"
-DARK = "237751"
-MINT = "a1d941"
-TERRA = "df6841"
+LEAF = "137343/83d636"
+PINK = "e73f71/ffb4bc"
+DARK = "104531/21895b"
+MINT = "69be29/dafa49"
+TERRA = "a02c27/ef6933"
 
 
 def leaf(p, length, width, c, r):
@@ -328,11 +345,11 @@ def garden_post():
             (2.04, 0.39),
             (2.08, 0.3),
         ],
-        CREAM,
+        "c17c42/ffeabe",
         12,
     )
     for z, rad in [(0.25, 0.435), (0.44, 0.345), (1.83, 0.32), (2, 0.399)]:
-        rim((0, 0, z), rad, 0.093, "dfa255", 0.02, 12)
+        rim((0, 0, z), rad, 0.093, "924026/ffb43c", 0.02, 12)
     for a in angles(4):
         r = Z(a)
         box(r @ V((0, -0.275, 1.107)), (0.09, 0.052, 1.31), "efc68a", 0.011, r @ X(-0.06), 0.78)
@@ -346,9 +363,11 @@ def garden_post():
         leaf(vine[i], 0.31, 0.118, LEAF if i % 3 else MINT, Z(i * 0.46 - 0.83) @ Y(0.68 if i % 4 else -0.8))
     for i in [1, 15]:
         flower(vine[i], 0.135, PINK)
+    for s in SIDES:
+        jewel((s * 0.131, -0.226, 1.42), 0.052, 0.109, DARK, Z(s * 0.51))
     turn(
         [(2, 0.11), (2.22, 0.32), (2.44, 0.36), (2.67, 0.285), (2.89, 0.142, 0.042, 0), (3, 0.024, 0.1, 0)],
-        "!e1ff50",
+        "!ff9400/eeff52",
         14,
     )
     for i, a in enumerate(angles(7, 0.28)):
@@ -362,7 +381,7 @@ def garden_post():
 
 
 def garden_rail():
-    beam(0.119, 0.238, 0.35, "dfba88")
+    beam(0.119, 0.238, 0.35, "903521/f78b44")
     box((0, 0, 0.224), (2.283, 0.334, 0.088), CREAM, 0.018)
     rows = []
     for i in range(16):
@@ -383,8 +402,9 @@ def garden_rail():
             ]
         )
     loft(rows, LEAF)
-    for x, z in [(-0.81, 0.484), (-0.036, 0.459), (0.758, 0.502)]:
-        flower((x, -0.133, z), 0.102, detail=4)
+    for x, z, c in [(-0.81, 0.484, WHITE), (-0.036, 0.459, PINK), (0.758, 0.502, WHITE)]:
+        flower((x, -0.132, z), 0.109, c, detail=4)
+    box((0, -0.165, 0.143), (2.26, 0.02, 0.034), GOLD, 0)
 
 
 def garden_feature():
@@ -396,12 +416,14 @@ def garden_feature():
     ]:
         rim((0, 0, z), rad, h, c, 0.026, 18)
     oval((0, 0, 0.96), (0.76, 0.68, 0.38), DARK, 14, m=6)
-    oval((0, 0, 1.68), (0.863, 0.662, 0.748), LEAF, 20, m=10)
+    oval((0, 0, 1.68), (0.863, 0.662, 0.748), "398432/99dc39", 20, m=10)
+    for a in angles(12):
+        jewel((0.65 * sin(a), -0.65 * cos(a), 0.413), 0.079, 0.115, CREAM, Z(a) @ X(0.29))
     for s in SIDES:
         oval((0.64 * s, 0.018, 2.175), (0.353, 0.321, 0.358), DARK, 14, m=6)
         oval((0.676 * s, -0.232, 2.221), (0.215, 0.119, 0.207), MINT, 12, m=6)
-        oval((s * 0.289, -0.599, 1.739), (0.074, 0.064, 0.111), "312231", 12, m=5)
-        oval((s * 0.289 - 0.014, -0.653, 1.783), (0.025, 0.017, 0.028), WHITE, 6)
+        oval((s * 0.289, -0.599, 1.739), (0.091, 0.075, 0.127), "552239/170e26", 12, m=5)
+        oval((s * 0.289 - 0.014, -0.668, 1.783), (0.034, 0.017, 0.037), WHITE, 6)
         oval((s * 0.438, -0.58, 1.589), (0.103, 0.048, 0.063), PINK, 8, Z(s * 0.43))
         oval((s * 0.55, -0.46, 1.201), (0.281, 0.257, 0.23), "409d46", 12)
         leaf(
@@ -433,7 +455,10 @@ def garden_crest():
         (-0.491, -0.144),
     ]
     relief((0, -0.04, 0), shield, 0.08, CREAM, 0.029)
-    relief((0, -0.081, 0), [(x * 0.89, z * 0.89) for x, z in shield], 0.06, "a55631", 0.023)
+    relief((0, -0.081, 0), [(x * 0.89, z * 0.89) for x, z in shield], 0.06, "643023/bd4c22", 0.023)
+    flower((0.02, -0.119, -0.329), 0.104, WHITE)
+    for s in SIDES:
+        jewel((s * 0.15, -0.115, -0.298), 0.034, 0.076, GOLD, Y(0.8 * s))
     relief(
         (0, -0.12, 0),
         [
@@ -474,14 +499,14 @@ def garden_crest():
 
 
 # Mill • curled foam, tarred timber and river stones
-TEAL = "107b90"
-POOL = "30ceeb"
-BLUE = "226dc2"
-STONE = "60869a"
-WET = "394b66"
-WOOD = "92482c"
-OAK = "cf7d41"
-ROPE = "efba70"
+TEAL = "103550/078ca2"
+POOL = "0959c0/49f6ff"
+BLUE = "164eb7"
+STONE = "304263/76a4ab"
+WET = "1c2946/334e6a"
+WOOD = "572133/963b1e"
+OAK = "9d3b1b/ee913d"
+ROPE = "c66a2b/ffdf84"
 FOAM = "b6faff"
 
 
@@ -500,7 +525,10 @@ def mill_post():
         rim((x, y, h - 0.086), 0.175, 0.083, TEAL, 0.015, 10)
     for z in [0.54, 0.646, 1.558, 1.665, 1.768]:
         hoop((0, 0, z), 0.351, 0.067, ROPE, n=16, s=5)
-    oval((0, -0.343, 1.66), (0.111, 0.086, 0.169), "d68a47")
+    oval((0, -0.343, 1.66), (0.111, 0.086, 0.169), TEAL)
+    for z in (0.806, 1.412):
+        turn([(z - 0.052, 0.363), (z + 0.052, 0.363)], TEAL, 12)
+    jewel((0, -0.42, 1.66), 0.06, 0.104, FOAM)
     wave = [
         (-0.31, 1.87),
         (-0.516, 2.059),
@@ -543,7 +571,7 @@ def mill_post():
             (2.768, 0.174, 0.048, 0),
             (3, 0.022, 0.135, 0),
         ],
-        "!29ceff",
+        "!0054d8/43f5ff",
         14,
         (0.133, 0, 0),
     )
@@ -574,8 +602,9 @@ def mill_rail():
             ]
         )
     loft(rows, POOL)
+    jewel((0, -0.158, 0.326), 0.081, 0.117, GOLD)
     for x in [-0.996, 0.154]:
-        oval((x, -0.084, 0.612), (0.139, 0.041, 0.029), FOAM, 6, Y(-0.06), 3)
+        oval((x, -0.102, 0.602), (0.139, 0.041, 0.039), FOAM, 6, Y(-0.06), 3)
 
 
 def mill_feature():
@@ -605,11 +634,11 @@ def mill_feature():
     # Paddle wheel on a timber fork, open between the spokes.
     for s in SIDES:
         box((0, s * 0.465, 0.877), (0.409, 0.234, 1.254), WOOD, 0.05, taper=0.6)
-        hoop((0, s * 0.196, 1.375), 0.657, 0.091, "ac5833", FRONT, 22, 6)
+        hoop((0, s * 0.196, 1.375), 0.657, 0.091, WOOD, FRONT, 22, 6)
     for a in angles(10, 0.092):
         r = Y(a)
         origin = V((0, 0, 1.375))
-        box(origin + r @ V((0, 0, 0.795)), (0.194, 0.652, 0.298), OAK, 0.041, r @ Y(0.11))
+        box(origin + r @ V((0, 0, 0.795)), (0.194, 0.652, 0.298), GOLD, 0.041, r @ Y(0.11))
         if cos(5 * (a - 0.092)) > 0:
             box(origin + r @ V((0, 0, 0.389)), (0.142, 0.379, 0.659), "c77034", 0.027, r)
         oval(origin + r @ V((0, -0.278, 0.648)), (0.049, 0.032, 0.049), ROPE, 6, m=3)
@@ -658,6 +687,7 @@ def mill_crest():
     # Flatten the drop into the enamel face.
     for v in parts[-1][0].verts:
         v.co.y = -0.105 + (v.co.y + 0.104) * 0.356
+    oval((-0.069, -0.163, 0.147), (0.036, 0.018, 0.069), WHITE, 7, Y(0.35))
     for i in range(2):
         tendril(
             [
@@ -671,10 +701,10 @@ def mill_crest():
 
 
 # Forge • rolled copper rims, firebrick and belly-shaped flames
-IRON = "323145"
-STEEL = "5b5d73"
-COPPER = "ec803a"
-RED = "b73e29"
+IRON = "191931/39334e"
+STEEL = "302f4d/828ca4"
+COPPER = "bf441b/ffb53d"
+RED = "882037/ca3b20"
 HOT = "!ff5917"
 
 
@@ -690,7 +720,7 @@ def flames(p, size, glow):
             (0.842, 0.324, 1.1),
             (1, 0.058, 0.65),
         ]
-        c = ["ff7e1c", "ff4c0b", "ffb71d"][j]
+        c = ["ff3800/ff9109", "e62400/ff6900", "ff6400/ffe22a"][j]
         turn(
             [(z * size * h, rad * size * w, bend * lean * size, 0) for z, rad, bend in profile],
             ("!" if glow else "") + c,
@@ -723,16 +753,20 @@ def forge_post():
         oval((0.559 * sin(a), -0.559 * cos(a), 1.957), (0.059, 0.052, 0.062), COPPER, 6, Z(a), 3)
     rim((0, 0, 2.147), 0.549, 0.078, IRON, 0.023, 16)
     flames((0, 0, 2.129), 0.926, True)
+    for z in (0.708, 1.39):
+        jewel((0, -0.412, z), 0.062, 0.119, GOLD)
 
 
 def forge_rail():
-    beam(0.108, 0.216, 0.35, "98362c")
+    beam(0.108, 0.216, 0.35, "561932/df4521")
     box((0, 0, 0.285), (1.944, 0.234, 0.35), IRON, 0.036)
     for s in SIDES:
         box((s * 0.978, 0, 0.301), (0.33, 0.342, 0.523), RED, 0.043, taper=0.9)
         box((s * 0.978, 0, 0.55), (0.344, 0.33, 0.123), COPPER, 0.029)
         for x in [0.315, 0.796]:
-            oval((s * x, -0.12, 0.331), (0.053, 0.042, 0.053), COPPER, 5, m=3)
+            oval((s * x, -0.12, 0.331), (0.053, 0.042, 0.053), GOLD, 5, m=2)
+    for x in (-0.576, 0, 0.576):
+        jewel((x, -0.117, 0.334), 0.095, 0.103, "ed3900/ffc414")
     for j, x in enumerate([-0.576, 0, 0.576]):
         box((x, 0, 0.435), (0.154, 0.17, 0.214), COPPER, 0, taper=0.81)
         box((x, 0, 0.573 + 0.026 * (j % 2)), (0.348, 0.235, 0.186), STEEL, 0.046)
@@ -791,6 +825,11 @@ def forge_feature():
         (0.651, 1.319),
     ]
     relief((-0.104, 0, 0), anvil, 0.811, STEEL, 0.045)
+    box((-0.18, -0.406, 2.097), (1.22, 0.042, 0.056), COPPER, 0.012)
+    for s in SIDES:
+        for j in range(2):
+            jewel((-0.118 + s * (0.23 + j * 0.089), -0.405, 1.981), 0.038, 0.068, IRON, Y(s * 0.52))
+        rim((s * 0.684, -0.618, 1.24), 0.06, 0.032, GOLD, 0.008, 8, FRONT)
     box((-0.213, 0, 2.235), (1.44, 0.895, 0.133), IRON, 0.033)
     for s in SIDES:
         rim((-0.118, s * 0.405, 1.703), 0.141, 0.077, COPPER, 0.024, 10, FRONT)
@@ -819,7 +858,9 @@ def forge_crest():
         for u, t in [(-0.203, 0.456), (-0.169, 0.55), (0.169, 0.55), (0.203, 0.456)]:
             outline.append((t * sin(a + u), t * cos(a + u)))
     relief((0, -0.045, 0), outline, 0.09, IRON, 0.014)
-    hoop((0, -0.092, 0), 0.38, 0.047, COPPER, FRONT, 18, 5)
+    hoop((0, -0.092, 0), 0.38, 0.047, GOLD, FRONT, 18, 5)
+    for a in (0, 2 * tau / 9, -2 * tau / 9):
+        jewel(Y(a) @ V((0, -0.09, 0.477)), 0.037, 0.05, GOLD, Y(a))
     flames((0, -0.103, -0.288), 0.615, False)
     for bm, _, _ in parts[-3:]:
         for v in bm.verts:
@@ -827,9 +868,9 @@ def forge_crest():
 
 
 # Storm • pearl ceramics, checkers, high-visibility enamel
-YELLOW = "ffcb14"
+YELLOW = "fc8500/ffdf14"
 CYAN = "!11eaff"
-NIGHT = "222b41"
+NIGHT = "101636/23395a"
 BOLT = [
     (-0.04, 0.49),
     (0.306, 0.49),
@@ -876,12 +917,15 @@ def wind_post():
                 (z + 0.12, 0.273),
                 (z + 0.131, 0.161),
             ],
-            WHITE,
+            "6c9fce/fffbe0",
             16,
         )
     rim((0, 0, 2.307), 0.124, 1.26, NIGHT, 0.044)
     hoop((0, 0, 2.428), 0.437, 0.059, CYAN, FRONT, 28, 8)
-    relief((0, -0.131, 2.456), BOLT, 0.217, "!ffdc10", 0.037)
+    relief((0, -0.131, 2.456), BOLT, 0.217, "!ff8500/fff712", 0.037)
+    for s in SIDES:
+        jewel((s * 0.436, -0.055, 2.428), 0.051, 0.098, NIGHT)
+        jewel((s * 0.145, -0.2, 1.163), 0.041, 0.137, "1dcdf2", Z(s * 0.628) @ X(-0.1))
     rim((0, 0, 2.826), 0.104, 0.269, YELLOW, 0.033, 12)
     oval((0, 0, 2.927), (0.127, 0.127, 0.113), WHITE, 10)
 
@@ -906,8 +950,8 @@ def wind_rail():
                     ]
                 ]
             )
-        loft(rows, WHITE if i % 2 else YELLOW)
-    box((0, -0.123, 0.244), (2.274, 0.104, 0.134), NIGHT, 0.026)
+        loft(rows, "51a8d2/fffdf1" if i % 2 else YELLOW)
+    box((0, -0.123, 0.244), (2.274, 0.104, 0.134), "073869/0bcfea", 0.026)
 
 
 def wind_feature():
@@ -944,8 +988,9 @@ def wind_feature():
             (1, 0.173, 0.034, 0.024),
         ]:
             rows.append([p + r @ V((x + w * cos(u), t * sin(u) - 0.05 * cos(u), z)) for u in angles(12)])
-        loft(rows, WHITE)
-        oval(p + r @ V((0.149, -0.108, 0.741)), (0.163, 0.056, 0.144), YELLOW, 12, r @ Z(-0.206), 6)
+        loft(rows, "76b9e9/fffbe5")
+        oval(p + r @ V((0.149, -0.096, 0.741)), (0.187, 0.054, 0.17), NIGHT, 10, r @ Z(-0.206), 4)
+        oval(p + r @ V((0.149, -0.128, 0.741)), (0.151, 0.056, 0.132), YELLOW, 12, r @ Z(-0.206), 6)
     rim((0, -0.536, 1.859), 0.345, 0.284, YELLOW, 0.071, 20, FRONT)
     rim((0, -0.68, 1.859), 0.26, 0.11, NIGHT, 0.029, 20, FRONT)
     hoop((0, -0.725, 1.859), 0.202, 0.035, CYAN, FRONT, 20)
@@ -963,6 +1008,8 @@ def wind_crest():
         True,
     )
     hoop((0, -0.108, 0), 0.405, 0.028, "38cbeb", FRONT, 20, 5)
+    for a in angles(6, pi / 6):
+        jewel(Y(a) @ V((0, -0.123, 0.478)), 0.027, 0.048, YELLOW, Y(a))
     for a in angles(4, pi / 4):
         box(Y(a) @ V((0, -0.062, 0.232)), (0.131, 0.076, 0.365), WHITE, 0.018, Y(a), 1.18)
     rim((0, -0.059, 0), 0.213, 0.094, NIGHT, 0.02, 16, FRONT)
@@ -970,11 +1017,11 @@ def wind_crest():
 
 
 # Star • gold meridians, cool slate and sugar violet crystal
-SLATE = "444a83"
-LILAC = "b297e9"
-BRASS = "e6a14b"
-SUN = "ffdb79"
-VIOLET = "8357cc"
+SLATE = "191744/434c92"
+LILAC = "592abc/f0baff"
+BRASS = "a94b21/ffc046"
+SUN = "ff9b25/fff18b"
+VIOLET = "441288/c87dff"
 
 
 def star(p, rad, d, c, r=I):
@@ -1021,7 +1068,9 @@ def sky_post():
     for s in SIDES:
         star((0, s * 0.308, 0.523), 0.122, 0.061, SUN)
         oval((0, s * 0.241, 1.44), (0.074, 0.048, 0.096), LILAC, 8)
-    star((0, 0, 2.435), 0.638, 0.314, "!ffce3c")
+    for s in SIDES:
+        jewel((s * 0.141, -0.237, 1.443), 0.043, 0.064, SUN)
+    star((0, 0, 2.435), 0.638, 0.314, "!fc7000/ffbd16")
     star((0, -0.145, 2.435), 0.352, 0.095, "!fff387")
 
 
@@ -1031,11 +1080,12 @@ def sky_rail():
         box(
             ((i - 2) * 0.451, 0, h * 0.54),
             (0.389, 0.318, h * 0.92),
-            ["60619b", "7771aa"][i % 2],
+            [SLATE, "342563/7958b9"][i % 2],
             0.049,
             Y(0.044 * (-1) ** i),
             0.889,
         )
+        jewel(((i - 2) * 0.451, -0.148, h * 0.64), 0.058, h * 0.195, SUN)
     for i in range(4):
         crystal(((i - 1.5) * 0.451, -0.059, 0.168), 0.342 + 0.113 * (i % 2), LILAC, Y(0.117 * (-1) ** i))
 
@@ -1071,7 +1121,7 @@ def sky_feature():
         q = p + tilt @ V((0.968 * cos(a), 0.968 * sin(a), 0))
         oval(q, (0.121, 0.121, 0.121), VIOLET, 8, m=4)
     rim(p, 0.054, 1.896, BRASS, 0.016, 10)
-    star(p, 0.636, 0.344, "!ffbc37", Y(-0.178))
+    star(p, 0.636, 0.344, "!ff5600/ffaf14", Y(-0.178))
     star(p + V((0, -0.165, 0)), 0.331, 0.118, "!ffe960", Y(-0.178))
 
 
@@ -1087,6 +1137,8 @@ def sky_crest():
         )
     star((0.128, -0.125, 0.09), 0.338, 0.112, SUN, Y(0.207))
     star((-0.217, -0.102, 0.277), 0.091, 0.05, WHITE)
+    for x, z, h in [(-0.346, 0.19, 0.054), (-0.127, 0.371, 0.039), (0.345, -0.205, 0.052)]:
+        jewel((x, -0.092, z), h * 0.53, h, WHITE)
 
 
 NAMES = ("Post", "Rail", "Feature", "Crest")
