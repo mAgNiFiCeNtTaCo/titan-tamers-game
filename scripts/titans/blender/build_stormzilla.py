@@ -9,9 +9,9 @@ From the card: a huge, heavy, crouching kaiju of storm-cloud purple: its back he
 cloud puffs, a crown of tall jagged yellow spikes down its spine and onto its short thick tail,
 lightning crackling between the spikes and running in glowing cracks over its skin; a big broad
 head with glowing yellow eyes under a scowling brow and a wide toothy grin; a paler lavender belly
-in plates; thick pillar legs with pale claws and yellow spikes on the forearms and shins.
+in plates; thick pillar legs with blue claws and yellow spikes on the forearms.
 About 2.44 m tall to its spike tips (Voltjaw, the stage before, is 1.61 m at rest); front faces -Y.
-14936 triangles, 64 under the 15000 cap: lower TRI_BUDGET_BODY before adding parts.
+The fins are two-tone lightning shapes, with blue-white sparks on the clouds.
 
 Moves with weight, sampled on every frame, feet held where they stand: `idle` (3.5 s: a slow
 thunderous breath, the head swaying, the tail sweeping), `attack` (1.8 s: it rears back with a
@@ -21,44 +21,41 @@ heavy stomping trot on the spot).
 
 import math
 import os
-import random
 import sys
 
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import titan_kit as k  # noqa: E402  (found next to this script)
 import storm_kit as st  # noqa: E402
 
 TITAN_ID = "stormzilla"
-PALETTE = {  # name: (linear colour, roughness, metallic, emission)
-    "M_Iris": ((1.0, 0.6, 0.0), 0.3, 0.0, 1.2),  # the card's eyes glow (stronger washes them to white)
-    "M_Pupil": ((1.0, 0.85, 0.3), 0.3, 0.0, 1.8),
-    "M_Glint": ((1.0, 1.0, 1.0), 0.2, 0.0, 1.0),
-    "M_Dark": ((0.02, 0.008, 0.06), 0.6, 0.0, 0.0),
-    "M_Mouth": ((0.03, 0.01, 0.08), 0.7, 0.0, 0.0),
-    "M_Tooth": ((0.9, 0.88, 1.0), 0.45, 0.0, 0.0),
-    "M_Claw": ((0.6, 0.55, 0.95), 0.5, 0.0, 0.0),
-    "M_Spike": ((1.0, 0.72, 0.04), 0.5, 0.0, 0.6),
-    "M_SpikeTip": ((1.0, 0.92, 0.45), 0.4, 0.0, 1.0),
-    "M_SkinBolt": ((0.3, 0.85, 1.0), 0.3, 0.0, 1.6),
-    **st.BOLT_PALETTE,
+PALETTE = {  # linear colour, roughness, metallic, emission
+    "M_Dark": ((0.005, 0.001, 0.014), 0.85, 0.0, 0.0),
+    "M_Iris": ((0.95, 0.51, 0.0001), 0.75, 0.0, 0.14),
+    "M_Pupil": ((1.0, 0.84, 0.028), 0.55, 0.0, 0.35),
+    "M_Glint": ((1.0, 1.0, 0.78), 0.45, 0.0, 1.0),
+    "M_Tooth": ((0.96, 0.76, 0.46), 0.76, 0.0, 0.0),
+    "M_Claw": ((1, 1, 1), 0.6, 0.0, 0.0),
+    "M_Spike": ((1.0, 0.59, 0.0001), 0.86, 0.0, 0.04),
+    "M_SpikeTip": ((1.0, 0.925, 0.062), 0.66, 0.0, 0.26),
+    "M_Arc": ((0.0002, 0.52, 1.0), 0.7, 0.0, 1.28),
 }
-PURPLE = Vector((0.09, 0.07, 0.42))  # deeper than the card: the game's light lifts it
-PURPLE_TOP = Vector((0.13, 0.11, 0.55))  # the cloud puffs a little lighter on top
-LAVENDER = (0.36, 0.3, 0.8)
+VIOLET = Vector((0.039, 0.009, 0.117))
+INDIGO = Vector((0.022, 0.019, 0.166))
+SKY = Vector((0.021, 0.097, 0.34))
+LAVENDER = (0.132, 0.058, 0.274)
 
-HEAD = Vector((0.0, -1.0, 1.12))  # big: the card's head is a third of its height
-SNOUT = Vector((0.0, -1.32, 1.0))
+HEAD = Vector((0, -1.04, 1.24))
 FRONT = [(0.5, -0.55, 0.92), (0.58, -0.48, 0.52), (0.56, -0.62, 0.15), (0.56, -0.86, 0.04)]  # shoulder, elbow, wrist, toe (+X)
 HIND = [(0.45, 0.6, 0.86), (0.5, 0.42, 0.5), (0.5, 0.7, 0.17), (0.5, 0.48, 0.04)]  # hip, knee, hock, toe
 TAIL = [(0.0, 0.9, 0.86), (0.0, 1.22, 0.66), (0.0, 1.48, 0.45), (0.0, 1.68, 0.3)]
-TAIL_R = (0.28, 0.2, 0.13, 0.08)
-TRI_BUDGET_BODY = 7900
+TRI_BUDGET_BODY = 14200
 VOXEL = 0.011
-RELAX = 6  # the cloud puffs must stay lumpy
+RELAX = 9
 
 
 def sx(p, s: int) -> Vector:
@@ -67,254 +64,342 @@ def sx(p, s: int) -> Vector:
 
 # ---- 1. the soft body ------------------------------------------------------------------------
 def puffs() -> list:
-    """The cloud puffs heaped on its back: round lumps in three rows, bigger along the middle."""
-    rnd = random.Random(5)
+    """Staggered banks of cloud with clear dips between the big lobes."""
     out = []
-    for i in range(8):
-        y = -0.72 + 1.5 * i / 7
-        for j, a in enumerate((0, 32, -32, 62, -62)):  # round the back from the spine down the flanks
-            r = (0.17 if j == 0 else 0.15 if j < 3 else 0.13) * (0.85 + 0.3 * rnd.random())
-            ang = math.radians(a + 6 * (rnd.random() - 0.5) + (12 if i % 2 else 0) * (1 if a > 0 else -1 if a < 0 else 0))
-            body_r = 0.5 - 0.1 * (y / 0.9) ** 2  # the back's radius here
-            d = body_r + r * 0.35  # each puff sits out of the back by two thirds of its size
-            out.append(((math.sin(ang) * d * 1.05, y + 0.05 * (rnd.random() - 0.5), 0.98 + math.cos(ang) * d), (r, r, r * 0.9)))
+    for y, z, r in [(-0.936, 1.604, 0.186), (-0.56, 1.55, 0.22), (-0.16, 1.58, 0.24),
+                    (0.26, 1.54, 0.23), (0.63, 1.43, 0.21), (0.93, 1.22, 0.18)]:
+        out.append(((0, y, z), (r, r, r)))
+    for s in (-1, 1):
+        for x, y, z, r in [
+            (0.278, -1.037, 1.61, 0.133), (0.482, -0.93, 1.427, 0.165),
+            (0.372, -0.66, 1.565, 0.19), (0.35, -0.26, 1.63, 0.173),
+            (0.37, 0.06, 1.49, 0.206), (0.31, 0.42, 1.43, 0.17), (0.30, 0.75, 1.3, 0.197),
+            (0.55, -0.48, 1.33, 0.185), (0.59, -0.115, 1.26, 0.205),
+            (0.56, 0.27, 1.23, 0.187), (0.56, 0.62, 1.12, 0.223),
+            (0.56, 0.04, 0.94, 0.17), (0.57, 0.85, 0.91, 0.18),
+            (0.70, -0.68, 1.04, 0.235), (0.81, -0.38, 0.96, 0.178),
+            (0.76, -0.64, 0.74, 0.171), (0.736, 0.48, 0.8, 0.195),
+        ]:
+            out.append(((s * x, y, z), (r, r, r)))
     return out
 
 
 def body_blobs() -> list:
-    blobs: list = k.labelled("Chest", [((0, -0.42, 1.0), (0.56, 0.48, 0.5))])
-    blobs += k.labelled("Belly", [((0, 0.1, 0.9), (0.52, 0.5, 0.46))])
-    blobs += k.labelled("Rump", [((0, 0.58, 0.86), (0.46, 0.4, 0.42))])
+    blobs = k.labelled("Chest", [((0, -0.43, 1.03), (0.579, 0.51, 0.575))])
+    blobs += k.labelled("Belly", [((0, 0.1, 0.93), (0.565, 0.56, 0.539))])
+    blobs += k.labelled("Rump", [((0, 0.59, 0.91), (0.48, 0.45, 0.48))])
     blobs += k.labelled("Back", puffs(), "Cloud puffs")
-    blobs += k.labelled("Neck", k.chain((0, -0.6, 1.05), (0, -0.85, 1.08), 0.4, 0.36, 2))
-    blobs += k.labelled("Head", [(tuple(HEAD), (0.55, 0.44, 0.39))])
-    blobs += k.labelled("Snout", [(tuple(SNOUT), (0.4, 0.27, 0.23))])
-    blobs += k.labelled("Jaw", [((0, -1.22, 0.82), (0.42, 0.3, 0.17))])
-    blobs += k.labelled("Snout", [((0, -1.5, 1.1), (0.19, 0.09, 0.07))])  # the nostril ridge
-    for c, r in (((0.0, -0.9, 1.44), 0.15), ((0.2, -0.86, 1.38), 0.13), ((-0.2, -0.86, 1.38), 0.13), ((0.0, -0.72, 1.36), 0.14)):
-        blobs += k.labelled("Back", [(c, (r, r, r * 0.9))], "Cloud puffs")  # lumps on the crown
+    blobs += k.labelled("Neck", [((0, -0.79, 1.07), (0.415, 0.38, 0.45))])
+    blobs += k.labelled("Head", [(tuple(HEAD), (0.547, 0.449, 0.399))])
+    blobs += k.labelled("Snout", [((0, -1.39, 1.103), (0.327, 0.232, 0.134)),
+                                  ((0, -1.6, 1.126), (0.177, 0.088, 0.086))])
+    blobs += k.labelled("Jaw", [((0, -1.24, 0.91), (0.466, 0.347, 0.26)),
+                                ((0, -1.395, 0.876), (0.375, 0.236, 0.196))])
     for s in (1, -1):
+        blobs += k.labelled(f"{k.side(s)} brow", [((0.226 * s, -1.354, 1.423), (0.197, 0.094, 0.096),
+                                                  (0, -21 * s, 0))], "Brows")
         front, back = f"{k.side(s)} front leg", f"{k.side(s)} back leg"
-        blobs += k.labelled(f"{k.side(s)} brow", [(tuple(sx((0.2, -1.27, 1.33), s)), (0.2, 0.12, 0.09), (0, -24 * s, 0))], "Brows")  # heavy and scowling
-        blobs += k.labelled(front, [(tuple(sx((0.48, -0.52, 0.92), s)), (0.28, 0.3, 0.32))], "Legs")  # shoulder
-        blobs += k.labelled(front, k.chain(sx(FRONT[0], s), sx(FRONT[1], s), 0.26, 0.22, 2), "Legs")
-        blobs += k.labelled(front, k.chain(sx(FRONT[1], s), sx(FRONT[2], s), 0.22, 0.19, 2), "Legs")
-        blobs += k.labelled(f"{k.side(s)} front foot", [(tuple(sx((0.56, -0.7, 0.1), s)), (0.21, 0.24, 0.11))], "Feet")
-        blobs += k.labelled(back, [(tuple(sx(HIND[0], s) + Vector((0, -0.02, -0.05))), (0.27, 0.32, 0.34))], "Legs")  # thigh
-        blobs += k.labelled(back, k.chain(sx(HIND[1], s), sx(HIND[2], s), 0.2, 0.17, 2), "Legs")
-        blobs += k.labelled(f"{k.side(s)} back foot", [(tuple(sx((0.5, 0.58, 0.09), s)), (0.19, 0.23, 0.1))], "Feet")
-    blobs += k.labelled("Tail", k.path_chain(list(zip(TAIL, TAIL_R)), steps=3))
-    blobs += k.labelled("Back", limb_puffs(), "Cloud puffs")
+        blobs += k.labelled(front, [((0.537*s, -0.526, 0.92), (0.298, 0.32, 0.39)),
+                                    ((0.599*s, -0.55, 0.487), (0.257, 0.262, 0.39)),
+                                    ((0.584*s, -0.627, 0.269), (0.251, 0.252, 0.278))], "Legs")
+        blobs += k.labelled(f"{k.side(s)} front foot", [((0.582*s, -0.685, 0.113), (0.258, 0.272, 0.147))], "Feet")
+        blobs += k.labelled(back, [((0.468*s, 0.56, 0.786), (0.31, 0.334, 0.37)),
+                                   ((0.51*s, 0.49, 0.506), (0.227, 0.247, 0.29)),
+                                   ((0.514*s, 0.648, 0.29), (0.219, 0.23, 0.289))], "Legs")
+        blobs += k.labelled(f"{k.side(s)} back foot", [((0.5*s, 0.6, 0.106), (0.219, 0.245, 0.135))], "Feet")
+    # Curl the last third upward over the same three tail bones.
+    blobs += k.labelled("Tail", k.path_chain([(TAIL[0], 0.285), (TAIL[1], 0.218), (TAIL[2], 0.161),
+                                              ((0, 1.69, 0.396), 0.133), ((0, 1.84, 0.50), 0.098),
+                                              ((0, 1.90, 0.636), 0.05)], steps=3))
     return blobs
-
-
-def limb_puffs() -> list:
-    """The card's whole hide is lumpy cloud, not only the back: puffs round the shoulders, thighs,
-    upper legs and low on the flanks."""
-    rnd = random.Random(9)
-    out = []
-    for s in (1, -1):
-        for centre, r0, n in ((FRONT[0], 0.38, 5), (HIND[0], 0.38, 5), (Vector(FRONT[0]).lerp(Vector(FRONT[1]), 0.55), 0.27, 4),
-                              (Vector(HIND[0]).lerp(Vector(HIND[1]), 0.55), 0.27, 4)):
-            for j in range(n):
-                a = math.radians(-70 + 140 * j / (n - 1))  # round the outside, from front to back
-                d = Vector((math.cos(a) * 0.9 + 0.1, math.sin(a), 0.25 * (rnd.random() - 0.3))).normalized()
-                r = 0.14 * (0.85 + 0.3 * rnd.random())
-                out.append((tuple(sx(Vector(centre) + Vector((d.x, d.y, d.z)) * r0, s)), (r, r, r * 0.9)))
-        for y in (-0.3, 0.05, 0.4):  # low on the flank
-            r = 0.13 * (0.85 + 0.3 * rnd.random())
-            out.append((tuple(sx((0.52, y, 0.72), s)), (r, r, r * 0.9)))
-    return out
 
 
 # ---- 2. paint --------------------------------------------------------------------------------
 def base_colour(co: Vector, n: Vector) -> tuple:
-    return tuple(PURPLE.lerp(PURPLE_TOP, k.smoothstep(1.2, 1.5, co.z) * k.smoothstep(0.2, 0.8, n.z)))
+    height = k.smoothstep(0.12, 1.42, co.z)
+    c = VIOLET.lerp(INDIGO, min(1, 0.88 * height + 0.28 * n.z + 0.17))
+    sky = k.smoothstep(0.1, 0.98, n.z) * (0.45 + 0.55 * height)
+    return tuple(c.lerp(SKY, sky))
 
 
-def masks(co: Vector, n: Vector) -> tuple:
-    """R: the lavender belly and throat (soft-edged oval, under the body and chin). G and B are
-    unused (the lightning is real parts, st.arc, not paint)."""
-    belly = k.smoothstep(-0.25, -0.7, n.z) * k.smoothstep(0.8, 0.55, co.z) * k.smoothstep(0.4, 0.25, abs(co.x))
-    throat = k.smoothstep(-1.0, -1.15, co.y) * k.smoothstep(0.85, 0.75, co.z) * k.smoothstep(-0.1, -0.6, n.z)
-    chest = k.smoothstep(-0.72, -0.85, co.y) * k.smoothstep(1.0, 0.8, co.z) * k.smoothstep(0.35, 0.2, abs(co.x)) * k.smoothstep(-0.2, -0.6, n.y)
-    lav = max(belly, throat, chest)
-    return (lav, 0.0, 0.0)
+def masks(co: Vector, sparks: KDTree) -> tuple:
+    x, y, z = co
+    belly = k.smoothstep(0.36, 0.23, abs(x)) * k.smoothstep(0.91, 0.54, z) * k.smoothstep(0.86, 0.54, y)
+    jaw = k.smoothstep(-0.985, -1.26, y) * k.smoothstep(1.088, 0.953, z - 0.385 * x * x)
+    belly *= k.smoothstep(-1.18, -0.94, y) * k.smoothstep(0.32, 0.445, z)
+    return belly, jaw, k.smoothstep(0.077, 0.004, sparks.find(co)[2])
 
 
 def shade(sh: k.Shader) -> None:
-    sh.region(0, LAVENDER, width=0.25)
-    sh.chevrons(sh.edge(0, 0.3), spacing=0.12, slope=0.0, dark=0.25, depth=0.004, z0=0.0, line=0.12)  # belly plates
-    sh.noise(1.0, size=0.3, amount=0.08)
-    sh.noise(1.0, size=0.06, amount=0.05, depth=0.001)
+    sh.region(0, (0.123, 0.038, 0.21), line_dark=0.4, width=0.19)
+    sh.chevrons(sh.edge(0, 0.21), spacing=0.15, slope=0.29, dark=0.5, depth=0.005, z0=0.0, line=0.1)
+    sh.region(1, LAVENDER, line_dark=0.26, width=0.14)
+    sh.tint(sh.math("MULTIPLY", sh.edge(1), sh.ramp(sh.comp(2), 0.73, 1.05)), (0.111, 0.162, 0.395))
+    sh.noise(1.0, size=0.29, amount=0.087)
+    sh.noise(1.0, size=0.06, amount=0.04, depth=0.0007)
+    sh.tint(sh.masks[2], (0.0, 0.204, 0.54), 0.38)
+    sh.add_glow(sh.masks[2], (0.0, 0.115, 0.37))
+    for s in (-1, 1):
+        for x, z, w, h, angle in [(0.086, 1.188, 0.071, 0.016, -6), (0.259, 1.464, 0.109, 0.018, 21),
+                                  (0.402, 1.287, 0.037, 0.018, -21), (0.69, 0.641, 0.054, 0.024, -38),
+                                  (0.606, 0.605, 0.019, 0.024, 26), (0.235, 1.68, 0.052, 0.022, 19)]:
+            shine = sh.oval((x * s, 0, z), (0, -1, 0), (w, h), turn=angle * s, soft=0.34)
+            sh.tint(shine, (0.046, 0.29, 0.54), 0.85)
+            sh.add_glow(shine, (0.003, 0.13, 0.28))
 
 
 # ---- 3. hard parts ---------------------------------------------------------------------------
-def merge(bms: list) -> bmesh.types.BMesh:
-    out = bmesh.new()
-    for b in bms:
-        me = bpy.data.meshes.new("m")
-        b.to_mesh(me)
-        b.free()
-        out.from_mesh(me)
-        bpy.data.meshes.remove(me)
-    return out
+def stroke(points, widths, sides=7):
+    """Carry a frame along the line so a nearly vertical turn never twists a ring inside out."""
+    bm = bmesh.new()
+    rings = []
+    tangent = (points[1] - points[0]).normalized()
+    across = tangent.orthogonal().normalized()
+    for i, (p, radius) in enumerate(zip(points, widths)):
+        before = points[max(0, i - 1)]
+        after = points[min(len(points) - 1, i + 1)]
+        bisector = ((p - before).normalized() + (after - p).normalized()).normalized()
+        across = tangent.rotation_difference(bisector) @ across
+        tangent = bisector
+        up = tangent.cross(across)
+        rings.append([bm.verts.new(p + (across * math.cos(angle) + up * math.sin(angle)) * radius)
+                      for angle in (math.tau * j / sides for j in range(sides))])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(sides):
+            bm.faces.new((a[j-1], a[j], b[j], b[j-1]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1][::-1])
+    return bm
 
 
 def build_face(body, mats: dict) -> list:
-    """Glowing yellow eyes under the scowling brow, nostrils, and the wide toothy grin: a dark
-    mouth line along the snout's side from corner to corner with a few big triangle fangs hanging
-    from it and two standing up from the jaw (few and spaced: many thin teeth read as a cage)."""
+    """Each golden eye tapers to a dark inner corner under the brow."""
     bvh = k.body_bvh(body)
     parts = []
-    for s in (1, -1):
-        parts += k.cartoon_eye(bvh, HEAD + Vector((0, -0.05, 0.05)), Vector((0.45 * s, -1.0, 0.12)), mats, s, size=(0.12, 0.092),
-                               lid_width=0.022, sink=0.018, slant=28)
-        loc, nrm = k.surface(bvh, Vector((0.08 * s, -1.38, 1.07)), Vector((0.3 * s, -1.0, 0.4)))
-        parts.append(k.part(f"Nostril{s}", k.ellipsoid(loc - nrm * 0.006, Vector((0.032, 0.022, 0.018)), (12, 6), k.frame_to(nrm, Vector()).to_3x3()),
-                            mats["M_Dark"], smooth=True, label="Nostrils"))
-        # a heavy scowling brow line over the eye, low at the inner corner (the card's angry look)
-        brow = [Vector(((0.1 + 0.42 * t) * s, -1.0, 0.24 + 0.2 * t)) for t in (i / 8 for i in range(9))]
-        parts.append(k.part(f"Brow{s}", k.tube(k.curve_on(bvh, HEAD + Vector((0, -0.05, 0.05)), brow, lift=0.004), 0.016, 6), mats["M_Dark"],
-                            smooth=True, label="Brows"))
-    # the grin: a line round the snout, z rising to the corners, found on the skin by rays
-    line = []
-    for i in range(25):
-        a = -1.0 + 2.0 * i / 24
-        ang = math.radians(78 * a)
-        target = Vector((math.sin(ang) * 0.48, -1.0 * math.cos(ang) * 0.36 - 1.15, 0.92 + 0.08 * abs(a) ** 2))
-        hit, hn = k.surface(bvh, Vector((0, -1.15, 0.92)), target - Vector((0, -1.15, 0.92)))
-        line.append((hit, hn))
-    parts.append(k.part("MouthLine", k.tube([p for p, _ in line], 0.016, 8), mats["M_Mouth"], smooth=True, label="Mouth"))
-    fangs = []
-    for i, length in ((4, 0.12), (7, 0.17), (10, 0.11), (14, 0.11), (17, 0.17), (20, 0.12)):  # upper fangs, down from the line
-        p, hn = line[i]
-        fangs.append(k.fang(p - hn * 0.012, (Vector((0, 0, -1)) + hn * 0.3).normalized(), Vector((1, 0, 0)), length, 0.045, flat=0.6))
-    for i in (8, 16):  # two lower fangs standing up
-        p, hn = line[i]
-        fangs.append(k.fang(p - hn * 0.012 - Vector((0, 0, 0.012)), (Vector((0, 0, 1)) + hn * 0.35).normalized(), Vector((1, 0, 0)), 0.1, 0.042, flat=0.6))
-    parts.append(k.part("Teeth", merge(fangs), mats["M_Tooth"], label="Mouth"))
+    for s in (-1, 1):
+        def eye_point(u, v, lift):
+            x = (0.277 + u * 0.094) * s
+            z = 1.286 + v * 0.097 + u * (0.021 + v * 0.025)
+            p, _ = k.surface(bvh, (x, -1.05, z), (0, -1, 0))
+            # Bridge the crease between cheek and brow with a convex lens.
+            if lift > 0:
+                plane = -1.473 + 0.064 * u + 0.021 * v - 0.025 * (1 - u*u - v*v)
+                p.y = min(p.y, plane)
+            return p + Vector((0, -lift, 0))
+
+        # Each layer closes inside the head. The upper lid follows the rim of the socket.
+        for mat, size, lift in [("Dark", 1.157, 0.016), ("Iris", 1, 0.036), ("Pupil", 0.74, 0.054)]:
+            bm = bmesh.new()
+            rings = []
+            for r, depth in [(size, -0.03), (size, lift), (0.87 * size, lift + 0.006), (0.42 * size, lift + 0.01)]:
+                rings.append([bm.verts.new(eye_point(math.cos(a) * r, math.sin(a) * r, depth))
+                              for a in (i * math.tau / 24 for i in range(24))])
+            for a, b in zip(rings, rings[1:]):
+                for j in range(len(a)):
+                    bm.faces.new((a[j-1], a[j], b[j], b[j-1]))
+            for ring, depth in [(rings[0], -0.035), (rings[-1], lift + 0.014)]:
+                centre = bm.verts.new(eye_point(0, 0, depth))
+                for j in range(len(ring)):
+                    bm.faces.new((centre, ring[j-1], ring[j]))
+            parts.append(k.part(f"{mat}{s}", bm, mats["M_" + mat], smooth=True, label=f"{k.side(s)} eye",
+                                group="Eyes", facing=Vector((0, -1, 0))))
+        lid = [eye_point(math.cos(t) * 1.1, math.sin(t) * 1.1, 0.032)
+               for t in (0.22 + 3.165 * i / 16 for i in range(17))]
+        widths = [0.005 + 0.014 * math.sin(i * math.pi / 16)**0.65 for i in range(17)]
+        parts.append(k.part(f"Lid{s}", stroke(lid, widths), mats["M_Dark"], smooth=True, label="Brows"))
+        p = eye_point(0.24 * s, 0.32, 0.064)
+        parts.append(k.part(f"Glint{s}", k.ellipsoid(p, (0.02, 0.012, 0.021), (10, 5)),
+                            mats["M_Glint"], smooth=True, label=f"{k.side(s)} eye", group="Eyes"))
+        p, _ = k.surface(bvh, (0.087*s, -1.36, 1.137), (0, -1, 0))
+        nostril = k.ellipsoid(p, (0.036, 0.019, 0.013), (12, 6))
+        for v in nostril.verts:
+            v.co.z += 0.74 * s * (v.co.x - p.x)
+        parts.append(k.part(f"Nostril{s}", nostril, mats["M_Dark"], smooth=True, label="Nostrils"))
+    parts.extend(bite(bvh, mats))
     return parts
 
 
-def spike(bvh, inside, aim, length: float, radius: float, lean: Vector, seed: int, mats: dict, name: str, label: str,
-          group: str) -> tuple:
-    """A tall jagged yellow spike standing on the skin: a crystal-flat shard (k.shard) with a few
-    jags cut into its sides (a second, shorter shard off its flank), its root sunk into the skin.
-    Returns (parts, tip point)."""
-    loc, nrm = k.surface(bvh, inside, aim)
-    d = (nrm + lean).normalized()
-    rnd = random.Random(seed)
-    main = k.shard(loc - d * radius * 0.8, d, length, radius, curl=0.12, sides=5)
-    side_dir = (d + Vector((rnd.choice((-1, 1)) * 0.6, 0.3, 0.17))).normalized()  # never parallel to a face of the main shard
-    jag = k.shard(loc - d * radius * 0.5 + d * length * 0.25, side_dir, length * 0.45, radius * 0.55, curl=0.1, sides=5)
-    return [k.part(f"{name}", main, mats["M_Spike"], label=label, group=group),
-            k.part(f"{name}j", jag, mats["M_SpikeTip"], label=label, group=group)], loc + d * length * 0.55
+def bite(bvh, mats):
+    """A sawtooth grin curving around the cheeks. Each ivory triangle fills a dip in the lip."""
+    def point(t, z, lift):
+        d = Vector((math.sin(t * 1.33), -math.cos(t * 1.33), 0))
+        p, _ = k.surface(bvh, (0, -1.19, z), d)
+        return p + d * lift
+
+    def edge(t):
+        return 0.999 + 0.156 * t**4 - 0.041 * (1 - t*t) * math.cos(6 * math.pi * t)
+
+    line = [point(i / 48, edge(i / 48), 0.012) for i in range(-48, 49)]
+    widths = [0.013 * (1 - 0.78 * (i / 48)**8) for i in range(-48, 49)]
+    parts = [k.part("Lip", stroke(line, widths), mats["M_Dark"], smooth=True, label="Mouth")]
+    for i in range(-2, 3):
+        bm = bmesh.new()
+        rows = []
+        for j in range(-5, 6):
+            t = i / 3 + j / 37
+            low = edge(t)
+            high = low + (0.066 + 0.004 * i*i) * (1 - 0.96 * abs(j/5))
+            rows.append([bm.verts.new(point(t, h, d)) for h, d in
+                         [(low, -0.018), (low, 0.013), (high, 0.013), (high, -0.018)]])
+        for a, b in zip(rows, rows[1:]):
+            for j in range(4):
+                bm.faces.new((a[j-1], a[j], b[j], b[j-1]))
+        bm.faces.new(rows[0])
+        bm.faces.new(rows[-1][::-1])
+        parts.append(k.part(f"Tooth{i}", bm, mats["M_Tooth"], smooth=True, label="Mouth"))
+    return parts
+
+
+def flash(root, axis, across, height, width, mats, name, label):
+    """Thick lightning fins with a swept tip, two notches and a smaller hot centre on both faces."""
+    up = Vector(axis).normalized()
+    normal = up.cross(Vector(across)).normalized()
+    side = normal.cross(up)
+    outline = [(-0.78, -0.26), (-1, 0.53), (-0.55, 0.39), (-0.52, 0.77), (-0.26, 0.66),
+               (0.33, 1), (0.43, 0.58), (0.91, 0.72), (0.83, 0.41), (1.18, 0.49), (0.78, -0.26)]
+    parts = []
+    for mat, scale, thick in [("Spike", 1, 0.37), ("SpikeTip", 0.666, 0.494)]:
+        bm = bmesh.new()
+        rings = []
+        for sign in (-1, 1):
+            row = []
+            for x, y in outline:
+                p = root + up * ((y + 0.09) * scale - 0.09) * height + side * (x * scale * width)
+                row.append(bm.verts.new(p + normal * (sign * thick * width * (1 - 0.84 * y * scale))))
+            rings.append(row)
+            # Split at the valleys. A single concave face can triangulate across a notch.
+            for j in range(0, 10, 2):
+                bm.faces.new((row[j], row[j+1], row[j+2]))
+            bm.faces.new((row[0], row[2], row[8], row[10]))
+            bm.faces.new((row[2], row[4], row[6], row[8]))
+        a, b = rings
+        for j in range(len(a)):
+            bm.faces.new((a[j-1], a[j], b[j], b[j-1]))
+        parts.append(k.part(name + mat, bm, mats["M_" + mat], label=label, group="Spikes"))
+    return parts
 
 
 def build_spikes(body, mats: dict) -> dict:
-    """The crown of jagged spikes: a tall middle row down the spine, shorter rows either side, a row
-    down the tail, and small ones on the forearms and shins; lightning crackling between the tops."""
     bvh = k.body_bvh(body)
-    out: dict = {}
-    tops = []
-    for i in range(8):
-        y = -0.7 + 1.5 * i / 7
-        h = 0.85 - 0.45 * abs((y - 0.0) / 0.85) ** 1.5
-        bone = "chest" if y < -0.3 else ("spine" if y < 0.1 else "hips")  # each arc's two spikes on one bone (it rides one)
-        parts, top = spike(bvh, Vector((0, y, 1.0)), Vector((0, 0.15, 1.0)), h, 0.13, Vector((0, 0.25, 0)), i, mats, f"Spike{i}", "Back spikes", "Spikes")
-        out.setdefault(bone, []).extend(parts)
-        tops.append((bone, top))
-        for s in (1, -1):
-            if i % 2 == 0 and 0 < i < 7:
-                out.setdefault(bone, []).extend(spike(bvh, Vector((0.25 * s, y, 1.0)), Vector((0.5 * s, 0.1, 1.0)), h * 0.6, 0.095,
-                                                      Vector((0.25 * s, 0.25, 0)), 10 + i + s, mats, f"SideSpike{i}{s}", "Back spikes", "Spikes")[0])
-    for i, (bone, t) in enumerate((("tail.1", 0.3), ("tail.2", 0.3), ("tail.2", 0.85), ("tail.3", 0.5))):
-        seg = int(bone[-1]) - 1
-        p = Vector(TAIL[seg]).lerp(Vector(TAIL[seg + 1]), t)
-        out.setdefault(bone, []).extend(spike(bvh, p, Vector((0, 0.4, 1.0)), 0.38 - 0.06 * i, 0.085, Vector((0, 0.4, 0)), 30 + i, mats,
-                                              f"TailSpike{i}", "Tail spikes", "Spikes")[0])
+    out = {}
+    # Spine, then two flaring side crests. Bridge only fins that share one bone.
+    for i, (y, z, top, w, bone) in enumerate([
+        (-0.55, 1.66, 2.146, 0.174, "chest"), (-0.11, 1.69, 2.439, 0.265, "spine"),
+        (0.355, 1.62, 2.218, 0.211, "hips"), (0.76, 1.48, 1.953, 0.181, "hips"),
+    ]):
+        root = Vector((0, y, z))
+        out.setdefault(bone, []).extend(flash(root, (0, 0, 1), (1.12 if i % 2 else 0.48, 1, 0), top-z, w, mats, f"Crest{i}", "Back spikes"))
+        if i in (0, 2):
+            ends = []
+            for s in (-1, 1):
+                base = Vector((0.334*s, y, z-0.115))
+                axis = Vector((0.46*s, 0.23, 1)).normalized()
+                out[bone].extend(flash(base, axis, (0.69*s, 1, 0), 0.58, 0.182, mats, f"Fin{i}{s}", "Back spikes"))
+                ends.append(base + axis * 0.449)
+            pts = st.arc_points(*ends, kinks=12, jitter=0.058, bulge=(0, -0.12, 0.222), seed=i+15)
+            out[bone].append(st.arc(pts, 0.017, mats["M_Arc"], f"Arc{i}", "Back lightning", "Spikes"))
+    for i, (y, z, h) in enumerate([(1.066, 1.0, 0.38), (1.32, 0.75, 0.325), (1.585, 0.551, 0.201)]):
+        out[f"tail.{i+1}"] = flash(Vector((0, y, z)), (0, 0.65, 1), (0.43, 1, 0), h, h*0.362, mats,
+                                   f"Tail{i}", "Tail spikes")
     for s, side in ((1, "L"), (-1, "R")):
-        for j, (bone, at, aim) in enumerate(((f"forearm.{side}", sx(FRONT[1], s).lerp(sx(FRONT[2], s), 0.35), Vector((s, 0.3, 0.2))),
-                                             (f"forearm.{side}", sx(FRONT[1], s).lerp(sx(FRONT[2], s), 0.6), Vector((s, 0.5, 0.0))),
-                                             (f"shin.{side}", sx(HIND[1], s).lerp(sx(HIND[2], s), 0.4), Vector((s, 0.4, 0.2))))):
-            out.setdefault(bone, []).extend(spike(bvh, at, aim, 0.2, 0.06, Vector((0, 0.5, 0.3)), 50 + j * 2 + s, mats,
-                                                  f"LegSpike{side}{j}", f"{k.side(s)} leg spikes", "Spikes")[0])
-        # three thick pale claws on each foot
-        for foot, centre, bone in (("front", sx((0.56, -0.7, 0.1), s), f"frontpaw.{side}"), ("back", sx((0.5, 0.58, 0.09), s), f"hindpaw.{side}")):
-            for j, dx in enumerate((-0.13, 0.0, 0.13)):
-                d = Vector((dx * s * 0.5, -1.0, 0.1))
-                loc, _ = k.surface(bvh, centre + Vector((dx * s, 0, 0.0)), d)
-                claw = k.claw(loc - d.normalized() * 0.05, d, 0.15, 0.06, curl=0.5, rings=6)
+        bone = f"forearm.{side}"
+        for j, (y, z, h) in enumerate([(-0.626, 0.422, 0.31), (-0.643, 0.249, 0.186), (-0.78, 0.391, 0.183)]):
+            p, _ = k.surface(bvh, (0.59*s, y, z), (s, 0, 0))
+            out.setdefault(bone, []).extend(flash(p-Vector((0.035*s, 0, 0)), (0.625*s, -0.28, 1), (s, 0.88, 0),
+                                                h, h*0.327, mats, f"Arm{side}{j}", f"{k.side(s)} leg spikes"))
+        for foot, centre, bone in [("front", (0.582*s, -0.685, 0.103), f"frontpaw.{side}"),
+                                   ("back", (0.5*s, 0.6, 0.096), f"hindpaw.{side}")]:
+            for j in (-1, 0, 1):
+                d = Vector((0.34*j, -1, 0)).normalized()
+                p, _ = k.surface(bvh, Vector(centre) + Vector((j*0.077, 0, 0)), d)
+                claw = k.ellipsoid(p + d * 0.014, (0.077, 0.092, 0.088), (12, 7))
+                colours = {}
+                for v in claw.verts:
+                    t = (v.co.z - p.z) / 0.088
+                    v.co.x = p.x + (v.co.x - p.x) * (1 - 0.53*t)
+                    c = Vector((0.093, 0.048, 0.17)).lerp(Vector((0.07, 0.317, 0.565)), 0.5 + 0.5*t)
+                    colours[v] = c
                 out.setdefault(bone, []).append(k.part(f"Claw{foot}{side}{j}", claw, mats["M_Claw"], smooth=True,
-                                                       label=f"{k.side(s)} {foot} claws", group="Claws"))
-    # lightning between the spike tops: arcs from one tip to the next, their ends inside the spikes
-    for i in range(0, len(tops) - 1, 2):
-        (b0, a), (b1, b) = tops[i], tops[i + 1]
-        if b0 != b1:
-            raise RuntimeError(f"spike arc {i} joins spikes on {b0} and {b1}: it rides one bone, so its far end would leave its spike")
-        pts = st.arc_points(a, b, kinks=6, jitter=0.1, bulge=Vector((0.12 * (1 if i % 4 == 0 else -1), 0, 0.12)), seed=60 + i)
-        out.setdefault(b0, []).append(st.arc(pts, 0.012, mats["M_Arc"], f"SpikeArc{i}", "Back lightning", "Spikes"))
+                                                       colours=colours, label=f"{k.side(s)} {foot} claws", group="Claws"))
     return out
 
 
-def forward(pts: list, floor: float = 0.2) -> list:
-    """Drops the points of a jagged path that step back along it (over the lumps a ray can land
-    behind the last point, and the tube would fold onto itself) and those under `floor` (above the
-    ankles: lower, a thick bolt cuts the ground as the foot rolls)."""
-    pts = [p for p in pts if p.z > floor]
-    if len(pts) < 2 or (pts[-1] - pts[0]).length < 1e-4:
-        return []  # nothing left above the floor: the caller skips this bolt
-    way = (pts[-1] - pts[0]).normalized()
-    kept = [pts[0]]
-    for p in pts[1:-1]:
-        step = p - kept[-1]
-        if step.length > 1e-4 and step.normalized().dot(way) > 0.35:  # clearly onwards (within about 70 degrees)
-            kept.append(p)
-    return kept + [pts[-1]]
-
-
 def build_skin_lightning(body, mats: dict) -> list:
-    """Lightning running over the skin, as on the card: jagged glowing lines laid on the back, flanks
-    and legs (every point found on the skin by a ray, a little above it), bending with the skin.
-    A painted noise pattern reads as marble or a map; these read as forked bolts."""
+    """Forks curl over the temples, shoulders and haunches, pinned to the hide."""
     bvh = k.body_bvh(body)
-    rnd = random.Random(9)
-    centre = Vector((0, 0.0, 0.95))
     parts = []
-    runs = [  # from, to: directions from the body's middle (a run is laid between them)
-        ((0.6, -0.6, 0.6), (0.9, -0.1, 0.1)), ((0.7, 0.1, 0.6), (0.9, 0.5, -0.1)), ((0.5, 0.6, 0.5), (0.7, 0.9, -0.2)),
-        ((0.9, -0.7, -0.1), (0.8, -0.6, -0.6)), ((0.35, -0.3, 0.9), (0.75, 0.2, 0.55)),
-    ]
-    for i, (a, b) in enumerate(runs):
-        for s in (1, -1):
-            da, db = Vector((a[0] * s, a[1], a[2])), Vector((b[0] * s, b[1], b[2]))
-            pts = []
-            n = 9
-            for j in range(n + 1):
-                t = j / n
-                d = da.lerp(db, t).normalized()
-                if 0 < j < n:
-                    d = (d + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * 0.06).normalized()
-                hit, hn = k.surface(bvh, centre, d)
-                pts.append(hit + hn * (0.004 + 0.004 * i))  # each run at its own height: two crossing at one z-fight
-            pts = forward(pts)
-            if not pts:
-                continue
-            n = len(pts) - 1
-            parts.append(st.arc(pts, 0.026, mats["M_SkinBolt"], f"SkinBolt{i}{s}", "Skin lightning", "Lightning", sides=4))
-            # a fork off its middle
-            m = pts[n // 2]
-            fd = (m - centre).normalized().lerp(Vector((0, 0, -1)), 0.25).normalized()
-            fork = [m]
-            for j in range(1, 4):
-                d = ((m - centre).normalized() + (fd - (m - centre).normalized()) * j * 0.6 + Vector((0, 0.08 * j * s, -0.05 * j))).normalized()
-                hit, hn = k.surface(bvh, centre, d)
-                fork.append(hit + hn * (0.008 + 0.004 * i))  # a little over the bolt it forks from: at one height they z-fight
-            fork = forward(fork)
-            if fork:
-                parts.append(st.arc(fork, 0.02, mats["M_SkinBolt"], f"SkinFork{i}{s}", "Skin lightning", "Lightning", sides=4))
+    for s in (-1, 1):
+        for i, (origin, start, end) in enumerate([
+            ((0.15, -1, 1.25), (0.475, -0.03, 0.63), (0.723, -0.368, -0.091)),
+            ((0.4, -0.5, 0.95), (0.31, -0.36, 0.51), (0.52, -0.35, -0.24)),
+            ((0.22, 0.26, 1.03), (0.23, -0.3, 0.64), (0.62, 0.18, 0.02)),
+            ((0.4, 0.57, 0.82), (0.28, 0.34, 0.52), (0.45, 0.18, -0.23)),
+        ]):
+            path = st.arc_points(start, end, kinks=8, jitter=0.073, seed=26+3*i+s)
+            runs = [path]
+            if i < 3:  # leave the rolling haunch a single bolt so its fork cannot fold in the walk
+                runs.append(st.arc_points(path[5], path[5] + Vector((0, 0.22, -0.18)), 3, 0.15, seed=i))
+            for j, run in enumerate(runs):
+                pts = []
+                for aim in run:
+                    p, n = k.surface(bvh, sx(origin, s), sx(aim, s))
+                    pts.append(p+n*0.006)
+                # Keep the fork attached at its root, even where two rays hit almost the same spot.
+                clean = [pts[0]]
+                for p in pts[1:]:
+                    if (p - clean[-1]).length > 0.031:
+                        clean.append(p)
+                radius = 0.013 if not j else 0.008
+                widths = [radius * max(0.15, math.sin(math.pi * m / (len(clean)-1))**0.5)
+                          for m in range(len(clean))]
+                parts.append(k.part(f"Spark{s}{i}{j}", stroke(clean, widths, 5), mats["M_Arc"],
+                                    label="Skin lightning", group="Lightning"))
     return parts
+
+
+def cloud_weights(body):
+    """Spread the compression of the high mantle and the outsides of the elbows over a long bend."""
+    for v in body.data.vertices:
+        x, y, z = v.co
+        side = "L" if x > 0 else "R"
+        mantle = k.smoothstep(1.1, 1.45, z) * k.smoothstep(0.12, -0.31, y)
+        arm = k.smoothstep(-0.09, -0.46, y) * k.smoothstep(-1.12, -0.83, y)
+        arm *= k.smoothstep(0.14, 0.44, abs(x)) * k.smoothstep(0.15, 0.38, z) * k.smoothstep(1.25, 0.81, z)
+        if mantle:
+            t = k.smoothstep(-0.24, -1.27, y)
+            weights = {"head": t*t, "neck": 2*t*(1-t), "chest": (1-t)**2}
+            blend = mantle
+        elif arm:
+            # A constant rate through the elbow leaves room for the deep crouch at contact.
+            t = max(0.0, min(1.0, (z - 0.155) / 0.852))
+            weights = {"forearm." + side: 1-t, "upperarm." + side: t}
+            blend = arm
+        else:
+            continue
+        for g in v.groups:
+            g.weight *= 1 - blend
+        for name, weight in weights.items():
+            if weight:
+                group = body.vertex_groups.get(name) or body.vertex_groups.new(name=name)
+                group.add([v.index], weight * blend, "ADD")
+
+
+def pin_face(body):
+    """The brow, snout and jaw must move as one with their close-fitting details on the lunge."""
+    # Smooth the weight changes across the cloud banks where the neck folds into the back.
+    bpy.context.view_layer.objects.active = body
+    for v in body.data.vertices:
+        v.select = v.co.z > 0.42 and v.co.y < 0.0
+    body.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=0.75, repeat=6)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for v in body.data.vertices:
+        weight = k.smoothstep(-0.893, -1.146, v.co.y) * k.smoothstep(0.53, 0.756, v.co.z)
+        if weight:
+            for g in v.groups:
+                g.weight *= 1 - weight
+            body.vertex_groups["head"].add([v.index], weight, "ADD")
 
 
 # ---- 4. skeleton -----------------------------------------------------------------------------
@@ -411,15 +496,27 @@ def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = k.materials(PALETTE)
     body = k.soft_body("Stormzilla", body_blobs(), VOXEL, TRI_BUDGET_BODY, relax=RELAX)
-    k.paint_fields(body, base_colour, masks)
-    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.65, ao=0.6, top=0.1)
+    bolts = build_skin_lightning(body, mats)
+    # Bake the light spill from the actual bolt positions so each branch lights its own cloud.
+    points = [v.co for bolt in bolts for v in bolt.data.vertices]
+    sparks = KDTree(len(points))
+    for i, co in enumerate(points):
+        sparks.insert(co, i)
+    sparks.balance()
+    k.paint_fields(body, base_colour, lambda co, n: masks(co, sparks))
+    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.8, ao=0.63, top=0.08, keep_paint=True)
+    k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size, strength=0.62)
     face = build_face(body, mats)
     spikes = build_spikes(body, mats)
-    bolts = build_skin_lightning(body, mats)
     rig = k.build_rig("Stormzilla", SPECS)
     k.skin_body(body, rig)
+    pin_face(body)
     k.attach_parts(body, {"head": face, "skin": bolts, **spikes})
+    for surface in [body, *bolts]:
+        cloud_weights(surface)
     clips(rig, body)
+    # Skip Blender's desktop thumbnail cache on headless Windows builds.
+    bpy.context.preferences.filepaths.file_preview_type = "NONE"
     k.finish(TITAN_ID, a, body, rig, face + bolts + [p for ps in spikes.values() for p in ps])
 
 
