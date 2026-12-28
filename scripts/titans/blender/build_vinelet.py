@@ -3,17 +3,18 @@
 Run from the repo root:
   blender -b --factory-startup --python-exit-code 1 -P scripts/titans/blender/build_vinelet.py -- \
       --out assets/titans/vinelet.glb --blend-dir <scratch folder>
-The shared steps are in titan_kit.py, its shape in vinelet_shape.py; the recipe is docs/titan-bar.md.
+The shared steps are in titan_kit.py. Section 6 builds the silhouette with parts from vinelet_shape.py.
+The recipe is in docs/titan-bar.md.
 
-From the card (front and back): a bright green vine creature with a big rounded head, thick vines springing from
+From the card (front and back): a bright green vine creature with a big rounded head, three full vines springing from
 its hairline that roll back over the crown side by side and hang behind its left ear in a loop; big warm eyes
-(cream whites, olive irises) and a small smile; a body that is itself a twist of vines, a brown wooden one among
-them swelling down the belly into a big curl on its left hip; thin arms on brown wrists, each hand a bud of broad
+(cream whites, olive irises) and a crooked smile; a body that is itself a twist of vines, a brown wooden one among
+them swelling down the belly into a big curl on its left hip; thin arms on brown wrists, each hand a layered bud of broad
 veined leaves; short sturdy legs; a tail winding up into a big curl with a small one under it, little leaves on it.
 About 0.8 m tall (it has no next stage); front faces -Y.
 
-Everything but the eyes and the smile is baked into one picture: the vines' streaks, the wood's grain and the
-leaves' veins are painted along each piece from its own coordinates (vinelet_shape.COORD, KIND).
+The vines' streaks, wood grain and leaf veins follow each piece's coordinates (vinelet_shape.COORD, KIND).
+The colour, normal and glow maps share one layout. The moving eyes and mouths have their own vertex paint.
 
 Moves with weight, sampled on every frame, feet held where they stand: `idle`, `attack` (vine lash), `hit`, `walk`.
 """
@@ -29,40 +30,41 @@ from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import titan_kit as k  # noqa: E402  (found next to this script)
+import titans6_kit as t6  # noqa: E402
 import vinelet_shape as shape  # noqa: E402
 
 TITAN_ID = "vinelet"
 PALETTE = {  # name: (linear colour, roughness, metallic, emission)
-    "M_Iris": ((0.115, 0.15, 0.012), 0.3, 0.0, 0.0),  # warm olive
-    "M_Pupil": ((0.008, 0.015, 0.004), 0.3, 0.0, 0.0),
-    "M_Glint": ((1.0, 1.0, 0.95), 0.2, 0.0, 0.6),
-    "M_Dark": ((0.012, 0.022, 0.006), 0.6, 0.0, 0.0),
+    "M_Iris": ((0.115, 0.123, 0.001), 0.3, 0.0, 0.0),  # warm olive
+    "M_Pupil": ((0.026, 0.003, 0.001), 0.3, 0.0, 0.0),
+    k.EYE_MATERIAL: ((1.0, 1.0, 1.0), 0.94, 0.0, 0.0),  # painted catch lights stay clear under studio lights
+    "M_Dark": ((0.015, 0.002, 0.001), 0.6, 0.0, 0.0),
     "M_Mouth": ((0.055, 0.012, 0.008), 0.6, 0.0, 0.0),
     "M_Tongue": ((0.5, 0.12, 0.09), 0.5, 0.0, 0.0),
     "M_Raw": ((0.1, 0.3, 0.02), 0.5, 0.0, 0.0),  # the pieces' until the bake gives them the body's picture
 }
-EYE_WHITE = (0.9, 0.86, 0.62)  # warm cream, as on the card
+EYE_WHITE = (1.0, 0.88, 0.39)  # warm cream, as on the card
 # Painted deeper than the card: the game's light lifts them (docs/titan-bar.md)
-FACE = Vector((0.16, 0.385, 0.012))  # its face: the lightest thing on it
-SKIN = Vector((0.08, 0.265, 0.006))  # the rest of its head and its limbs: spring green
-SKIN_LOW = Vector((0.018, 0.115, 0.009))  # towards the feet and underneath
-VINE = Vector((0.024, 0.142, 0.009))  # hair and body: deeper and cooler, so the face stands out
-VINE_LIGHT = (0.16, 0.39, 0.02)
-VINE_DARK = (0.004, 0.04, 0.008)
-WOOD = Vector((0.082, 0.033, 0.012))
-WOOD_LIGHT = (0.21, 0.1, 0.036)
+FACE = Vector((0.169, 0.305, 0.0))  # its face: the lightest thing on it
+SKIN = Vector((0.033, 0.155, 0.002))  # the rest of its head and its limbs: spring green
+SKIN_LOW = Vector((0.003, 0.059, 0.009))  # towards the feet and underneath
+VINE = Vector((0.004, 0.063, 0.008))  # hair and body: deeper and cooler, so the face stands out
+VINE_LIGHT = (0.21, 0.36, 0.003)
+VINE_DARK = (0.002, 0.028, 0.007)
+WOOD = Vector((0.068, 0.018, 0.005))
+WOOD_LIGHT = (0.28, 0.105, 0.03)
 WOOD_GLINT = (0.42, 0.24, 0.12)
 WOOD_DARK = (0.017, 0.006, 0.003)
-LEAF = Vector((0.03, 0.17, 0.008))
-LEAF_LIGHT = (0.14, 0.38, 0.015)
-LEAF_DARK = (0.007, 0.06, 0.009)
-VEIN = (0.27, 0.5, 0.06)
-SPECK = (0.016, 0.1, 0.008)
-GLOSS = (0.52, 0.78, 0.15)
-BLUSH = (0.4, 0.2, 0.02)
+LEAF = Vector((0.008, 0.066, 0.005))
+LEAF_LIGHT = (0.178, 0.315, 0.001)
+LEAF_DARK = (0.002, 0.028, 0.008)
+VEIN = (0.043, 0.125, 0.002)
+SPECK = (0.002, 0.044, 0.008)
+GLOSS = (0.98, 0.74, 0.018)
+BLUSH = (0.255, 0.195, 0.003)
 TWIST = 11.3  # radians per metre the lines painted on the body's core wind round it: about as its vines do (vinelet_shape.TWISTS)
 
-TRI_BUDGET_BODY = 5100
+TRI_BUDGET_BODY = 5970
 VOXEL = 0.005
 RELAX = 12
 PIECE = "VinePiece"
@@ -74,10 +76,10 @@ FACE_WAY = Vector((0.0, -1.0, -0.12)).normalized()  # from the head's middle
 
 def base_colour(co: Vector, n: Vector) -> tuple:
     c = SKIN_LOW.lerp(SKIN, k.smoothstep(0.02, 0.48, co.z))
-    face = k.smoothstep(0.35, 0.95, (co - shape.HEAD).normalized().dot(FACE_WAY)) * k.smoothstep(0.45, 0.48, co.z)
+    face = k.smoothstep(0.42, 0.89, (co - shape.HEAD).normalized().dot(FACE_WAY)) * k.smoothstep(0.45, 0.48, co.z)
     c = c.lerp(FACE, face)
     c = c.lerp(VINE, 0.6 * k.smoothstep(0.67, 0.71, co.z) * k.smoothstep(0.1, 0.0, co.y))  # the scalp between its hair
-    return tuple(c.lerp(SKIN_LOW, 0.45 * k.smoothstep(-0.2, -0.9, n.z)))
+    return tuple(c.lerp(SKIN_LOW, 0.86 * k.smoothstep(-0.32, -0.68, n.z)))
 
 
 def paint_by_kind(body, grown: dict) -> None:
@@ -91,7 +93,7 @@ def paint_by_kind(body, grown: dict) -> None:
         vine, wood, leaf, root = kinds[i].color
         along, _, _, seed = coords[i].color
         if vine > 0.5:
-            c = VINE.lerp(SKIN, 0.45 * math.sin(math.pi * along)) * (0.88 + 0.24 * seed)
+            c = VINE.lerp(SKIN, 0.7 * math.sin(math.pi * along)) * (0.88 + 0.24 * seed)
             if i in grown:  # the skin's own green where it grows out of it
                 v = body.data.vertices[i]
                 into, out = grown[i]
@@ -149,37 +151,39 @@ def strands(sh: k.Shader, u, v, along, seed, weight, light: tuple, dark: tuple, 
     ridge = sh.math("MULTIPLY", sh.ramp(wave, 0.1, 0.95), weight)
     groove = sh.math("MULTIPLY", sh.ramp(wave, -0.72, -0.97), weight)
     thread = sh.math("SUBTRACT", fine, 0.5)
-    sh.colour = sh.mix(sh.colour, light, sh.math("MULTIPLY", ridge, 0.42 * contrast))
-    sh.colour = sh.mix(sh.colour, dark, sh.math("MULTIPLY", sh.ramp(thread, -0.04, -0.2), sh.math("MULTIPLY", weight, 0.4 * contrast)))
-    sh.colour = sh.mix(sh.colour, light, sh.math("MULTIPLY", sh.ramp(thread, 0.05, 0.2), sh.math("MULTIPLY", weight, 0.3 * contrast)))
-    sh.colour = sh.mix(sh.colour, dark, sh.math("MULTIPLY", groove, 0.75 * contrast))
+    sh.colour = sh.mix(sh.colour, light, sh.math("MULTIPLY", ridge, 0.32 * contrast))
+    sh.colour = sh.mix(sh.colour, dark, sh.math("MULTIPLY", sh.ramp(thread, -0.04, -0.2), sh.math("MULTIPLY", weight, 0.14 * contrast)))
+    sh.colour = sh.mix(sh.colour, light, sh.math("MULTIPLY", sh.ramp(thread, 0.05, 0.2), sh.math("MULTIPLY", weight, 0.09 * contrast)))
+    sh.colour = sh.mix(sh.colour, dark, sh.math("MULTIPLY", groove, 0.52 * contrast))
     h = sh.math("SUBTRACT", sh.math("ADD", sh.math("MULTIPLY", ridge, 0.4), sh.math("MULTIPLY", sh.math("MULTIPLY", thread, 1.1), weight)), groove)
     sh.add_height(h, depth)
 
 
 def leaves(sh: k.Shader, f: Fields) -> None:
-    """A leaf's paint: a pale mid-rib and side veins sweeping to the tip, the blade puffed and lighter between
-    them, deep at the root, a light rim, the underside paler."""
+    """Dark midrib and side veins, lighter panels between them and a gold edge near the tip."""
     w = f.leaf
     side = sh.math("MULTIPLY", sh.math("SUBTRACT", f.u, 0.5), 2.0)
     a = sh.math("ABSOLUTE", side)
     under = sh.ramp(f.v, 0.55, 0.45)
     alternate = sh.math("MULTIPLY", sh.math("GREATER_THAN", side, 0.0), 0.5)
-    phase = sh.math("ADD", sh.math("SUBTRACT", sh.math("MULTIPLY", f.along, 6.5), sh.math("MULTIPLY", sh.math("POWER", a, 0.8), 1.9)), alternate)
+    phase = sh.math("ADD", sh.math("SUBTRACT", sh.math("MULTIPLY", f.along, 4.0), sh.math("MULTIPLY", sh.math("POWER", a, 0.8), 1.9)), alternate)
     gap = sh.math("PINGPONG", sh.math("ADD", phase, 20.0), 0.5)  # 0 on a side vein, 0.5 midway
     inside = sh.math("MULTIPLY", sh.ramp(a, 0.94, 0.7), sh.math("MULTIPLY", sh.ramp(f.along, 0.05, 0.16), sh.ramp(f.along, 0.97, 0.84)))
     veins = sh.math("MULTIPLY", sh.ramp(gap, 0.025, 0.085, 1.0, 0.0), inside)
-    rib = sh.math("MULTIPLY", sh.ramp(sh.math("ADD", a, sh.math("MULTIPLY", f.along, 0.055)), 0.045, 0.1, 1.0, 0.0), sh.ramp(f.along, 1.0, 0.9))
+    rib = sh.math("MULTIPLY", sh.ramp(sh.math("ADD", a, sh.math("MULTIPLY", f.along, 0.055)), 0.063, 0.135, 1.0, 0.0), sh.ramp(f.along, 1.0, 0.9))
     beside = sh.math("MULTIPLY", sh.math("MAXIMUM", sh.ramp(gap, 0.2, 0.07), sh.ramp(a, 0.24, 0.09)), inside)
     puff = sh.math("MULTIPLY", sh.ramp(gap, 0.12, 0.46), inside)
     fleck = noise_at(sh, sh.scaled_pos(1 / 0.012), 3.0)
-    sh.colour = sh.mix(sh.colour, LEAF_LIGHT, sh.math("MULTIPLY", w, sh.ramp(f.along, 0.3, 1.0, 0.0, 0.5)))
-    sh.colour = sh.mix(sh.colour, LEAF_LIGHT, sh.math("MULTIPLY", sh.math("MULTIPLY", puff, w), 0.34))
+    sh.colour = sh.mix(sh.colour, LEAF_LIGHT, sh.math("MULTIPLY", w, sh.ramp(f.along, 0.36, 0.91, 0.0, 0.65)))
+    sh.colour = sh.mix(sh.colour, LEAF_LIGHT, sh.math("MULTIPLY", sh.math("MULTIPLY", puff, w), 0.13))
     sh.colour = sh.mix(sh.colour, LEAF_DARK, sh.math("MULTIPLY", sh.math("MULTIPLY", beside, w), 0.5))
     sh.colour = sh.mix(sh.colour, LEAF_DARK, sh.math("MULTIPLY", sh.math("MULTIPLY", sh.ramp(fleck, 0.5, 0.3), w), 0.22))
-    sh.colour = sh.mix(sh.colour, LEAF_LIGHT, sh.math("MULTIPLY", sh.math("MULTIPLY", under, w), 0.3))
+    sh.colour = sh.mix(sh.colour, LEAF_LIGHT, sh.math("MULTIPLY", sh.math("MULTIPLY", under, w), 0.035))
     sh.colour = sh.mix(sh.colour, VEIN, sh.math("MULTIPLY", sh.math("MULTIPLY", sh.math("MAXIMUM", sh.math("MULTIPLY", veins, 0.6), sh.math("MULTIPLY", rib, 0.9)), w), 1.0))
-    sh.colour = sh.mix(sh.colour, VEIN, sh.math("MULTIPLY", sh.math("MULTIPLY", sh.ramp(a, 0.86, 0.98), w), 0.45))
+    # Dark edge and a narrow gold stroke along the sunward half of each blade.
+    sh.tint(sh.math("MULTIPLY", w, sh.ramp(a, 0.85, 0.98)), LEAF_DARK, 0.8)
+    edge = sh.math("MULTIPLY", sh.ramp(side, -0.63, -0.85), sh.ramp(f.along, 0.42, 0.85))
+    sh.tint(sh.math("MULTIPLY", w, edge), GLOSS, 0.68)
     raised = sh.math("ADD", sh.math("MULTIPLY", puff, 0.8), sh.math("MULTIPLY", rib, 0.7))
     sh.add_height(sh.math("MULTIPLY", sh.math("SUBTRACT", raised, sh.math("MULTIPLY", beside, 0.5)), w), 0.0016)
 
@@ -205,11 +209,15 @@ def shade(sh: k.Shader) -> None:
     h = shape.HEAD
     for s in (1, -1):
         sh.tint(sh.math("MULTIPLY", f.skin, sh.oval(h + Vector((0.103 * s, -0.125, -0.062)), (0.62 * s, -1.0, -0.1), (0.034, 0.022), soft=1.0)), BLUSH, 0.5)
-    for right, up, r in ((0.118, -0.058, 0.0085), (0.134, -0.044, 0.0065), (0.129, -0.074, 0.006), (-0.122, -0.056, 0.008), (-0.136, -0.068, 0.006),
-                    (0.112, 0.094, 0.007), (0.127, 0.078, 0.0055)):  # freckles on its cheeks, two on its brow
-        sh.tint(sh.math("MULTIPLY", f.skin, sh.oval(h + Vector((right, -0.08, up)), (math.copysign(1.0, right), -0.8, 0.1), (r, r * 1.15), soft=0.35)), SPECK, 0.8)
-    sh.tint(sh.math("MULTIPLY", f.skin, sh.oval(h + Vector((-0.095, -0.1, 0.085)), (-0.6, -1.0, 0.55), (0.0115, 0.027), turn=-38, soft=0.3, bend=0.3)), GLOSS, 0.5)
-    sh.tint(sh.math("MULTIPLY", f.skin, sh.oval(h + Vector((-0.125, -0.09, 0.05)), (-0.8, -1.0, 0.35), (0.007, 0.0085), soft=0.3)), GLOSS, 0.5)
+        for x0, z0, r in ((0.105, -0.059, 0.009), (0.125, -0.045, 0.0075), (0.132, -0.066, 0.007)):
+            freckle = sh.oval(h + Vector((s * x0, -0.107, z0)), (0.85 * s, -1, -0.26),
+                              (r, r * 1.4), turn=-s * 28, soft=0.2)
+            sh.tint(sh.math("MULTIPLY", f.skin, freckle), SPECK, 0.98)
+    for x0, z0, w, length in ((-0.08, 0.094, 0.014, 0.023), (-0.052, 0.085, 0.006, 0.008)):
+        gleam = sh.oval(h + Vector((x0, -0.098, z0)), (-0.5, -1, 0.54), (w, length), turn=-38, soft=0.22)
+        shine = sh.math("MULTIPLY", f.skin, gleam)
+        sh.tint(shine, GLOSS)
+        sh.add_glow(shine, GLOSS)
     grown = sh.math("MULTIPLY", f.vine, sh.math("MULTIPLY", sh.ramp(f.along, 0.02, 0.2, 0.2, 1.0), sh.ramp(f.along, 0.98, 0.76, 0.3, 1.0)))  # quiet at its ends
     strands(sh, f.u, f.v, f.along, f.seed, grown, VINE_LIGHT, VINE_DARK, lines=2.0, twist=2.4, contrast=0.95, depth=0.0018)
     old = sh.math("MULTIPLY", f.wood, sh.math("SUBTRACT", sh.math("DIVIDE", f.along, sh.math("MAXIMUM", f.root, 0.02)), 0.35))  # wood past its green root
@@ -217,10 +225,33 @@ def shade(sh: k.Shader) -> None:
     strands(sh, f.u, f.v, f.along, f.seed, sh.math("SUBTRACT", f.wood, old), VINE_LIGHT, VINE_DARK, lines=2.0, twist=2.4, contrast=0.8, depth=0.0018)
     strands(sh, f.u, f.v, f.along, f.seed, old, WOOD_LIGHT, WOOD_DARK, lines=4.0, twist=1.5, contrast=1.0, depth=0.0022)
     leaves(sh, f)
-    # wet glints, as on the card: on the crowns of its hair rolls and on the wooden curl, where they turn to the light
-    lit = facing(sh, Vector((-0.42, -0.6, 0.68)))
-    sh.tint(sh.math("MULTIPLY", sh.math("MULTIPLY", f.vine, sh.ramp(z, 0.67, 0.7)), sh.ramp(lit, 0.965, 0.98)), GLOSS, 0.55)
-    sh.tint(sh.math("MULTIPLY", old, sh.ramp(lit, 0.95, 0.975)), WOOD_GLINT, 0.5)
+    # Bands of yellow-green on the lit side and bottle green on the underside of each curl.
+    lit = facing(sh, Vector((-0.5, -0.66, 0.61)))
+    sun = sh.ramp(lit, 0.55, 0.86)
+    dark = sh.ramp(lit, 0.03, -0.23)
+    sh.tint(sh.math("MULTIPLY", f.vine, dark), VINE_DARK, 0.76)
+    sh.tint(sh.math("MULTIPLY", f.vine, sun), (0.26, 0.39, 0.002), 0.63)
+    sh.tint(sh.math("MULTIPLY", old, dark), WOOD_DARK, 0.64)
+    sh.tint(sh.math("MULTIPLY", old, sun), WOOD_LIGHT, 0.48)
+    sh.tint(sh.math("MULTIPLY", old, sh.ramp(lit, 0.954, 0.99)), WOOD_GLINT, 0.7)
+    # Painted highlights break up the long continuous strands.
+    crown = sh.ramp(z, 0.64, 0.69)
+    stripe = sh.math("MULTIPLY", f.vine, sh.ramp(lit, 0.967, 0.989))
+    sh.tint(stripe, GLOSS, 0.82)
+    # A second light down the outer sweep of the wood, catching its upper lip.
+    rim = facing(sh, Vector((0.12, -0.88, 0.46)))
+    sh.tint(sh.math("MULTIPLY", old, sh.ramp(rim, 0.954, 0.99)), (0.45, 0.19, 0.042), 0.69)
+    sh.add_glow(sh.math("MULTIPLY", stripe, crown), GLOSS)
+    # A longer reflection along the crown as the middle roll turns over.
+    crest = sh.math("MULTIPLY", crown, f.vine)
+    sh.tint(sh.math("MULTIPLY", crest, sh.ramp(lit, 0.926, 0.967)), GLOSS, 0.68)
+    limbs = sh.math("MULTIPLY", f.skin, sh.ramp(z, 0.43, 0.395))
+    sh.tint(sh.math("MULTIPLY", limbs, sh.ramp(lit, 0.55, 0.85)), (0.19, 0.31, 0.001), 0.6)
+    for s in (-1, 1):
+        for x0, z0, w, length in ((0.082, 0.099, 0.009, 0.015), (0.09, 0.076, 0.004, 0.005),
+                                   (0.108, 0.043, 0.007, 0.021)):
+            dot = sh.oval((s * x0, -0.055, z0), (s * 0.3, -1, 0.32), (w, length), turn=32 * s, soft=0.32)
+            sh.tint(sh.math("MULTIPLY", limbs, dot), GLOSS, 0.97)
 
 
 def facing(sh: k.Shader, way: Vector):
@@ -264,6 +295,9 @@ def split_pieces(body, names: list) -> list:
 
 
 # ---- 3. the face -----------------------------------------------------------------------------
+# Leave the face bones and their travel unchanged. The open eyes sit higher on the cheeks.
+EYE_WAY = Vector((0.51, -1.0, 0.072))
+EYE_SIZE = (0.051, 0.057)
 MOUTH_OUT = Vector((0.02, -1.0, -0.5)).normalized()  # from the head's middle towards its mouth
 # Metres a face part not in use waits behind the skin. The game blends from move to move: the big eyes go far in, so they are gone early in
 # a blend; all the others wait just under the skin (waits_inside() checks it), so one is out before the other has gone and the face is never bare.
@@ -276,9 +310,9 @@ def build_face(body, mats: dict) -> dict:
     bvh = k.body_bvh(body)
     parts: dict = {}
     for s, side in ((1, "L"), (-1, "R")):
-        out = shape.sx(shape.EYE_OUT, s)
-        parts[f"eye.{side}"] = k.cartoon_eye(bvh, shape.HEAD, out, mats, s, size=shape.EYE_SIZE, lid_width=0.005, white=EYE_WHITE,
-                                             iris_share=(0.82, 0.89), look=(-0.08, 0.0))
+        out = shape.sx(EYE_WAY, s)
+        parts[f"eye.{side}"] = k.cartoon_eye(bvh, shape.HEAD, out, mats, s, size=EYE_SIZE, lid_width=0.007, white=EYE_WHITE,
+                                             iris_share=(0.63, 0.73), look=(-0.09, -0.04), segs=38)
         shut = []  # ">" and "<", the point towards the nose
         for i in range(17):
             t = i / 8.0 - 1.0
@@ -287,10 +321,15 @@ def build_face(body, mats: dict) -> dict:
         parts[f"shut.{side}"] = [k.part(f"Shut{side}", line, mats["M_Dark"], smooth=True, label=f"{k.side(s)} eye", group="Eyes")]
     smile, radii = [], []
     for i in range(25):
-        a = math.radians(-66 + i * 132 / 24)
-        smile.append(Vector((0.3 * math.sin(a) + 0.02, -1.0, -0.33 - 0.17 * math.cos(a) + 0.03 * math.sin(a))))  # a little higher on its left
-        radii.append(0.0052 * max(0.02, math.sin(math.pi * i / 24)) ** 0.55)
-    parts["smile"] = [k.part("Smile", k.tube(k.curve_on(bvh, shape.HEAD, smile, lift=0.0002), radii, 8), mats["M_Dark"], smooth=True, label="Mouth")]
+        u = i / 12 - 1
+        smile.append((0.36 * u + 0.012, -1, -0.585 + 0.142 * u ** 2 + 0.039 * u))
+        radii.append(0.0058 * (0.12 + 0.88 * math.sin(math.pi * i / 28) ** 0.55))
+    dimple = [(0.32 + 0.099 * i / 8, -1, -0.386 - 0.057 * (i / 8) ** 2) for i in range(9)]
+    parts["smile"] = [
+        k.part("Smile", k.tube(k.curve_on(bvh, shape.HEAD, smile, lift=0.0006), radii, 7), mats["M_Dark"], smooth=True, label="Mouth"),
+        k.part("Dimple", k.tube(k.curve_on(bvh, shape.HEAD, dimple, lift=0.001),
+                                [0.0045 * math.sin(math.pi * (i + 1) / 10) ** 0.5 for i in range(9)], 7),
+               mats["M_Dark"], smooth=True, label="Mouth")]
     hit, n = k.surface(bvh, shape.HEAD, MOUTH_OUT)
     turn = k.frame_to(n, Vector((0, 0, 0))).to_3x3()
     parts["oh"] = [k.part("Oh", k.ellipsoid(hit - n * 0.004, Vector((0.02, 0.024, 0.0095)), (16, 8), turn), mats["M_Mouth"], smooth=True, label="Mouth")]
@@ -385,14 +424,23 @@ def weigh(body, pieces: list, rides: list) -> None:
         total = sum(w.values())
         return {b: x / total for b, x in w.items()} if total > 0.05 else {"spine": 1.0}
 
+    # The wooden heart and the curl around it bend as one.
+    coil = pieces[rides.index("coil")]
+    middle = trunk(sum((v.co for v in coil.data.vertices), Vector()) / len(coil.data.vertices))
     for ob, ride in zip(pieces, rides):
         coords = ob.data.color_attributes[shape.COORD].data
-        middle = trunk(sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices))
         root = k.weights_of(body, kd, ob.data.vertices[0].co)
         for v in ob.data.vertices:
             t = coords[v.index].color[0]
             if ride == "skin":
+                # Where a strand winds down a leg it must lift with the shin in a crouch.
                 w = trunk(v.co)
+                leg = k.smoothstep(0.185, 0.13, v.co.z)
+                if leg:
+                    near = k.weights_of(body, kd, v.co)
+                    w = {b: w.get(b, 0.0) * (1 - leg) + near.get(b, 0.0) * leg for b in {*w, *near}}
+            elif ride == "heart":
+                w = middle
             elif ride == "still":
                 w = root
             elif ride.startswith("forearm."):
@@ -446,7 +494,7 @@ def idle_pose(t: float) -> tuple:
     }
     for side, s in (("L", 1), ("R", -1)):
         late = 0.35 * (s < 0)
-        lift = 14 * rustle if s > 0 else 0.0
+        lift = 13 + 5 * rustle if s > 0 else -3  # high left bud clears the tail curls
         rot[f"upperarm.{side}"] = (0, -s * (5 * math.sin(2 * w - 0.7 - late) + 0.5 * lift), s * 5 * math.sin(w - 0.6 - late))
         rot[f"forearm.{side}"] = (0, -s * (6 * math.sin(2 * w - 1.3 - late) + lift), 0)
         rot[f"hand.{side}"] = (6 * math.sin(w - 1.3 - late) + (5 * shiver if s > 0 else 0), -s * 7 * math.sin(2 * w - 1.9 - late), 0)
@@ -648,15 +696,115 @@ def clips(rig, body, tail: list) -> None:
     print("tail lifted off the ground (m):", keep_tail_up(rig, tail, ["walk", "attack", "hit", "idle"]))
 
 
+# ---- 6. the silhouette -----------------------------------------------------------------------
+def body_blobs() -> list:
+    """A high, smooth forehead and full low cheeks. The rolls start inside the crown."""
+    blobs = [b for b in shape.body_blobs() if b.part != "Head"]
+    h = shape.HEAD
+    blobs += k.labelled("Head", [(tuple(h), (0.163, 0.146, 0.134)),
+                                 (tuple(h + Vector((0, 0.006, 0.059))), (0.149, 0.135, 0.108)),
+                                 (tuple(h + Vector((0, -0.074, -0.076))), (0.108, 0.081, 0.057))])
+    # Ease the forehead up into each roll and round out the base of the trunk.
+    for x, y, z, radius in ((-0.096, -0.065, 0.113, 0.034), (-0.015, -0.076, 0.128, 0.039),
+                             (0.092, -0.071, 0.106, 0.038)):
+        blobs += k.labelled("Head", [(tuple(h + Vector((x, y, z))), (radius, radius, radius))])
+    blobs += k.labelled("Body", [((-0.026, -0.022, 0.21), (0.081, 0.064, 0.08))])
+    for i, b in enumerate(blobs):
+        if b.group == "Feet" and b[0][1] < -0.05:
+            # Spread the toes out to the sides while keeping the ankle and sole level.
+            s = math.copysign(1, b[0][0])
+            toe = ((0.106 * s, -0.057, 0.029), (0.061, 0.052, 0.032), (0, 0, 24 * s))
+            blobs[i] = k.labelled(b.part, [toe], b.group)[0]
+    for s in (-1, 1):
+        blobs += k.labelled("Head", [(tuple(h + Vector((s * 0.072, -0.052, -0.048))), (0.083, 0.09, 0.072))])
+    return blobs
+
+
+def crown(guard, mat) -> list:
+    """Three staggered rolls sweep back and loop over the shoulder."""
+    out = []
+    paths = [
+        [(-0.093, -0.078, 0.073), (-0.104, -0.049, 0.13), (-0.083, 0.066, 0.141),
+         (0.016, 0.144, 0.096), (0.076, 0.166, 0.006), (0.072, 0.129, -0.086)],
+        [(-0.025, -0.086, 0.089), (-0.01, -0.056, 0.15), (0.048, 0.044, 0.16),
+         (0.138, 0.112, 0.097), (0.176, 0.133, -0.011), (0.127, 0.107, -0.106)],
+        [(0.056, -0.086, 0.07), (0.109, -0.068, 0.121), (0.172, 0.003, 0.135),
+         (0.237, 0.059, 0.068), (0.247, 0.071, -0.023), (0.176, 0.072, -0.109)]]
+    for i, (path, r) in enumerate(zip(paths, (0.054, 0.065, 0.052))):
+        points = [shape.HEAD + Vector(p) for p in path] + [shape.NAPE + Vector((0.01 * i, 0, 0.004 * i))]
+        stops = [(0, 0.024), (0.21, r), (0.39, r), (0.74, 0.64 * r), (1, 0.019)]
+        out.append(shape.clear(guard, lambda phase: shape.vine(f"Roll{i}", "Vine hair", "Hair", points, stops, mat,
+                               shape.VINE, "locks", 0.17 + i * 0.26, rings=29, sides=14, phase=phase), shape.PHASES))
+    wood = [shape.HEAD + Vector(p) for p in ((0.0, 0.122, 0.114), (0.08, 0.183, 0.052),
+                                            (0.125, 0.167, -0.032), (0.085, 0.115, -0.109))] + [shape.NAPE]
+    out.append(shape.clear(guard, lambda phase: shape.vine("LockWood", "Wood strand", "Hair", wood,
+                           [(0, 0.012), (0.31, 0.023), (1, 0.016)], mat, shape.WOOD, "lock wood", 0.77,
+                           rings=18, sides=10, phase=phase), shape.PHASES))
+    return out
+
+
+def buds(guard, mat) -> list:
+    """A spear in the middle, leaves fanned out behind and a pair overlapping in front.
+    Angles around the stem, opening, length, width, height up the wrist and roll."""
+    layers = [(164, 17, 0.202, 0.103, 0.039, 18), (100, 33, 0.17, 0.113, 0.026, 32),
+              (-112, 32, 0.194, 0.106, 0.031, -27), (44, 39, 0.155, 0.111, 0.016, -8),
+              (-51, 32, 0.152, 0.107, 0.013, 12), (2, 26, 0.168, 0.124, 0.021, -15)]
+    out = []
+    for s, side in ((1, "L"), (-1, "R")):
+        wrist = shape.sx(shape.ARM[2], s)
+        axis = shape.sx((0.87, 0.03, 0.59), s).normalized()
+        front = Vector((0, -1, 0))
+        across = axis.cross(front).normalized() * s
+        out.append(shape.clear(guard, lambda phase: shape.vine(f"Wrist{side}", f"{k.side(s)} wrist", "Hands",
+                               [wrist - axis * 0.032, wrist, wrist + axis * 0.047],
+                               [(0, 0.022), (0.42, 0.032), (1, 0.036)], mat, shape.WOOD, f"hand.{side}",
+                               0.3 + 0.2 * s, rings=9, sides=11, phase=phase), shape.PHASES))
+        for i, (turn, opening, length, width, height, roll) in enumerate(layers):
+            def grow(offset, tilt, spread):
+                a, b = math.radians(turn + offset), math.radians(opening + spread)
+                radial = front * math.cos(a) + across * math.sin(a)
+                d = axis * math.cos(b) + radial * math.sin(b)
+                normal = Matrix.Rotation(math.radians(s * (roll + tilt)), 3, d) @ (radial * math.cos(b) - axis * math.sin(b))
+                base = wrist + axis * height + radial * (0.013 if i < 3 else 0.023)
+                return shape.leaf(f"Bud{side}{i}", f"{k.side(s)} hand", "Hands", base, d, normal, length, width, mat,
+                                  f"fan.{side}.{'b' if i < 3 else 'a'}", 0.12 + i * 0.16, cup=0.32,
+                                  curl=-0.09, rows=13, thick=0.011)
+            out.append(shape.clear(guard, grow, shape.NUDGES))
+    return out
+
+
+def pieces_for(body, mats: dict) -> list:
+    guard = t6.ClashGuard()
+    skin = bmesh.new()
+    skin.from_mesh(body.data)
+    guard.accept(skin)
+    skin.free()
+    mat = mats["M_Raw"]
+    pieces = crown(guard, mat) + shape.trunk(guard, mats)
+    # The curl has a recessed wooden centre, visible through the gap between turns.
+    centre, normal = shape.COIL, shape.COIL_OUT
+    pieces.append(shape.clear(guard, lambda phase: shape.vine("Heart", "Belly coil", "Belly coil",
+                              [centre - normal * 0.032, centre, centre + normal * 0.014],
+                              [(0, 0.026), (0.52, 0.048), (1, 0.032)], mat, shape.WOOD,
+                              "heart", 0.25, rings=6, sides=14, phase=phase), shape.PHASES))
+    # Sweep a broad strand from the shoulder across the wood, flaring into the hip.
+    path = [(0.036, 0.02, 0.439), (0.032, -0.039, 0.373), (-0.016, -0.068, 0.322),
+            (-0.064, -0.07, 0.256), (-0.063, -0.064, 0.192), (-0.021, -0.038, 0.154), (0.025, 0, 0.153)]
+    pieces.append(shape.clear(guard, lambda phase: shape.vine("Sash", "Body vines", "Body vines", path,
+                              [(0, 0.022), (0.33, 0.034), (0.53, 0.044), (0.75, 0.038), (1, 0.021)],
+                              mat, shape.VINE, "skin", 0.98, rings=29, sides=12, phase=phase), shape.PHASES))
+    return pieces + shape.tail(guard, mats) + buds(guard, mat) + shape.sprigs(k.body_bvh(body), guard, mats)
+
+
 def main() -> None:
     a = k.args()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = k.materials(PALETTE)
-    body = k.soft_body("Vinelet", shape.body_blobs(), VOXEL, TRI_BUDGET_BODY, relax=RELAX)
+    body = k.soft_body("Vinelet", body_blobs(), VOXEL, TRI_BUDGET_BODY, relax=RELAX)
     print("folds ironed out:", k.iron_folds(body))
     for s in (1, -1):
-        k.eye_rest(body, shape.HEAD, shape.sx(shape.EYE_OUT, s), shape.EYE_SIZE)
-    pieces = shape.pieces(body, mats)
+        k.eye_rest(body, shape.HEAD, shape.sx(EYE_WAY, s), EYE_SIZE)
+    pieces = pieces_for(body, mats)
     names, rides = [ob.name for ob in pieces], [ob["ride"] for ob in pieces]
     counts = {n: sum(len(p.vertices) - 2 for p in ob.data.polygons) for n, ob in zip(names, pieces)}
     print("triangles: soft body", sum(len(p.vertices) - 2 for p in body.data.polygons), "pieces", sum(counts.values()), counts)
@@ -664,7 +812,9 @@ def main() -> None:
     ends = {"locks": (0.3, 0.001), "lock wood": (0.3, 0.001), "skin": (0.2, 0.3)}
     of = [rides[d.value - 1] if d.value else "" for d in body.data.attributes[PIECE].data]
     paint_by_kind(body, {i: ends[ride] for i, ride in enumerate(of) if ride in ends})
-    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.39, ao=0.7, top=0.12)
+    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.93, ao=0.62, top=0.06,
+                rich=0.24, bump_distance=0.24, keep_paint=True)
+    k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size, strength=0.16)
     pieces = split_pieces(body, names)
     faces = build_face(body, mats)
     rig = k.build_rig("Vinelet", SPECS)
