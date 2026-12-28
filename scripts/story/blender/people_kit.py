@@ -8,7 +8,7 @@ forward, z up; feet on z = 0. Everything is built and painted at the tamer's mea
 
 Colours: the paint is baked nearly white and each part of a person (skin, hair, top, ...) carries its colour in
 the mesh (REGIONS), so the game can dress one model as many people (scripts/story/people_paint.gd) with one
-texture and one material. Only the eyes, lips and metal have their own colours in the texture.
+texture and one material. Eyes and metal have their own paint. Thin solid strokes use fixed vertex colours.
 """
 
 import math
@@ -36,13 +36,13 @@ def hexc(code: str) -> tuple:
 # ---------------------------------------------------------------- the parts' colours
 
 REGIONS = ["fixed", "skin", "hair", "top", "bottom", "trim", "shoes", "extra", "under", "socks", "brow"]
-"""The parts of a person that take a colour of their own; a part's number is its place here. "fixed" keeps the
-texture's colour (eyes, lips, metal). extra: an apron, vest, shawl or coat; under: the shirt beneath."""
+"""The parts of a person that take a colour of their own. A part's number is its place here. "fixed" keeps the
+original colour (eyes, lips, metal). extra is an apron, vest, shawl or coat. under is the shirt beneath."""
 
 COLOURS = {name: hexc(code) for name, code in {
     "skin": "e9ae86", "hair": "4c2d1d", "top": "db7b3e", "bottom": "4a5a80", "trim": "f0e4cb", "shoes": "7f4a2b",
     "extra": "a9492e", "under": "f0e4cb", "socks": "f0e8d8",
-    "brow": "3f2417", "sole": "e6d8bf", "metal": "e2b64c", "eye": "f4efe6", "dark": "2a1712", "lip": "a8584a", "skin_shade": "c07a5c",
+    "brow": "3f2417", "sole": "e6d8bf", "metal": "e2b64c", "eye": "f4efe6", "dark": "2a1712", "lip": "66252a", "tongue": "ee7970", "skin_shade": "c07a5c",
     "glass": "cfe6ee", "red": "c8322e",
 }.items()}
 """Stand-in colours (what a part looks like before it is dressed) and the fixed parts' own."""
@@ -237,26 +237,26 @@ def hand(s: float, tag: str) -> list:
     c.fan(before, mirror((wx + 0.003, 0.0, wz - 0.074), s), "hand." + tag, "skin")
     parts = [c.finish()]
     # (across the palm, length, how far down the palm it starts: the knuckles lie on an arc)
-    for i, (y, length, start) in enumerate(((0.0285, 0.058, 0.060), (0.0095, 0.066, 0.062), (-0.0095, 0.063, 0.060), (-0.0272, 0.052, 0.054))):
+    for i, (y, length, start) in enumerate(((0.0285, 0.054, 0.060), (0.0095, 0.061, 0.062), (-0.0095, 0.058, 0.060), (-0.0272, 0.048, 0.054))):
         # The knuckle, where the bone `fingers` turns, is 14 mm along.
         root = mirror((wx + 0.003, y, wz - start), s)
         pts = [root]
         d = Vector((0.0, 0.0, -1.0))
-        for k, bend in enumerate((13.0, 24.0, 26.0)):
+        for k, bend in enumerate((9.0 + i * 2, 16.0 + i * 3, 18.0 + i * 2)):
             # Each joint turns the finger further towards the palm (-X on the right hand).
             d = Matrix.Rotation(math.radians(bend * s), 3, "Y") @ d
             pts.append(pts[-1] + d * (length * (0.42, 0.33, 0.25)[k] + (0.014 if k == 0 else 0.0)))
-        r = 0.0112 - 0.0007 * abs(i - 1.5)
+        r = 0.0126 - 0.0008 * abs(i - 1.5)
         rings = [base.Ring(0.0, r, r, "skin")]
         walked = 0.0
         for a, b in zip(pts, pts[1:]):
             walked += (b - a).length
             rings.append(base.Ring(walked - 0.004, r * (1.0 - 0.10 * walked / length), r * 0.94, "skin"))
-        rings[-1] = base.Ring(walked, r * 0.8, r * 0.76, "skin")
+        rings[-1] = base.Ring(walked, r * 0.88, r * 0.85, "skin")
         parts.append(tube("finger%d.%s" % (i, tag), pts, rings, [(0.014, "fingers." + tag, 0.012)], "hand." + tag, 4))
     b = mirror((wx - 0.006, 0.022, wz - 0.016), s)
     pts = [b, b + mirror((-0.008, 0.022, -0.022), s), b + mirror((-0.014, 0.031, -0.052), s)]
-    rings = [base.Ring(0.0, 0.0155, 0.0145, "skin"), base.Ring(0.030, 0.0130, 0.0120, "skin"), base.Ring(0.058, 0.0100, 0.0094, "skin")]
+    rings = [base.Ring(0.0, 0.0165, 0.0155, "skin"), base.Ring(0.030, 0.0130, 0.0120, "skin"), base.Ring(0.058, 0.0118, 0.0112, "skin")]
     parts.append(tube("thumb." + tag, pts, rings, [(0.010, "thumb." + tag, 0.010)], "hand." + tag, 5))
     return parts
 
@@ -321,7 +321,7 @@ def features(p: Vector) -> float:
     return out * front
 
 
-def head() -> bpy.types.Object:
+def head(under_hat: bool = False) -> bpy.types.Object:
     """The head, its points closer together over the face; the crown is left out (hair or a scalp covers it)."""
     c = Cage("head")
     around, up = 26, 15
@@ -352,6 +352,14 @@ def head() -> bpy.types.Object:
     ob = c.finish(1)
     me = ob.data
     centre = Vector(HEAD_CENTRE)
+    if under_hat:
+        # PeoplePaint presses the fringe onto a skull centred over the neck.
+        # Ease the forehead back to that centre above the brows so the skin
+        # never pokes through the pressed hair.
+        for v in me.vertices:
+            p = v.co - centre
+            v.co.y -= HY * ease((p.z - 0.027) / 0.024) * ease(p.y / 0.065)
+        me.update()
     if sum((p.center - centre).dot(p.normal) for p in me.polygons) < 0.0:
         me.flip_normals()
     for v in me.vertices:
@@ -390,11 +398,11 @@ def ear(s: float) -> bpy.types.Object:
 
 def lid_top(u: float) -> float:
     """The eye opening's upper edge at u (-1 the inner corner, 1 the outer), from the eye's middle."""
-    return EYE_TOP * max(0.0, 1.0 - abs(u) ** 2.5) ** 0.55 + 0.0012 * u
+    return EYE_TOP * max(0.0, 1.0 - abs(u) ** 2.25) ** 0.60 + look.tilt * u
 
 
 def lid_low(u: float) -> float:
-    return -EYE_LOW * max(0.0, 1.0 - abs(u) ** 2.3) ** 0.6 + 0.0012 * u
+    return -EYE_LOW * max(0.0, 1.0 - abs(u) ** 2.15) ** 0.68 + look.tilt * u
 
 
 def on_face(bvh, x: float, z: float) -> tuple:
@@ -454,7 +462,7 @@ def face(bvh) -> list:
         def at(u: float) -> float:
             return s * (EYE_X + EYE_W * u)
         eye = Cage("eye." + tag)
-        cols, rows = 12, 5
+        cols, rows = 16, 5
         grid, shut = [], []
         for i in range(cols + 1):
             u = math.sin(math.pi / 2.0 * (-1.0 + 2.0 * i / cols)) * 0.995
@@ -471,10 +479,9 @@ def face(bvh) -> list:
         out.append(eye.finish(0, Y))
         lash = Cage("lash." + tag)
         st, st_shut = [], []
-        for i in range(13):
-            u = -1.0 + 2.16 * i / 12
-            z = lid_top(max(-0.985, min(0.985, u))) + 0.012 * max(0.0, u - 0.985)
-            thick = 0.0022 + 0.0036 * ease((u + 0.95) / 1.5) - 0.0052 * ease((u - 0.86) / 0.3)
+        for u in (-1.0, -0.96, -0.88, -0.75, -0.60, -0.43, -0.22, 0.0, 0.2, 0.4, 0.56, 0.71, 0.84, 0.93, 1.0, 1.10, 1.22):
+            z = lid_top(max(-0.999, min(0.96, u))) + 0.020 * max(0.0, u - 0.96)
+            thick = 0.0014 + 0.0055 * ease((u + 1.0) / 1.5) - 0.0065 * ease((u - 0.80) / 0.42)
             st.append((at(u), ez + z - 0.0016, ez + z - 0.0016 + max(0.0006, thick)))
             half = 0.5 * max(0.0007, 0.0034 - 0.0016 * u * u)
             st_shut.append((at(u), ez + shut_line(u) - half, ez + shut_line(u) + half))
@@ -484,7 +491,7 @@ def face(bvh) -> list:
         # The fold over the eye, a soft lower lash towards the outer corner, the brow.
         st, st_shut = [], []
         for u, w in ((-0.72, 0.1), (-0.4, 0.8), (0.0, 1.0), (0.4, 1.0), (0.78, 0.8), (1.06, 0.1)):
-            for rows_, z in ((st, lid_top(max(-0.96, min(0.96, u * 0.9))) + 0.0062), (st_shut, shut_line(u * 0.9) + 0.0125)):
+            for rows_, z in ((st, lid_top(max(-0.96, min(0.96, u * 0.9))) + 0.0080), (st_shut, shut_line(u * 0.9) + 0.0125)):
                 rows_.append((at(u), ez + z - 0.0005 * w, ez + z + 0.0011 * w))
         strip(marks, bvh, st, 0.0013, "skin_shade", None, 0.0004, "blink", st_shut)
         st, st_shut = [], []
@@ -495,22 +502,39 @@ def face(bvh) -> list:
         st, up = [], []
         for i in range(7):
             a = -1.0 + i / 3.0
-            mid = HZ + 0.0275 + 0.0060 * (1.0 - a * a) + 0.0010 * a
-            half = 0.0041 * (1.0 - 0.55 * ease((a + 0.1) / 1.1)) * (0.55 if i == 0 else 1.0) * (0.35 if i == 6 else 1.0)
-            st.append((s * (EYE_X + 0.0025 + 0.0215 * a), mid - half, mid + half))
-            up.append((s * (EYE_X + 0.0025 + 0.0215 * a), mid + 0.0050 - half, mid + 0.0050 + half))
+            mid = HZ + 0.024 + 0.0065 * (1.0 - a * a) + look.angle * a + (look.lift if s > 0 else 0.0)
+            half = look.weight * 0.0037 * (1.0 - 0.55 * ease((a + 0.1) / 1.1)) * (0.55 if i == 0 else 1.0) * (0.35 if i == 6 else 1.0)
+            st.append((s * (EYE_X + 0.001 + 0.023 * a), mid - half, mid + half))
+            up.append((s * (EYE_X + 0.001 + 0.023 * a), mid + 0.0050 - half, mid + 0.0050 + half))
         strip(marks, bvh, st, 0.0016, "brow", None, 0.0018, "talk", up)
         out.append(marks.finish(0, Y))
     mouth = Cage("mouth")
-    st, wide = [], []
-    for i in range(9):
-        a = -1.0 + 0.25 * i
-        z = HZ - 0.0665 + 0.0058 * a * a
-        half = 0.0007 + 0.0014 * (1.0 - a * a)
-        st.append((0.0195 * a, z - half, z + half))
-        round_ = math.sqrt(max(0.0, 1.0 - a * a))
-        wide.append((0.0160 * a, HZ - 0.0650 - 0.0105 * round_ - 0.0004, HZ - 0.0638 + 0.0008 * round_ + 0.0004))
-    strip(mouth, bvh, st, 0.0015, "lip", None, 0.0002, "talk", wide)
+    # Keep a dark outline around the warm inside as the mouth opens. All
+    # four edges follow the cheeks, including during a spoken vowel.
+    previous = None
+    for i in range(13):
+        a = (i - 6) / 6.0
+        bow = 1.0 - a * a
+
+        def smile(talking: bool) -> list:
+            width = look.smile * (0.86 if talking else 1.0)
+            height = (0.012 if talking else look.opening) * bow
+            z = HZ - 0.067 + look.rise * a * a + look.lift * a * 0.32
+            if look.age == 1.0:
+                z -= 0.005
+            bottom = z - 0.0016 - height * 0.68
+            top = z + 0.0015 + height * 0.32
+            line = (top - bottom) * (0.22 + 0.25 * a * a)
+            return [on_face(bvh, a * width, h)[0] + Y * 0.0021
+                    for h in (bottom, bottom + line, bottom + line + 0.48 * height + 0.0001, top)]
+
+        rest = smile(False)
+        SHAPES["talk"] += zip(rest, smile(True))
+        row = mouth.loop(rest, "talk")
+        if previous:
+            for j, colour in enumerate(("lip", "tongue", "lip")):
+                mouth.bridge(previous[j:j + 2], row[j:j + 2], colour, False)
+        previous = row
     out.append(mouth.finish(0, Y))
     MARKS["bvh"] = bvh
     MARKS["nose"] = on_face(bvh, 0.0, HZ - 0.044)[0]
@@ -568,11 +592,11 @@ CLOTH_LEVEL = 0.84
 SHADE = (0.60, 0.44, 0.50)
 """What a crease multiplies the paint by at full depth: a warm plum, never grey."""
 
-CLOTH = {"var": 0.06, "size": 0.09, "ao": 0.75, "top": 0.07, "edge": 0.16, "depth": 0.0010, "fold_paint": 0.7}
+CLOTH = {"var": 0.07, "size": 0.09, "ao": 0.86, "top": 0.09, "edge": 0.16, "depth": 0.0010, "fold_paint": 1.15}
 PAINT = {
     "skin": {"var": 0.03, "size": 0.09, "ao": 0.6, "ao_tint": (0.84, 0.50, 0.42), "top": 0.03},
-    "hair": {"var": 0.08, "size": 0.014, "stretch": (3.0, 3.0, 0.35), "ao": 0.7, "ao_tint": (0.42, 0.34, 0.36), "top": 0.0, "relief": "hair", "depth": 0.0010,
-             "fold_paint": 0.3, "sheen": 0.75},
+    "hair": {"var": 0.10, "size": 0.022, "stretch": (2.0, 2.0, 0.35), "ao": 0.92, "ao_tint": (0.28, 0.21, 0.28), "top": 0.0, "relief": "hair", "depth": 0.00035,
+             "fold_paint": 0.25},
     "top": {**CLOTH, "relief": "top", "grad": (1.1, 0.45, 0.35)},
     "bottom": {**CLOTH, "relief": "bottom", "grad": (0.60, 0.40, 0.3), "edge": 0.2},
     "extra": {**CLOTH, "relief": "soft", "grad": (0.95, 0.30, 0.25), "edge": 0.22},
@@ -583,7 +607,7 @@ PAINT = {
     "sole": {"var": 0.03, "size": 0.04, "ao": 0.6, "top": 0.03},
     "metal": {"var": 0.04, "size": 0.02, "ao": 0.5, "top": 0.16, "edge": 0.3},
     "red": {"var": 0.04, "size": 0.03, "ao": 0.4, "top": 0.08, "edge": 0.2},
-    **{name: {"var": 0.0, "size": 0.02, "ao": 0.0, "top": 0.0} for name in ("eye", "dark", "lip", "skin_shade", "brow")},
+    **{name: {"var": 0.0, "size": 0.02, "ao": 0.0, "top": 0.0} for name in ("eye", "dark", "lip", "tongue", "skin_shade", "brow")},
 }
 
 ## Hand-placed folds, on the person's right (the paint mirrors them): from, to, width, strength.
@@ -606,7 +630,7 @@ BOTTOM_FOLDS = [
     ((0.040, 0.066, 0.158), (0.128, 0.060, 0.146), 0.013, 0.9), ((0.138, -0.030, 0.176), (0.100, -0.066, 0.150), 0.013, 0.7), ((0.046, 0.066, 0.214), (0.118, 0.066, 0.196), 0.012, 0.5),
 ]
 ## Warm spots on the skin: (centre on the person's right, radius, strength); shade spots likewise.
-BLUSH = [((0.055, HY + 0.092, HZ - 0.046), 0.034, 0.72), ((0.112, HY - 0.006, HZ - 0.016), 0.030, 0.45), ((HIP_X, 0.056, KNEE_Z + 0.012), 0.050, 0.38),
+BLUSH = [((0.055, HY + 0.092, HZ - 0.046), 0.037, 0.78), ((0.112, HY - 0.006, HZ - 0.016), 0.030, 0.45), ((HIP_X, 0.056, KNEE_Z + 0.012), 0.050, 0.38),
          ((WRIST[0] + 0.012, 0.0, WRIST[2] - 0.075), 0.032, 0.3), ((WRIST[0] - 0.008, 0.0, WRIST[2] - 0.135), 0.036, 0.28), ((ELBOW[0], -0.05, ELBOW[2] - 0.06), 0.045, 0.25)]
 EAR_SHADE = [((0.1220, HY - 0.001, HZ - 0.018), 0.0230, 0.5)]
 ## An old face's lines (a stroke each): from the nose round the mouth, under the eye, at its outer corner, on the brow.
@@ -618,6 +642,8 @@ class Look:
     """What a person's face is like: set before their head is built (people_kit.look)."""
 
     def __init__(self) -> None:
+        self.tilt, self.angle, self.weight = 0.0012, 0.001, 1.0
+        self.lift, self.smile, self.rise, self.opening = 0.0, 0.022, 0.006, 0.002
         self.iris = "6a4a2a"
         self.iris_light = "c99a58"
         self.iris_dark = "3a2414"
@@ -628,6 +654,10 @@ class Look:
 
 
 look = Look()
+
+# Thin strokes would bleed into one another when a blink or syllable
+# stretches a fraction of a texel. Carry these solid inks in fixed RGB.
+INK = ("lip", "tongue", "skin_shade", "dark")
 
 
 class PeoplePainter(Painter):
@@ -818,19 +848,25 @@ class PeoplePainter(Painter):
             return c
         if kind == "stripes":
             wave = self.math("SINE", self.mul(self.z, 2.0 * math.pi / 0.046))
-            return self.shade(c, self.mul(self.more(wave, 0.15, 0.10), -0.30))
+            return self.shade(c, self.mul(self.more(wave, 0.15, 0.10), -0.48))
         if kind == "check":
             u = self.math("SINE", self.mul(self.x, 2.0 * math.pi / 0.052))
             v = self.math("SINE", self.mul(self.z, 2.0 * math.pi / 0.052))
-            return self.shade(c, self.mul(self.add(self.more(u, 0.0, 0.08), self.more(v, 0.0, 0.08)), -0.17))
+            return self.shade(c, self.mul(self.add(self.more(u, 0.0, 0.08), self.more(v, 0.0, 0.08)), -0.25))
         if kind == "knit":
             u = self.math("SINE", self.mul(self.add(self.math("ARCTAN2", self.y, self.absx)), 34.0))
             v = self.math("SINE", self.mul(self.z, 2.0 * math.pi / 0.020))
-            return self.shade(c, self.add(self.mul(u, 0.07), self.mul(v, 0.05)))
+            trim = self.add(self.mul(u, 0.07), self.mul(v, 0.05))
+            # A row of knitted diamonds below the shoulders.
+            angle = self.math("ARCTAN2", self.x, self.y)
+            tooth = self.math("ABSOLUTE", self.math("SINE", self.mul(angle, 6.0)))
+            band = self.sub(self.z, 1.126 if name == "top" else 1.158)
+            diamonds = self.less(self.add(self.mul(tooth, 0.045), self.math("ABSOLUTE", band)), 0.040, 0.002)
+            return self.shade(c, self.add(trim, self.mul(diamonds, -0.51), self.mul(self.stroke(self.math("ABSOLUTE", band), 0.049), -0.12)))
         if kind == "border":
             low = self.less(self.z, look.pattern.get(name + "_at", 0.56), 0.0008)
             line = self.stroke(self.sub(self.z, look.pattern.get(name + "_at", 0.56) + 0.022), 0.0045)
-            return self.shade(c, self.mul(self.any_of(low, line), -0.34))
+            return self.shade(c, self.mul(self.any_of(low, line), -0.48))
         if kind == "dots":
             u = self.math("SINE", self.mul(self.add(self.x, self.mul(self.y, 0.7)), 2.0 * math.pi / 0.044))
             v = self.math("SINE", self.mul(self.z, 2.0 * math.pi / 0.044))
@@ -849,22 +885,22 @@ class PeoplePainter(Painter):
         v = self.sub(self.z, HZ + EYE_Z)
         k = EYE_TOP / 0.0200
         c = self.mix(c, hexc("b9a3a6"), self.mul(self.ramp(v, 0.004 * k, 0.0165 * k), 0.75))
-        cu, cv, ru, rv = -0.0012, 0.0006, 0.0140 * (0.35 + 0.65 * k), 0.0178 * k
+        cu, cv, ru, rv = -0.0012, 0.0006, EYE_W * 0.705, 0.0184 * k
         rim, far = self.ellipse(out, v, cu, cv, ru, rv, 0.05)
         c = self.mix(c, tuple(x * 0.35 for x in hexc(look.iris_dark)), rim)
         body = self.mix(hexc(look.iris), hexc(look.iris_dark), self.ramp(v, -0.002, 0.012 * k))
         body = self.mix(body, hexc(look.iris_light), self.mul(self.ramp(v, -0.003, -0.0135 * k), 0.85))
-        c = self.mix(c, body, self.ramp(far, 0.90, 0.80))
-        pupil, _f = self.ellipse(out, v, cu, cv + 0.0008, ru * 0.44, rv * 0.50, 0.10)
+        c = self.mix(c, body, self.ramp(far, 0.89, 0.78))
+        pupil, _f = self.ellipse(out, v, cu, cv + 0.0008, ru * 0.50, rv * 0.55, 0.10)
         c = self.mix(c, hexc("0e1c1a"), pupil)
-        big, _f = self.ellipse(u, v, -0.0048, 0.0078 * k, 0.0041, 0.0046, 0.12)
+        big, _f = self.ellipse(u, v, -0.0057, 0.0075 * k, 0.0049, 0.0053, 0.12)
         c = self.mix(c, (1.0, 1.0, 1.0), big)
-        small, _f = self.ellipse(u, v, 0.0052, -0.0070 * k, 0.0022, 0.0024, 0.2)
+        small, _f = self.ellipse(u, v, 0.0064, -0.0058 * k, 0.0025, 0.0027, 0.2)
         return self.mix(c, (0.95, 1.0, 0.95), self.mul(small, 0.85))
 
     def skin(self, c):
         ground = COLOURS["skin"]
-        blush, shade, light = (tuple(a / g for a, g in zip(hexc(h), ground)) for h in ("e58670", "c07a5c", "f8c89a"))
+        blush, shade, light = (tuple(a / g for a, g in zip(hexc(h), ground)) for h in ("ee7464", "b36c55", "f8c89a"))
         for centre, radius, amount in BLUSH:
             c = self.mix(c, blush, self.mul(self.near_both(centre, radius), amount))
         for centre, radius, amount in EAR_SHADE:
@@ -887,18 +923,23 @@ class PeoplePainter(Painter):
         """Darker at the roots, lighter where it stands off the head, one clean band of sheen."""
         d = self.vec("SUBTRACT", self.pos, HEAD_CENTRE)
         off = self.vec("LENGTH", self.vec("DIVIDE", d, (0.112, 0.124, 0.138)), None, "Value")
-        c = self.shade(c, self.mul(self.ramp(off, 1.12, 1.0), -0.35))
+        c = self.shade(c, self.mul(self.ramp(off, 1.18, 1.0), -0.47))
         bright = 1.0 / look.hair_level
         c = self.mix(c, (bright, bright * 0.93, bright * 0.86), self.mul(self.ramp(off, 1.16, 1.42), 0.30))
         facing = self.vec("DOT_PRODUCT", self.normal, Vector((0.0, 0.25, 0.97)).normalized(), "Value")
-        streak = self.add(facing, self.mul(self.noise(0.007, (4.0, 4.0, 0.3), 1.0), 0.30))
-        return self.mix(c, (bright, bright * 0.95, bright * 0.88), self.mul(self.ramp(streak, 0.35, 0.68), 0.70))
+        streak = self.add(facing, self.mul(self.noise(0.02, (2.0, 2.0, 0.4), 1.0), 0.16))
+        band = self.stroke(self.sub(streak, 0.62), 0.114, 0.09)
+        c = self.shade(c, self.add(-0.19, self.mul(facing, 0.28)))
+        return self.mix(c, (bright, bright * 0.92, bright * 0.80), self.mul(band, 0.90))
 
     def build(self, name: str, image: bpy.types.Image) -> None:
         spec = PAINT[name]
         region = region_of(name)
-        ground = COLOURS[name] if region == "fixed" else (1.0, 1.0, 1.0)
+        ground = COLOURS[name] if region == "fixed" and name not in INK else (1.0, 1.0, 1.0)
         c = self.pattern(name, self.mix(ground, ground, 0.0))
+        if name == "brow":
+            # Keep pale brows readable even under the midday sun.
+            c = self.shade(c, -0.64 if look.age else -0.45)
         if name == "eye":
             c = self.eye(c)
         if spec["var"]:
@@ -992,6 +1033,8 @@ def colour_parts(ob: bpy.types.Object, dressed: dict) -> None:
         level = level_of(m.name)
         own = hexc(dressed.get("hair" if region == "brow" else region, "ffffff"))
         c = (1.0, 1.0, 1.0) if region == "fixed" else tuple(min(1.0, x * (BROW if region == "brow" else 1.0) / level) for x in own)
+        if m.name in INK:
+            c = COLOURS[m.name]
         values.append((*c, REGIONS.index(region) / 255.0))
     for poly in me.polygons:
         for i in poly.loop_indices:
@@ -1002,7 +1045,7 @@ def colour_parts(ob: bpy.types.Object, dressed: dict) -> None:
 # ---------------------------------------------------------------- shading and unwrapping
 
 FACE_EGG = base.FACE_EGG
-FACE_PARTS = ("skin", "eye", "dark", "brow", "lip", "skin_shade")
+FACE_PARTS = ("skin", "eye", "dark", "brow", "lip", "tongue", "skin_shade")
 ## Parts whose shading normals are evened out over their neighbours, how many times over: the shade then falls
 ## across a garment or a limb in one clean curve, the folds being painted.
 EVEN = {"top": 12, "bottom": 10, "skin": 5, "socks": 4, "extra": 6}
@@ -1107,7 +1150,7 @@ def shading_normals(ob: bpy.types.Object) -> int:
                 changed += 1
         elif name == "hair":
             mass = Vector((d.x / 0.0145, d.y / 0.0165, (d.z + 0.02) / 0.03)).normalized()
-            n = n.lerp(mass, 0.5).normalized()
+            n = n.lerp(mass, 0.36).normalized()
             changed += 1
         normals.append(n)
     me.normals_split_custom_set_from_vertices(normals)
@@ -1115,7 +1158,7 @@ def shading_normals(ob: bpy.types.Object) -> int:
 
 
 ## How much more texture each part gets than the body's cloth (the face is looked at most).
-DETAIL = {"hair": 1.25, "eye": 5.0, "brow": 1.5, "lip": 1.5, "shoes": 0.8, "sole": 0.6, "socks": 0.8}
+DETAIL = {"hair": 1.25, "eye": 6.2, "brow": 1.8, "lip": 3.0, "tongue": 3.0, "shoes": 0.8, "sole": 0.6, "socks": 0.8}
 FACE_DETAIL = 2.2
 
 

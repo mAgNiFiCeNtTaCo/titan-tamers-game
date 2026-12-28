@@ -275,6 +275,36 @@ def patch(bvh, outline: list, lift: float, colour: str, weights, side: float = 1
     return c.finish(0, Y * side)
 
 
+def piping(bvh, path: list, half: float, colour: str, lift: float = 0.006, weights=torso_weights, side: float = 1.0) -> bpy.types.Object:
+    """A raised strip of contrasting cloth, following a seam or binding a pocket."""
+    bm = bmesh.new()
+    points, normals = zip(*(on_body(bvh, x, z, lift, side) for x, z in path))
+    band(bm, points, normals, half, 0.0025)
+    return weigh(plain("piping", bm, [colour]), weights)
+
+
+def flower(bvh, x: float, z: float, size: float, colour: str, lift: float = 0.011) -> list:
+    """Embroidered flower with a rounded gold centre."""
+    edge = []
+    for k in range(30):
+        a = math.tau * k / 30
+        r = size * (0.81 + 0.19 * math.cos(5 * a))
+        edge.append((x + r * math.sin(a), z + r * math.cos(a)))
+    petals = patch(bvh, edge, lift, colour, torso_weights)
+    return [petals, buttons(bvh_of(petals), [z], "metal", x, size * 0.34)]
+
+
+def stripe(z: float, rx: float, ry: float, height: float, colour: str) -> bpy.types.Object:
+    """A fitted sash, with both edges tucked under."""
+    c = Cage("sash")
+    rows = []
+    for dz, tuck in ((-0.5, 0.022), (-0.38, 0.004), (0.0, 0.002), (0.38, 0.0), (0.5, 0.012)):
+        rows.append(c.loop(oval((0, 0.002, z + height * dz), X, Y, rx - tuck, ry - tuck, ring_angles(24), 2.25), torso_weights))
+    for a, b in zip(rows, rows[1:]):
+        c.bridge(a, b, colour)
+    return c.finish(0)
+
+
 def rounded(x: float, z: float, w: float, h: float, drop: float = 0.25) -> list:
     """A pocket's outline round (x, z): straight on top, rounded below."""
     out = [(x - w, z + h), (x - w * 0.33, z + h), (x + w * 0.33, z + h), (x + w, z + h), (x + w, z + h * 0.1), (x + w * 0.96, z - h * (1.0 - drop))]
@@ -384,7 +414,7 @@ def skirt(length: float = 0.47, flare: float = 1.0, colour: str = "bottom", plea
     inner = c.loop([Vector((p.co.x * 0.95, p.co.y * 0.95, p.co.z + 0.004)) for p in rows[-1]], w)
     lining = c.loop([Vector((p.co.x * 0.90, p.co.y * 0.90, p.co.z + 0.05)) for p in rows[-1]], w)
     for i, (a, b) in enumerate(zip(rows, rows[1:])):
-        c.bridge(a, b, band_colour if band_colour and i == 0 else colour)
+        c.bridge(a, b, band_colour if band_colour and i == len(rows) - 2 else colour)
     c.bridge(rows[-1], inner, colour)
     c.bridge(inner, lining, colour)
     return c.finish()
@@ -479,7 +509,7 @@ def shoe(s: float, tag: str, style: str = "trainer") -> list:
             high = top_z + 0.010 * ease((-math.cos(math.radians(d)) - 0.2) / 0.8)
             p.z = low + (high - low) * h * (1.0 - 0.30 * toe * (1.0 - t))
             ring.append(p)
-        rows.append((c.loop(ring, foot), "shoes"))
+        rows.append((c.loop(ring, foot), "top" if style == "trainer" and t in (0.16, 0.74) else "shoes"))
     if style == "boot":
         ends = [(0.006, 0.165, "shoes"), (0.013, 0.215, "shoes"), (0.016, 0.250, "trim"), (0.023, 0.252, "trim"), (0.022, 0.276, "trim"), (0.015, 0.280, "trim"), (0.009, 0.262, "trim")]
         for out, z, colour in ends:
@@ -494,8 +524,17 @@ def shoe(s: float, tag: str, style: str = "trainer") -> list:
         c.bridge(a, b, colour)
     c.fan(rows[0][0], (x0, 0.035, 0.002), foot, "sole")
     upper = c.finish()
-    if style != "trainer":
+    if style == "shoe":
         return [upper]
+    if style == "boot":
+        strap = Cage("boot_strap")
+        rows = []
+        for z, out in ((0.137, 0.002), (0.139, 0.008), (0.158, 0.009), (0.161, 0.004)):
+            rows.append(strap.loop([ankle_point(d, out) + Z * z for d in angles], shin_weights))
+        for a, b in zip(rows, rows[1:]):
+            strap.bridge(a, b, "trim")
+        stud = ellipsoid(Matrix.Translation((x0 + s * 0.044, 0.015, 0.15)) @ Matrix.Diagonal((0.006, 0.014, 0.014, 1.0)), 8, 5)
+        return [upper, strap.finish(0), weigh(plain("stud", stud, ["metal"]), "shin." + tag)]
     bvh = bvh_of(upper)
     bm = bmesh.new()
     for y, w in ((0.052, 0.021), (0.069, 0.023), (0.086, 0.024)):
@@ -506,7 +545,7 @@ def shoe(s: float, tag: str, style: str = "trainer") -> list:
             pts.append(loc)
             nor.append(nrm)
         band(bm, pts, nor, 0.0042, 0.0042)
-    laces = weigh(plain("laces." + tag, bm, ["trim"]), foot)
+    laces = weigh(plain("laces." + tag, bm, ["top"]), foot)
     t = Cage("tongue." + tag)
     rows2 = []
     for y, z, half in ((0.049, 0.119, 0.018), (0.0425, 0.138, 0.019), (0.036, 0.153, 0.016)):
@@ -554,12 +593,15 @@ def vest(bvh, colour: str = "extra") -> list:
             round_ = min(deg, 360.0 - deg)  # from the front, 90 at the side
             side = 1.0 - ease((abs(round_ - 92.0) - 26.0) / 24.0)
             front = 1.0 - ease((round_ - 40.0) / 40.0)
-            high = 1.236 - 0.166 * side
+            high = 1.248 - 0.178 * side
             low = 0.912 - 0.026 * front * ease(round_ / 14.0)
             row.append((deg, high + (low - high) * t))
         rows.append(row)
     cloth = shell("vest", bvh, rows, colour, torso_weights, 0.0085)
-    return [cloth, buttons(bvh_of(cloth), [0.950, 1.000, 1.050, 1.100], "metal", 0.010, 0.0075)]
+    tree = bvh_of(cloth)
+    return [cloth, buttons(tree, [0.950, 1.000, 1.050, 1.100], "metal", 0.010, 0.010),
+            patch(tree, [(-0.098, 1.093), (-0.084, 1.124), (-0.073, 1.109), (-0.056, 1.118), (-0.048, 1.090)], 0.005, "trim", torso_weights),
+            piping(tree, [(-0.104, 1.094), (-0.075, 1.091), (-0.044, 1.088)], 0.006, "under", 0.008)]
 
 
 def apron(bvh, skirt_bvh=None, low: float = 0.52, bib: bool = True, colour: str = "extra") -> list:
@@ -668,16 +710,16 @@ def shawl(bvh, colour: str = "extra") -> list:
             d = Vector((math.sin(a), math.cos(a), 0.0))
             front, back = max(0.0, d.y), max(0.0, -d.y)
             low = 1.105 - 0.055 * front ** 2 - 0.075 * back ** 2 + (0.010 if k % 2 else 0.0) * (1.0 if t == 1.0 else 0.0)
-            rx, ry = 0.068 + 0.150 * ease(t / 0.75) ** 0.8, 0.066 + 0.070 * ease(t / 0.7) ** 0.8
+            rx, ry = 0.068 + 0.179 * ease(t / 0.70) ** 0.8, 0.066 + 0.075 * ease(t / 0.7) ** 0.8
             p = drape([bvh], Vector((d.x * rx, d.y * ry - 0.002, 1.306 + (low - 1.306) * t ** 0.92)), 0.006 + 0.012 * ease(t / 0.3))
             if t > 0.0:  # and over the shoulders
                 hit, _n, _i, _d = bvh.ray_cast(Vector((p.x, p.y, 1.7)), -Z)
                 if hit is not None:
-                    p.z = max(p.z, hit.z + 0.015)
+                    p.z = max(p.z, hit.z + 0.025)
             row.append(p)
         rows.append(c.loop(row, w))
     for a, b in zip(rows, rows[1:]):
-        c.bridge(a, b, colour)
+        c.bridge(a, b, "trim" if b is rows[-1] else colour)
     inner = c.loop([Vector((v.co.x * 0.93, v.co.y * 0.93, v.co.z + 0.012)) for v in rows[-1]], w)
     c.bridge(rows[-1], inner, colour)
     neck = c.loop([Vector((v.co.x * 0.84, v.co.y * 0.84, v.co.z - 0.018)) for v in rows[0]], w)
@@ -686,8 +728,9 @@ def shawl(bvh, colour: str = "extra") -> list:
     tree = bvh_of(cloth)
     p, nor = surface(tree, (0.0, 0.0, 1.205), (0.0, 1.0, 0.0))
     turn = Vector((0.0, 0.0, 1.0)).rotation_difference(nor).to_matrix().to_4x4()
-    bm = ellipsoid(Matrix.Translation(p + nor * 0.003) @ turn @ Matrix.Diagonal((0.0155, 0.0155, 0.007, 1.0)), 12, 6)
-    return [cloth, weigh(plain("brooch", bm, ["metal"]), torso_weights)]
+    bm = ellipsoid(Matrix.Translation(p + nor * 0.003) @ turn @ Matrix.Diagonal((0.025, 0.030, 0.010, 1.0)), 12, 6)
+    gem = ellipsoid(Matrix.Translation(p + nor * 0.010) @ turn @ Matrix.Diagonal((0.017, 0.022, 0.009, 1.0)), 10, 5)
+    return [cloth, weigh(plain("brooch", bm, ["metal"]), torso_weights), weigh(plain("cameo", gem, ["bottom"]), torso_weights)]
 
 
 def scarf(colour: str = "extra") -> list:
@@ -707,9 +750,18 @@ def scarf(colour: str = "extra") -> list:
     for a, b in zip(rows, rows[1:] + rows[:1]):
         c.bridge(a, b, colour)
     bm = bmesh.new()
-    pts = [Vector((0.030, 0.088, 1.285)), Vector((0.040, 0.118, 1.235)), Vector((0.046, 0.128, 1.17)), Vector((0.050, 0.131, 1.10))]
-    band(bm, pts, [Vector((0.1, 1.0, 0.1))] * 4, 0.027, 0.010)
-    return [c.finish(), weigh(plain("scarf_end", bm, [colour]), torso_weights)]
+    pts = [Vector((0.030, 0.088, 1.285)), Vector((0.040, 0.118, 1.235)), Vector((0.046, 0.128, 1.17)),
+           Vector((0.066, 0.131, 1.10)), Vector((0.094, 0.126, 1.047))]
+    band(bm, pts, [Vector((0.1, 1.0, 0.1))] * len(pts), 0.035, 0.010)
+    end = weigh(plain("scarf_end", bm, [colour]), torso_weights)
+    # The folded stripe follows the diagonal cut of the scarf.
+    ribbon = bmesh.new()
+    along = (pts[-2] - pts[-1]).normalized()
+    across = along.cross(Y).normalized()
+    for distance, half in ((0.014, 0.005), (0.031, 0.0025)):
+        mid = pts[-1] + along * distance + Y * 0.010
+        band(ribbon, [mid - across * 0.031, mid, mid + across * 0.031], [Y] * 3, half, 0.0025)
+    return [c.finish(), end, weigh(plain("scarf_stripes", ribbon, ["trim"]), torso_weights)]
 
 
 def coat_tails(bvhs: list, colour: str = "top", low: float = 0.50, trim: str = "trim") -> bpy.types.Object:

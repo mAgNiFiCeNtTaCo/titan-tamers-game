@@ -41,7 +41,7 @@ GYM = "assets/story/buildings/gym"
 
 GROWN = [(0.0, 0.0), (0.10, 0.104), (0.45, 0.490), (0.80, 0.872), (0.905, 0.985), (1.08, 1.165), (1.25, 1.350), (1.30, 1.398), (1.36, 1.455)]
 """A grown-up's heights beside the tamer's: longer legs, shoulders at 1.35 m (where the gym leader's cape sits)."""
-GROWN_HEAD = (1.550, 0.965)
+GROWN_HEAD = (1.566, 0.965)
 
 BUILDS = {
     "kid": motion.Build(),
@@ -74,7 +74,12 @@ def boy() -> list:
     top = wear.top("rolled", "band")
     tree = base.bvh_of(top)
     pocket = wear.patch(tree, [(-0.070, 0.958), (-0.050, 1.022), (0.0, 1.024), (0.050, 1.022), (0.070, 0.958), (0.066, 0.944), (0.0, 0.942), (-0.066, 0.944)], 0.0065, "top", kit.torso_weights, name="pocket")
-    return [top, wear.neckline("under"), pocket, wear.trousers("shorts")] + wear.hood(tree) + legs_and_feet("trainer", 0.248)
+    parts = [top, wear.neckline("under"), pocket, wear.trousers("shorts")]
+    for s in (-1, 1):
+        parts.append(wear.piping(tree, [(s * x, z) for x, z in [(0.072, 0.956), (0.060, 0.989), (0.050, 1.021)]], 0.005, "trim", 0.008))
+        parts.append(wear.piping(tree, [(s * x, z) for x, z in [(0.039, 1.124), (0.076, 1.138), (0.110, 1.152), (0.132, 1.160)]], 0.009, "trim"))
+    parts.append(wear.patch(tree, [(0, 1.154), (0.037, 1.11), (0, 1.063), (-0.037, 1.11)], 0.008, "metal", kit.torso_weights))
+    return parts + wear.hood(tree) + legs_and_feet("trainer", 0.248)
 
 
 def tinkerer() -> list:
@@ -82,15 +87,29 @@ def tinkerer() -> list:
     top = wear.top("short", "tucked")
     tree = base.bvh_of(top)
     trousers = wear.trousers("long", 1.02)
-    return [top, wear.neckline("top"), trousers] + wear.braces(tree) + wear.bare_arms() + legs_and_feet("shoe")
+    bib = wear.braces(tree)
+    pocket = base.bvh_of(bib[1])
+    gear = []
+    for k in range(32):
+        a = math.tau * (k + 0.5) / 32
+        r = 0.030 if k % 4 < 2 else 0.022
+        gear.append((r * math.sin(a), 1.045 + r * math.cos(a)))
+    cog = wear.patch(pocket, gear, 0.005, "trim", kit.torso_weights)
+    waist = wear.stripe(0.916, 0.155, 0.128, 0.051, "bottom")
+    bib.append(wear.piping(base.bvh_of(bib[0]), [(-0.043, 1.081), (0, 1.081), (0.043, 1.081)], 0.005, "shoes", 0.008))
+    return [top, wear.neckline("top"), trousers, waist, cog, wear.buttons(base.bvh_of(cog), [1.045], "shoes", size=0.011)] + bib + wear.bare_arms() + legs_and_feet("shoe")
 
 
 def girl() -> list:
     """A pinafore dress over a puffed blouse, long socks."""
     top = wear.top("short", "tucked")
     tree = base.bvh_of(top)
-    skirt = wear.skirt(0.50, 1.0, "bottom", 8)
-    return [top, wear.collar(tree, "trim", 0.8, 0.5), wear.neckline("trim"), skirt] + wear.braces(tree) + wear.bare_arms() + legs_and_feet("shoe", 0.345)
+    skirt = wear.skirt(0.50, 1.0, "bottom", 8, band_colour="trim")
+    bib = wear.braces(tree)
+    bodice = wear.flower(base.bvh_of(bib[1]), 0, 1.045, 0.033, "trim", 0.005)
+    sash = wear.stripe(0.916, 0.155, 0.128, 0.043, "trim")
+    bow = wear.bow((0, -0.128, 0.914), 0.051, "trim", "hips", -kit.Y)
+    return [top, wear.collar(tree, "trim", 0.8, 0.5), wear.neckline("trim"), skirt, sash] + bib + bodice + bow + wear.bare_arms() + legs_and_feet("shoe", 0.345)
 
 
 def explorer() -> list:
@@ -98,7 +117,10 @@ def explorer() -> list:
     top = wear.top("rolled", "band")
     tree = base.bvh_of(top)
     parts = [top, wear.neckline("under"), wear.placket(tree, 0.900, 1.235, "trim", 0.0085), wear.trousers("shorts")]
-    parts += [wear.patch(tree, wear.rounded(s * 0.074, 1.120, 0.027, 0.024), 0.005, "top", kit.torso_weights, name="pocket") for s in (-1.0, 1.0)]
+    parts.append(wear.patch(tree, wear.rounded(-0.074, 1.108, 0.038, 0.040), 0.007, "bottom", kit.torso_weights, name="pocket"))
+    parts.append(wear.piping(tree, [(-0.11, 1.146), (-0.074, 1.137), (-0.036, 1.146)], 0.008, "trim", 0.010))
+    parts.append(wear.buttons(base.bvh_of(parts[-2]), [1.117], "metal", -0.074, 0.009))
+    parts.append(wear.piping(tree, [(-0.115, 1.14), (-0.065, 1.115), (0, 1.10), (0.065, 1.115), (0.115, 1.14)], 0.013, "trim", side=-1))
     return parts + wear.scarf("extra") + legs_and_feet("boot", 0.36)
 
 
@@ -107,17 +129,24 @@ def man() -> list:
     top = wear.top("rolled", "tucked", 0.98)
     tree = base.bvh_of(top)
     parts = [top, wear.collar(tree, "top", 1.0, 1.0), wear.neckline("under"), wear.placket(tree, 1.080, 1.235, "top", 0.011), wear.buttons(tree, [1.150, 1.195], "trim", 0.0, 0.0058)]
-    return parts + wear.vest(tree) + [wear.trousers("long", 1.0)] + wear.belt() + legs_and_feet("shoe")
+    tie = wear.bow((0, 0.110, 1.214), 0.048, "shoes", kit.torso_weights, kit.Y)
+    return parts + tie + wear.vest(tree) + [wear.trousers("long", 1.0)] + wear.belt() + legs_and_feet("shoe")
 
 
 def woman() -> list:
     """A blouse, a long skirt and an apron with a pocket and a bow."""
     top = wear.top("rolled", "tucked", 0.98)
     tree = base.bvh_of(top)
-    skirt = wear.skirt(0.30, 0.85, "bottom", 8)
+    skirt = wear.skirt(0.30, 0.85, "bottom", 8, band_colour="trim")
     apron = wear.apron(tree, base.bvh_of(skirt), 0.44)
     pocket = wear.patch(base.bvh_of(apron[0]), wear.rounded(0.0, 0.745, 0.050, 0.038), 0.005, "extra", wear.skirt_weights(), name="pocket")
-    return [top, wear.collar(tree, "trim", 0.9, 0.7), wear.neckline("under"), skirt] + apron + [pocket] + legs_and_feet("shoe", 0.20)
+    bib = base.bvh_of(apron[1])
+    embroidery = wear.flower(bib, 0, 1.091, 0.043, "bottom", 0.005)
+    embroidery.append(wear.piping(bib, [(0, 1.061), (0.002, 1.028), (-0.005, 0.985)], 0.0035, "bottom", 0.003))
+    for s in (-1, 1):
+        embroidery.append(wear.patch(bib, wear.leaf(0.021 * s, 1.012 + s * 0.009, 0.026, 0.95 * s), 0.005, "bottom", kit.torso_weights))
+    edging = wear.piping(base.bvh_of(apron[0]), [(-0.049, 0.781), (0, 0.781), (0.049, 0.781)], 0.007, "bottom", 0.008, wear.skirt_weights())
+    return [top, wear.collar(tree, "trim", 0.9, 0.7), wear.neckline("under"), skirt, edging] + apron + embroidery + [pocket] + legs_and_feet("shoe", 0.20)
 
 
 def grandpa() -> list:
@@ -126,6 +155,8 @@ def grandpa() -> list:
     tree = base.bvh_of(top)
     parts = [top, wear.collar(tree, "under", 1.0, 0.9), wear.neckline("under"), wear.placket(tree, 0.840, 1.225, "trim", 0.013), wear.buttons(tree, [0.88, 0.95, 1.02, 1.09, 1.16], "metal", 0.0, 0.0085)]
     parts += [wear.patch(tree, wear.rounded(s * 0.086, 0.925, 0.034, 0.036), 0.0055, "top", kit.torso_weights, name="pocket") for s in (-1.0, 1.0)]
+    for s in (-1, 1):
+        parts.append(wear.piping(tree, [(s * x, 0.96) for x in (0.052, 0.086, 0.12)], 0.009, "under", 0.009))
     return parts + [wear.trousers("long", 1.06)] + legs_and_feet("shoe")
 
 
@@ -133,7 +164,7 @@ def grandma() -> list:
     """A long dress under a knitted shawl with a brooch."""
     top = wear.top("long", "tucked", 1.0)
     tree = base.bvh_of(top)
-    skirt = wear.skirt(0.24, 0.80)
+    skirt = wear.skirt(0.24, 0.80, band_colour="extra")
     return [top, wear.collar(tree, "trim", 0.8, 0.6), wear.neckline("trim"), skirt] + wear.shawl(tree) + legs_and_feet("shoe", 0.20)
 
 
@@ -145,7 +176,10 @@ def healer() -> list:
     skirt = wear.skirt(0.43, 0.30)
     tails = wear.coat_tails([base.bvh_of(skirt)], "top", 0.50)
     parts += [skirt, tails] + wear.belt(0.936, "bottom", 0.026)
-    parts.append(wear.patch(tree, wear.heart(-0.070, 1.150, 0.027), 0.0065, "red", kit.torso_weights, name="heart"))
+    parts.append(wear.patch(tree, wear.heart(-0.070, 1.150, 0.036), 0.0065, "red", kit.torso_weights, name="heart"))
+    parts.append(wear.buttons(tree, [1.023, 1.096, 1.169], "metal", 0.027, 0.009))
+    for s in (-1, 1):
+        parts.append(wear.piping(base.bvh_of(tails), [(s * x, z) for x, z in [(0.067, 0.771), (0.106, 0.765), (0.142, 0.771)]], 0.009, "trim", weights=wear.skirt_weights(0.6)))
     return parts + legs_and_feet("shoe", 0.345)
 
 
@@ -154,7 +188,11 @@ def leader() -> list:
     top = wear.top("rolled", "band", 1.0)
     tree = base.bvh_of(top)
     parts = [top, wear.collar(tree, "trim", 1.15, 1.1), wear.neckline("under"), wear.placket(tree, 0.900, 1.235, "trim", 0.0095)]
-    parts.append(wear.patch(tree, wear.leaf(-0.070, 1.145, 0.034), 0.0065, "metal", kit.torso_weights, name="pin"))
+    pin = wear.patch(tree, wear.leaf(-0.070, 1.145, 0.045), 0.0065, "metal", kit.torso_weights, name="pin")
+    parts.extend([pin, wear.piping(base.bvh_of(pin), [(-0.087, 1.114), (-0.070, 1.144), (-0.058, 1.170)], 0.003, "top", 0.003)])
+    for s in (-1, 1):
+        parts.append(wear.piping(tree, [(s * x, z) for x, z in [(0.010, 0.970), (0.060, 1.001), (0.098, 1.027), (0.131, 1.058)]], 0.010, "trim"))
+    parts.append(wear.buttons(tree, [1.026, 1.084, 1.142], "metal", 0.030, 0.009))
     return parts + [wear.trousers("shorts")] + legs_and_feet("boot", 0.36)
 
 
@@ -178,29 +216,51 @@ PEOPLE_BUILT = {
     "boy": Person(PEOPLE, "kid", boy, hairs.messy, {"skin": "e9ae86", "hair": "4c2d1d", "top": "d6533c", "bottom": "3f5478", "trim": "f0e4cb", "shoes": "e9e2d4", "under": "f0e4cb", "socks": "f0e8d8"},
                   habit="stretch", iris=BROWN, freckles=0.8, pattern={"top": "yoke"}),
     "tinkerer": Person(PEOPLE, "small", tinkerer, hairs.curls, {"skin": "b97a52", "hair": "2c1a14", "top": "f2c14e", "bottom": "3f5f86", "trim": "f6ecd6", "shoes": "7a4a2c"},
-                       habit="scratch", iris=BROWN, pattern={"top": "stripes"}),
+                       habit="scratch", iris=("368d92", "94f1d8", "163d58"), pattern={"top": "stripes"}),
     "girl": Person(PEOPLE, "small", girl, hairs.bob, {"skin": "f2c09c", "hair": "7a3f22", "top": "f6ead2", "bottom": "3f8f8a", "trim": "f6ead2", "shoes": "8a3c34", "socks": "f4eee2"},
                    habit="bounce", iris=BLUE, pattern={"bottom": "border", "bottom_at": 0.548}),
     "explorer": Person(PEOPLE, "kid", explorer, hairs.pigtails, {"skin": "dfa077", "hair": "c98a3c", "top": "4d8f56", "bottom": "7a5a3a", "trim": "f2e2b8", "shoes": "6b4128", "extra": "e0603a", "under": "f4ead6", "socks": "e8dcc4"},
-                       habit="chin", iris=GREEN, freckles=0.6),
+                       habit="chin", iris=("27816e", "8cedaf", "0d3652"), freckles=0.6),
     "man": Person(PEOPLE, "man", man, hairs.short_part, {"skin": "d99a6c", "hair": "3a2418", "top": "e8dcc0", "bottom": "4a4238", "trim": "f3ead2", "shoes": "5a3823", "extra": "3f6a8c", "under": "e8dcc0"},
                   habit="scratch", manner="hip", eyes=(0.92, 0.80), iris=BROWN, pattern={"extra": "check"}),
     "woman": Person(PEOPLE, "woman", woman, hairs.bun, {"skin": "e8b08a", "hair": "8a4526", "top": "e07a5a", "bottom": "6a3f4e", "trim": "f6ead2", "shoes": "5a3426", "extra": "f3e6c8", "under": "f6ead2", "socks": "f0e4d0"},
-                    habit="hair", eyes=(0.97, 0.90), iris=GREEN, pattern={"top": "dots", "extra": "border", "extra_at": 0.47}),
+                    habit="hair", eyes=(0.97, 0.90), iris=("9c592a", "ffcd73", "60243a"), pattern={"top": "dots", "extra": "border", "extra_at": 0.47}),
     "grandpa": Person(PEOPLE, "old_man", grandpa, hairs.elder_sides, {"skin": "e6a982", "hair": "ece6da", "top": "8a5a3c", "bottom": "5a5648", "trim": "d8b98a", "shoes": "4e3222", "under": "efe6d0"},
-                      extras=(hairs.beard, hairs.moustache), manner="behind", habit="chin", stoop=0.55, eyes=(0.90, 0.74), iris=GREY, age=1.0, hair_level=0.86, pattern={"top": "knit"}),
+                      extras=(hairs.beard, hairs.moustache), manner="behind", habit="chin", stoop=0.55, eyes=(0.90, 0.74), iris=BLUE, age=1.0, hair_level=0.86, pattern={"top": "knit"}),
     "grandma": Person(PEOPLE, "old_woman", grandma, hairs.elder_bun, {"skin": "ecb692", "hair": "dcd6d2", "top": "8d6aa8", "bottom": "5e4a7c", "trim": "f4e9d4", "shoes": "4a2f2c", "extra": "e6cfa4", "socks": "e8dcd0"},
                       extras=(hairs.glasses,), manner="clasp", habit="nod", stoop=0.7, eyes=(0.92, 0.80), iris=GREY, age=0.9, hair_level=0.86, pattern={"extra": "knit", "bottom": "border", "bottom_at": 0.31}),
     "healer": Person(HEALER, "woman", healer, hairs.long_wave, {"skin": "f0bd98", "hair": "7a4a30", "top": "f6f2ea", "bottom": "b8323e", "trim": "d2414c", "shoes": "a83238", "under": "fbeee6", "socks": "f6f2ea"},
-                     manner="clasp", habit="nod", eyes=(1.0, 0.94), iris=BROWN, room=True),
+                     manner="clasp", habit="nod", eyes=(1.0, 0.94), iris=("a04a39", "ffc26c", "602138"), room=True),
     "leader": Person(GYM, "woman", leader, hairs.ponytail, {"skin": "e9ae86", "hair": "9a4a28", "top": "3f8a3c", "bottom": "5a3e2a", "trim": "e0b048", "shoes": "6a4228", "under": "f2e8cc", "socks": "f0e6cc"},
                      manner="hip", habit="nod", eyes=(1.02, 0.97), iris=GREEN, freckles=0.5, pattern={"top": "yoke"}, room=True),
 }
 
 
-def set_face(person: Person) -> None:
+# Eye width and height, tilt of the outside corner, brow angle and weight,
+# one raised brow, smile width, lift at the corners and opening at rest.
+# Distances here are millimetres on the unscaled head.
+EXPRESSIONS = {
+    "boy":      (1.12, 1.10, 1.6,  1, 1.05, 3, 24, 8,  7),
+    "tinkerer": (1.12, 1.16, 0.0, -2, 1.10, 5, 21, 6,  2),
+    "girl":     (1.13, 1.13, 1.0, -1, 0.85, 0, 21, 6,  6),
+    "explorer": (1.13, 1.04, 3.0,  4, 1.05, 2, 25, 8,  3),
+    "man":      (1.09, 1.06, 0.0,  1, 1.30, 3, 24, 7,  1),
+    "woman":    (1.10, 1.10, 1.8, -2, 0.95, 1, 23, 7,  4),
+    "grandpa":  (1.12, 1.10, 0.0, -3, 1.60, 3, 19, 5,  6),
+    "grandma":  (1.08, 1.07, 0.0, -2, 1.10, 0, 22, 7,  2),
+    "healer":   (1.09, 1.12, 0.4, -3, 0.85, 0, 22, 6,  3),
+    "leader":   (1.11, 1.04, 3.2,  4, 1.05, 2, 24, 7,  5),
+}
+
+
+def set_face(name: str) -> None:
     """The face's own measures (kit's drawing reads them): grown-ups' eyes are smaller and lower-lidded."""
-    wide, tall = person.eyes
+    person = PEOPLE_BUILT[name]
+    width, height, tilt, angle, weight, lift, smile, rise, opening = EXPRESSIONS[name]
+    kit.look.tilt, kit.look.angle, kit.look.weight = tilt / 1000, angle / 1000, weight
+    kit.look.lift, kit.look.smile = lift / 1000, smile / 1000
+    kit.look.rise, kit.look.opening = rise / 1000, opening / 1000
+    wide, tall = person.eyes[0] * width, person.eyes[1] * height
     kit.EYE_W, kit.EYE_TOP, kit.EYE_LOW = 0.0212 * wide, 0.0200 * tall, 0.0165 * (0.35 + 0.65 * tall)
     kit.SHAPES["blink"], kit.SHAPES["talk"] = [], []
     kit.look.iris, kit.look.iris_light, kit.look.iris_dark = person.iris
@@ -208,7 +268,7 @@ def set_face(person: Person) -> None:
 
 
 def parts_of(person: Person) -> list:
-    head = kit.head()
+    head = kit.head(under_hat=person.hair is hairs.bob)
     tree = base.bvh_of(head)
     parts = [head, kit.neck(), kit.ear(1.0), kit.ear(-1.0)] + kit.face(tree)
     for add in (person.hair, *person.extras):
@@ -227,7 +287,7 @@ def parts_of(person: Person) -> list:
 def build_person(name: str, blend_dir: str, size: int, look_dir: str) -> None:
     person = PEOPLE_BUILT[name]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    set_face(person)
+    set_face(name)
     mesh = base.join(parts_of(person), name.capitalize())
     kit.shading_normals(mesh)
     kit.face_shapes(mesh)

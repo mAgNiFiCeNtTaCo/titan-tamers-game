@@ -338,6 +338,9 @@ def messy(bvh) -> list:
     lay(bm, [((180, 74, 0.002), (72, 74, 0.024), (47, 46, 0.029), 0.042), ((180, 72, 0.002), (-70, 74, 0.024), (-54, 44, 0.031), 0.043),
              ((180, 72, 0.002), (118, 60, 0.024), (108, 30, 0.034), 0.043), ((180, 72, 0.002), (-124, 58, 0.024), (-106, 26, 0.036), 0.043),
              ((170, 74, 0.002), (180, 54, 0.024), (186, 22, 0.036), 0.043), ((176, 70, 0.0), (30, 82, 0.027), (4, 60, 0.034), 0.036)], 0.42)
+    lay(bm, [((39, 62, 0.002), (3, 42, 0.038), (-14, 15, 0.023), 0.030),
+             ((-24, 54, 0.002), (-54, 34, 0.033), (-73, 9, 0.040), 0.025),
+             ((65, 52, 0.002), (75, 33, 0.030), (96, 11, 0.035), 0.027)])
     return [shell("hair.messy", SHORT, 0.012, [(180, 60, 50, 0.004)]), made("locks.messy", bm)]
 
 
@@ -350,15 +353,32 @@ def bob(bvh) -> list:
     comb(bm, [(60, 64, -0.004), (66, 34, 0.020), (64, -4, 0.018), (56, -34, 0.007)], 0.028, tip=3.0, n=6)
     comb(bm, [(-42, 66, -0.004), (-66, 40, 0.018), (-94, 16, 0.020), (-116, -16, 0.024), (-122, -44, 0.008)], 0.038, tip=3.5)
     comb(bm, [(-34, 60, -0.004), (-54, 38, 0.014), (-78, 21, 0.013), (-106, 0, 0.012)], 0.026, n=6)
-    for deg, half, end in ((46, 0.030, 12), (25, 0.037, 15), (1, 0.033, 11), (-19, 0.036, 15), (-39, 0.028, 13)):
+    for deg, half, end in ((46, 0.030, 9), (25, 0.037, 17), (1, 0.033, 12), (-19, 0.036, 18), (-39, 0.028, 12)):
         comb(bm, [(deg * 1.2, 74, -0.004), (deg * 1.05, 48, 0.025), (deg, 27, 0.021), (deg * 0.95, end, 0.010)], half, tip=3.6, n=6)
     clip = bmesh.new()
-    for up, turn in ((29, -30), (20, -22)):
+    for up, turn in ((39, -30), (30, -22)):
         p = at(-70, up, 0.026)
         part = soft_box((0, 0, 0), (0.021, 0.0058, 0.0045), 1)
         bmesh.ops.transform(part, matrix=kit.oriented(p, (1, 1, 1), outward(p)) @ Matrix.Rotation(math.radians(turn), 4, "Z"), verts=part.verts)
         put(clip, part)
-    return [shell("hair.bob", SHORT, 0.013, [(180, 30, 60, 0.006)]), made("locks.bob", bm), made("clip.bob", clip, "trim")]
+    # Back the fringe all the way down to the hat rim. Hats press hair and trim
+    # together, so the flower also needs a centre that goes with the hair.
+    line = [(0, 0.043), (28, 0.044), (48, 0.036)] + SHORT[3:]
+    return [shell("hair.bob", line, 0.013, [(180, 30, 60, 0.006)]), made("locks.bob", bm), made("clip.bob", clip, "trim")] + rosette(-51, 31, "hair")
+
+
+def rosette(deg: float, up: float, centre_colour: str = "metal") -> list:
+    """Five petals clasped to the sweep of a lock."""
+    origin = at(deg, up, 0.030)
+    normal = outward(origin)
+    axis = normal.cross(Z).normalized()
+    petals = bmesh.new()
+    for i in range(5):
+        a = i * math.tau / 5
+        along = axis * math.sin(a) + normal.cross(axis) * math.cos(a)
+        put(petals, ellipsoid(kit.oriented(origin + along * 0.015, (0.011, 0.013, 0.006), normal, along), 8, 4))
+    centre = ellipsoid(kit.oriented(origin + normal * 0.005, (0.010, 0.010, 0.007), normal), 8, 4)
+    return [made("petals", petals, "trim"), made("centre", centre, centre_colour)]
 
 
 def pigtails(bvh) -> list:
@@ -367,13 +387,13 @@ def pigtails(bvh) -> list:
     out = [shell("hair.pigtails", SHORT, 0.011)]
     for s in (1, -1):
         combed(bm, (s * 122, -22), [(s * 10, 70), (s * 174, 78), (s * 175, 48), (s * 175, 18), (s * 174, -12)], 0.040, 0.016)
-        lay(bm, [((s * 5, 68, 0.004), (s * 15, 45, 0.021), (s * 27, 12, 0.012), 0.033), ((s * 3, 58, 0.003), (s * 8, 38, 0.017), (s * 9, 15, 0.010), 0.022),
+        lay(bm, [((s * 5, 68, 0.004), (s * 15, 45, 0.021), (s * 30, 17, 0.012), 0.033), ((s * 3, 58, 0.003), (s * 8, 38, 0.017), (s * 9, 14, 0.010), 0.022),
                  ((s * 8, 74, 0.004), (s * 38, 46, 0.020), (s * 55, 5, 0.013), 0.036)])
         knot = at(s * 121, -26, 0.022)
         away = Vector((s * 0.62, -0.34, -0.70)).normalized()
         out.append(band(knot + away * 0.004, away, 0.019, 0.0085))
         middle = [knot - away * 0.008, knot + away * 0.034 + X * (s * 0.012), knot + Vector((s * 0.058, -0.026, -0.052)),
-                  knot + Vector((s * 0.050, -0.030, -0.108))]
+                  knot + Vector((s * 0.087, -0.030, -0.120))]
         tail(bm, middle, [(0 if s > 0 else 180, 0.021, 0.94, 0.038, 0.012), (90, 0.018, 1.0, 0.038, 0.0), (270, 0.018, 0.86, 0.038, 0.006),
                           (180 if s > 0 else 0, 0.016, 0.76, 0.034, 0.0)], 6)
     return out + [made("locks.pigtails", bm)]
@@ -396,8 +416,9 @@ def curls(bvh) -> list:
         else:
             wide = rng.uniform(0.040, 0.045)
             puff(bm, deg, up, 0.016, (wide, wide * 0.9, 0.028), rng.uniform(0, 180))
-    for deg, up, size in ((36, 29, 0.030), (12, 27, 0.032), (-14, 28, 0.031), (-38, 28, 0.030)):
+    for deg, up, size in ((58, 18, 0.025), (36, 31, 0.032), (7, 28, 0.032), (-14, 31, 0.033), (-38, 29, 0.031), (-62, 15, 0.026)):
         curl(bm, deg, up, 0.014, size, 1 if deg > 0 else -1, 250)
+        puff(bm, deg, up - 4, 0.014, (size * 0.76, size * 0.78, size * 0.62))
     return [shell("hair.curls", SHORT, 0.016, around=24), made("locks.curls", bm)]
 
 
@@ -416,6 +437,7 @@ def short_part(bvh) -> list:
         comb(bm, places, half, n=6)
     lay(bm, [((-42, 58, 0.002), (-64, 39, 0.014), (-82, 8, 0.009), 0.036), ((-62, 68, 0.002), (-96, 42, 0.016), (-114, 1, 0.011), 0.042),
              ((-118, 74, 0.002), (-138, 42, 0.017), (-144, -3, 0.012), 0.044), ((180, 72, 0.002), (178, 38, 0.018), (174, -6, 0.013), 0.044)])
+    comb(bm, [(-36, 47, 0.004), (-8, 39, 0.035), (22, 31, 0.026), (48, 12, 0.012)], 0.027)
     return [shell("hair.short", SHORT, 0.010, [(20, 60, 34, 0.007)]), made("locks.short", bm)]
 
 
@@ -435,7 +457,10 @@ def long_wave(bvh) -> list:
     comb(bm, [(-34, 54, -0.003), (-6, 50, 0.028), (24, 32, 0.020), (44, 8, 0.013)], 0.038, n=6)
     comb(bm, [(-36, 64, -0.003), (14, 62, 0.032), (52, 34, 0.022), (64, -8, 0.017)], 0.042)
     lay(bm, [((-38, 52, 0.002), (-49, 32, 0.018), (-58, 2, 0.013), 0.030)])
-    return [shell("hair.long", SHORT, 0.012, [(20, 60, 40, 0.005)]), made("locks.long", bm)]
+    for s in (1, -1):
+        tress(bm, [at(s * 68, 41, 0.006), at(s * 68, 1, 0.033), spot(s * 0.117, 0.041, -0.074),
+                   spot(s * 0.098, 0.056, -0.136), spot(s * 0.134, 0.052, -0.161)], 0.024, n=9)
+    return [shell("hair.long", SHORT, 0.012, [(20, 60, 40, 0.005)]), made("locks.long", bm)] + rosette(-55, 23)
 
 
 def combed(bm: bmesh.types.BMesh, knot: tuple, starts: list, half: float, lift: float = 0.014) -> None:
@@ -459,6 +484,7 @@ def bun(bvh) -> list:
     axis = ray(180, 58)
     middle = at(180, 63, 0.050)
     swirl(bm, middle, axis, 0.060, 0.82)
+    comb(bm, [(26, 56, 0.003), (-2, 36, 0.029), (-32, 25, 0.021), (-54, 4, 0.015)], 0.029)
     for s in (1, -1):
         comb(bm, [(s * 54, 30, 0.0), (s * 68, 14, 0.013), (s * 72, -14, 0.017), (s * 64, -40, 0.013)], 0.020, n=6)
     lay(bm, [((10, 58, 0.004), (26, 42, 0.021), (45, 13, 0.012), 0.028)])
@@ -474,10 +500,14 @@ def ponytail(bvh) -> list:
     comb(bm, [(-34, 70, -0.003), (18, 64, 0.033), (54, 34, 0.022), (66, -20, 0.017)], 0.040)
     lay(bm, [((-32, 52, 0.003), (-14, 37, 0.019), (6, 15, 0.011), 0.026), ((-36, 62, 0.004), (-54, 34, 0.021), (-64, -18, 0.017), 0.034)])
     knot, axis = at(180, 47, 0.018), Vector((0.0, -0.80, 0.60)).normalized()
+    first = len(bm.verts)
     tail(bm, [knot - axis * 0.006, knot + axis * 0.050, spot(0.0, -0.205, 0.128), spot(0.004, -0.246, 0.045),
               spot(0.010, -0.232, -0.045), spot(0.026, -0.262, -0.150)],
          [(90, 0.026, 1.0, 0.052, 0.010), (25, 0.036, 0.90, 0.048, 0.020), (155, 0.036, 0.95, 0.048, 0.014), (325, 0.030, 0.80, 0.044, 0.010),
           (215, 0.030, 0.84, 0.044, 0.006), (270, 0.018, 0.70, 0.044, 0.0), (60, 0.048, 0.60, 0.034, 0.026)], 9)
+    # Sweep only the hanging part to one side, keeping the original crown.
+    for v in list(bm.verts)[first:]:
+        v.co.x += 0.126 * ease((HZ + 0.082 - v.co.z) / 0.225)
     return [shell("hair.ponytail", SWEPT, 0.009), made("locks.ponytail", bm), band(knot + axis * 0.014, axis, 0.026, 0.0110)]
 
 
@@ -581,8 +611,8 @@ def moustache(bvh) -> list:
     bm = bmesh.new()
     for s in (1, -1):
         pts = [surface(bvh, (x * s, HY - 0.02, HZ + z), (0, 1, 0))[0] + Y * lift
-               for x, z, lift in ((-0.002, -0.0620, 0.005), (0.026, -0.0635, 0.0085), (0.052, -0.0840, 0.006))]
-        kit.lock(bm, [pts[0], pts[1] * 2 - (pts[0] + pts[2]) * 0.5, pts[2]], 0.0140, Vector((0.25 * s, 1, 0.1)), 0.5)
+               for x, z, lift in ((-0.002, -0.055, 0.004), (0.026, -0.059, 0.012), (0.055, -0.052, 0.016))]
+        kit.lock(bm, [pts[0], pts[1] * 2 - (pts[0] + pts[2]) * 0.5, pts[2]], 0.0095, Vector((0.25 * s, 1, 0.1)), 0.7)
     return [made("moustache", bm)]
 
 
@@ -604,7 +634,7 @@ def wire(bm: bmesh.types.BMesh, pts: list, r: float) -> None:
 def glasses(bvh) -> list:
     """Round thin metal frames before the eyes, a bridge over the nose and arms to the ears; no lenses."""
     bm = bmesh.new()
-    r, wide = 0.0280, 0.0022
+    r, wide = 0.0300, 0.0028
     ex, ez = kit.EYE_X + 0.0015, HZ + kit.EYE_Z + 0.001
     rim = [(ex + r * math.cos(a), ez + r * math.sin(a)) for a in (2 * math.pi * k / 16 for k in range(16))]
     front = max(surface(bvh, (x, HY - 0.02, z), (0, 1, 0))[0].y - (ex - x) * 0.16 for x, z in rim) + 0.0050
@@ -618,7 +648,7 @@ def glasses(bvh) -> list:
         wire(bm, pts, wide)
     inner = ex - r
     wire(bm, [Vector((x, front + r * 0.16 + y, ez + 0.006 + z)) for x, y, z in ((inner, -0.001, 0.0), (0.0, 0.002, 0.005), (-inner, -0.001, 0.0))], wide)
-    return [made("glasses", bm, "metal")]
+    return [made("glasses", bm, "dark")]
 
 
 # ---------------------------------------------------------------- the check and the contact sheets
