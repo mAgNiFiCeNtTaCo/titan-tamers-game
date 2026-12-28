@@ -189,23 +189,85 @@ def fieldstones(m: Model, x: tuple, y: tuple, face: float, facing: str, colours:
             a += w
 
 
+def wash(m: Model, low: str, high: str) -> None:
+    """Paint the last part from shaded foot to sunlit top, before any group rotations."""
+    me = m.parts[-1].data
+    heights = [v.co.z for v in me.vertices]
+    bottom, top = min(heights), max(heights)
+    ends = [(int(low[i:i + 2], 16), int(high[i:i + 2], 16)) for i in (0, 2, 4)]
+    colours = me.color_attributes["Color"].data
+    for loop in me.loops:
+        t = (heights[loop.vertex_index] - bottom) / max(top - bottom, 0.0001)
+        colours[loop.index].color = [*((a + t * (b - a)) / 255 for a, b in ends), 1.0]
+
+
+def face_up(m: Model, points: list, colour: str, tip: str | None = None) -> None:
+    """One painted face laid on a slope or inset in a walk. No hidden sides."""
+    bm = bmesh.new()
+    f = bm.faces.new([bm.verts.new(at(*p)) for p in points])
+    f.normal_update()
+    if f.normal.z < 0:
+        f.normal_flip()
+    m.add(bm, colour)
+    if tip:
+        wash(m, colour, tip)
+
+
 def roof_ribs(m: Model, x: tuple, z: tuple, eave: float, ridge: float, thick: float, hex_code: str,
               step: float = 0.45, along: str = "x") -> None:
-    """Standing seams on a metal roof (Model.roof's shape): thin ribs down each slope."""
-    if along == "x":
-        mid = (z[0] + z[1]) / 2
-        n = int((x[1] - x[0]) / step)
-        for k in range(1, n):
-            xx = x[0] + (x[1] - x[0]) * k / n
-            for e in (z[0], z[1]):
-                m.rod((xx, eave + thick + 0.015, e), (xx, ridge + thick + 0.015, mid), 0.018, hex_code, sides=4)
-    else:
-        mid = (x[0] + x[1]) / 2
-        n = int((z[1] - z[0]) / step)
-        for k in range(1, n):
-            zz = z[0] + (z[1] - z[0]) * k / n
-            for e in (x[0], x[1]):
-                m.rod((e, eave + thick + 0.015, zz), (mid, ridge + thick + 0.015, zz), 0.018, hex_code, sides=4)
+    """Folded metal panels. Leave a slim line of the dark roof visible at each join."""
+    run, span = (x, z) if along == "x" else (z, x)
+    mid = sum(span) / 2
+    n = round((run[1] - run[0]) / step)
+    for e in span:
+        def point(a, t, lift):
+            b = e + (mid - e) * t
+            y = eave + thick + (ridge - eave) * t + lift
+            return (a, y, b) if along == "x" else (b, y, a)
+        for k in range(n):
+            a = run[0] + (run[1] - run[0]) * k / n
+            b = run[0] + (run[1] - run[0]) * (k + 1) / n
+            low, high = [("125363", "429994"), ("174559", "3b888b"), ("165665", "378d88")][k % 3]
+            if along == "z":
+                low, high = [("183e50", "337b77"), ("153349", "316b73")][k % 2]
+            face_up(m, [point(a + 0.016, 0, 0.008), point(b - 0.016, 0, 0.008),
+                        point(b - 0.016, 1, 0.008), point(a + 0.016, 1, 0.008)], low, high)
+            if k:
+                m.rod(point(a, 0, 0.018), point(a, 1, 0.018), 0.023, hex_code, sides=4)
+
+
+def peaks(m: Model, x: float, y: float, z: float, width: float) -> None:
+    """Twin snowy peaks on the outfitter's gable and the trailhead."""
+    for dx, half, height, colour in ((-0.15, 0.29, 0.25, "52abb1"), (0.13, 0.33, 0.34, "287388")):
+        def peak(u, v):
+            return (x + (dx + half * u) * width, y + v * height * width)
+        m.plate([peak(-1, 0), peak(1, 0), peak(0, 1)], z, z + 0.018, colour)
+        m.plate([peak(-0.46, 0.54), peak(0.46, 0.54), peak(0, 1)], z + 0.017, z + 0.026, WHITE)
+        z += 0.03
+
+
+def ledge(m: Model, centre: tuple, size: tuple, colour: str, top: str, sides: int = 8) -> None:
+    """Layered mountain slate, with split corners and a sunlit bevel along the lip."""
+    x, y, z = centre
+    w, h, d = size
+    bm = bmesh.new()
+    outline = []
+    for i in range(sides):
+        a = (i + m.rng.uniform(-0.14, 0.14)) * math.tau / sides
+        def edge(t):
+            return math.copysign(abs(t)**0.72, t) * m.rng.uniform(0.84, 1)
+        outline.append((edge(math.cos(a)) * w / 2, edge(math.sin(a)) * d / 2))
+    rings = []
+    for scale, up in ((0.84, 0), (1, 0.7), (0.84, 1)):
+        rings.append([bm.verts.new(at(x + u * scale, y + h * up, z + v * scale)) for u, v in outline])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            bm.faces.new((a[k - 1], a[k], b[k], b[k - 1]))
+    bm.faces.new(rings[-1])
+    bm.faces.new(rings[0])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m.add(bm, colour)
+    wash(m, colour, top)
 
 
 def lantern(m: Model, centre: tuple, size: float = 1.0) -> None:
@@ -226,6 +288,7 @@ def window(m: Model, x: tuple, y: tuple, z: float, trim: str, bars: int = 1, sil
            frame: float = 0.07) -> None:
     """A lit window on a south face at z: glass behind the face, a frame proud of it, a cross bar, a sill."""
     m.span(x, y, (z - 0.03, z + 0.005), WINDOW, GLOW)
+    wash(m, "75b5c4", "1a3554")
     m.span((x[0] - frame, x[1] + frame), (y[1], y[1] + frame), (z, z + 0.04), trim)
     m.span((x[0] - frame, x[0]), y, (z, z + 0.04), trim)
     m.span((x[1], x[1] + frame), y, (z, z + 0.04), trim)

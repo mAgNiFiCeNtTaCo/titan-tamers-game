@@ -62,29 +62,41 @@ def stone(m: Model, centre: tuple, size: float, hex_code: str, sink: float = 0.4
 
 
 # ================================================================ the Highlands gate
+# Keep the cool slate and warm cedar here local to the structures. The cloud banks
+# and ground details use their original colours from summit_kit.
+CEDAR, WALNUT, HONEY = "a75b32", "532f31", "da994e"
+INK, JADE = "173846", "197375"
+
+
 def summit_arch() -> list:
     m = Model("SummitArch", seed=31)
     for px in (-2.5, 2.5):
         m.span((px - 0.32, px + 0.32), (0.0, 0.45), (-0.3, 0.3), SLATE)
         fieldstones(m, (px - 0.32, px + 0.32), (0.0, 0.45), 0.3, "south", [SLATE_LIGHT, SLATE_DARK], size=0.2)
-        m.cylinder((px, 0.45, 0.0), 0.2, 3.0, TIMBER, sides=8)
-        m.cylinder((px, 3.45, 0.0), 0.22, 0.06, TIMBER_DARK, sides=8)
-        m.rod((px, 2.4, 0.0), (px * 0.72, 3.0, 0.0), 0.08, TIMBER_DARK, sides=6)
-    log_x(m, (-2.95, 2.95), 3.2, 0.0, 0.17, TIMBER, ends=CHINK)
+        m.cylinder((px, 0.45, 0), 0.21, 3, CEDAR, sides=8)
+        wash(m, WALNUT, "bf7341")
+        for y in (0.46, 2.86, 3.4):
+            m.cylinder((px, y, 0), 0.235, 0.12, HONEY, sides=6)
+        m.rod((px, 2.21, 0), (px * 0.69, 3.14, 0), 0.11, WALNUT, sides=6)
+    log_x(m, (-2.95, 2.95), 3.2, 0, 0.17, WALNUT, ends=CHINK)
+    m.plate([(-1.42, 3.2), (1.42, 3.2), (0, 3.79)], -0.16, 0.173, INK)
+    peaks(m, 0, 3.21, 0.174, 1.22)
+    for side in (-1, 1):
+        m.rod((0, 3.79, 0), (side * 1.42, 3.2, 0), 0.06, HONEY, sides=4)
     # the sign board hanging under the beam on two chains, its letters cream on spruce green, tilted to the camera
     def board() -> None:
-        m.sign("Summit Trail", (0.0, 2.62, 0.05), 3.3, 0.55, SPRUCE, "f1e6c8", edge=TIMBER_DARK, depth=0.05)
+        m.sign("Summit Trail", (0.0, 2.62, 0.05), 3.45, 0.65, JADE, "fff2d0", edge=HONEY, depth=0.05)
     m.tilted(18.0, (0.0, 2.35, 0.05), board)
     for cx in (-1.4, 1.4):
-        m.rod((cx, 3.05, 0.04), (cx, 2.9, 0.06), 0.015, IRON, sides=4)
+        m.rod((cx, 3.15, 0), (cx, 2.9, -0.1), 0.021, IRON, sides=4)
     # a white blaze on the west post, a tin trail map box on the east post, little stars on the beam's ends
-    m.span((-2.56, -2.44), (1.4, 1.7), (0.19, 0.205), WHITE)
+    m.span((-2.56, -2.44), (1.4, 1.7), (0.2, 0.22), WHITE)
     m.span((2.3, 2.7), (1.2, 1.7), (0.18, 0.36), "9aa2ab")
     m.span((2.28, 2.72), (1.7, 1.76), (0.16, 0.38), "7a828b")
     m.span((2.36, 2.64), (1.28, 1.6), (0.36, 0.37), "f1e6c8")
     m.rod((2.4, 1.5, 0.375), (2.6, 1.38, 0.375), 0.008, BARN, sides=3)
-    for sx in (-2.95, 2.95):
-        star(m, (sx, 3.2), 0.12, 0.17, 0.19, STAR)
+    for sx in (-2.5, 2.5):
+        star(m, (sx, 3.17), 0.19, 0.2, 0.235, STAR)
     return [m.finish()]
 
 
@@ -95,21 +107,24 @@ def star_lookout() -> list:
     legs = [(-1.3, -1.3), (1.3, -1.3), (1.3, 1.3), (-1.3, 1.3)]
     for lx, lz in legs:
         m.span((lx * 1.0 - 0.25, lx * 1.0 + 0.25), (0.0, 0.3), (lz - 0.25, lz + 0.25), SLATE)
-        m.rod((lx, 0.3, lz), (lx * 0.72, h_cab, lz * 0.72), 0.1, TIMBER, sides=6)
+        m.rod((lx, 0.3, lz), (lx * 0.72, h_cab, lz * 0.72), 0.144, CEDAR, sides=6)
+        m.box((lx, 0.43, lz), (0.35, 0.28, 0.35), INK)
     # cross braces on each face, three storeys
     for k in range(3):
         y0, y1 = 0.6 + k * 2.05, 0.6 + (k + 1) * 2.05
         s0, s1 = 1.3 - 0.38 * (y0 - 0.3) / (h_cab - 0.3) * 1.0, 1.3 - 0.38 * (y1 - 0.3) / (h_cab - 0.3)
         for f in range(4):
             def brace(a0=s0, a1=s1, b0=y0, b1=y1) -> None:
-                m.rod((-a0, b0, a0), (a1, b1, a1), 0.045, TIMBER_DARK, sides=4)
-                m.rod((a0, b0, a0), (-a1, b1, a1), 0.045, TIMBER_DARK, sides=4)
-                m.rod((-a1, b1, a1), (a1, b1, a1), 0.05, TIMBER, sides=4)
+                m.rod((-a0, b0, a0), (a1, b1, a1), 0.069, WALNUT, sides=4)
+                m.rod((a0, b0, a0), (-a1, b1, a1), 0.069, WALNUT, sides=4)
+                m.rod((-a1, b1, a1), (a1, b1, a1), 0.092, JADE, sides=4)
             m.turned(90.0 * f, (0.0, 0.0, 0.0), brace)
     # zigzag stairs inside the legs, with landings
     for k in range(3):
         y0 = 0.3 + k * 2.15
         z_a, z_b = (-0.7, 0.7) if k % 2 == 0 else (0.7, -0.7)
+        for x in (-0.28, 0.28):
+            m.rod((x, y0 - 0.05, z_a), (x, y0 + 1.95, z_b), 0.076, WALNUT, sides=4)
         steps = 8
         for i in range(steps):
             t = i / steps
@@ -118,11 +133,15 @@ def star_lookout() -> list:
         m.rod((0.38, y0 + 0.9, z_a), (0.38, y0 + 2.9, z_b), 0.025, TIMBER_DARK, sides=4)
         m.span((-0.45, 0.45), (y0 + 2.0, y0 + 2.07), (z_b - 0.35, z_b + 0.35), TIMBER)
     # the cab: a deck with a rail, lit windows all round, a red pyramid roof, a star wind vane, a telescope
+    m.box((0, h_cab - 0.1, 0), (2.58, 0.24, 2.58), INK)
+    m.box((0, h_cab + 0.02, 0), (2.6, 0.075, 2.6), HONEY)
     m.span((-1.25, 1.25), (h_cab, h_cab + 0.12), (-1.25, 1.25), TIMBER)
     m.span((-0.95, 0.95), (h_cab + 0.12, h_cab + 0.9), (-0.95, 0.95), TIMBER_GREY)
     for f in range(4):
         def side() -> None:
             m.span((-0.85, 0.85), (h_cab + 0.9, h_cab + 1.8), (0.9, 0.95), WINDOW, GLOW)
+            wash(m, "81c8d2", "213753")
+            m.box((0, h_cab + 0.88, 0.957), (2, 0.12, 0.13), HONEY)
             for k in range(4):
                 x = -0.85 + k * 1.7 / 3
                 m.span((x - 0.04, x + 0.04), (h_cab + 0.9, h_cab + 1.8), (0.95, 0.99), TIMBER_DARK)
@@ -132,12 +151,21 @@ def star_lookout() -> list:
                 m.span((x - 0.03, x + 0.03), (h_cab + 0.12, h_cab + 0.6), (1.17, 1.23), TIMBER_DARK)
         m.turned(90.0 * f, (0.0, 0.0, 0.0), side)
     m.span((-0.98, 0.98), (h_cab + 1.8, h_cab + 1.9), (-0.98, 0.98), TIMBER_DARK)
-    m.cylinder((0.0, h_cab + 1.9, 0.0), 1.55, 1.0, BARN, top=0.08, sides=4)
+    m.box((0, 8.67, 0), (2.55, 0.15, 2.55), INK)
+    m.box((0, 8.75, 0), (2.58, 0.06, 2.58), HONEY)
+    for side in (-1, 1):
+        for z in (-1.31, 1.31):
+            m.rod((side * 1.31, 8.78, z), (0, 9.7, 0), 0.044, "862443", sides=4)
+        for z in (-0.94, 0.94):
+            m.box((side * 0.94, 8.1, z), (0.14, 1.08, 0.14), JADE)
+    m.turned(45, (0, 0, 0), lambda: m.cylinder((0, 8.78, 0), 1.86, 0.92, "ce3540", top=0.04, sides=4, smooth=False))
+    wash(m, "a92738", "ff7843")
     m.rod((0.0, h_cab + 2.85, 0.0), (0.0, h_cab + 3.4, 0.0), 0.02, IRON, sides=4)
-    star(m, (0.0, h_cab + 3.3), 0.17, -0.01, 0.01, STAR)
-    m.sign("Lookout", (0.0, h_cab + 0.5, 0.96), 1.2, 0.3, "f1e6c8", BARN, edge=TIMBER_DARK, depth=0.03)
-    m.rod((0.5, h_cab + 1.35, 0.95), (0.95, h_cab + 1.7, 1.6), 0.07, BRASS, sides=8)
-    m.rod((0.95, h_cab + 1.7, 1.6), (1.0, h_cab + 1.73, 1.68), 0.09, BRASS, sides=8)
+    star(m, (0.0, h_cab + 3.3), 0.26, -0.01, 0.01, STAR)
+    m.sign("Lookout", (0.0, h_cab + 0.43, 1.22), 1.65, 0.42, INK, WHITE, edge=HONEY, depth=0.03)
+    m.rod((0.5, h_cab + 1.35, 0.95), (0.95, h_cab + 1.7, 1.6), 0.106, INDIGO, sides=8)
+    m.rod((0.95, h_cab + 1.7, 1.6), (1.0, h_cab + 1.73, 1.68), 0.132, BRASS, sides=8)
+    m.rod((1, 8.53, 1.68), (1.02, 8.545, 1.71), 0.1, INK, sides=8)
     lantern(m, (-1.05, h_cab + 0.6, 1.05), 0.8)
     return [m.finish()]
 
@@ -145,7 +173,7 @@ def star_lookout() -> list:
 # ================================================================ the old hotel's ruins
 def cloudtop_ruins() -> list:
     m = Model("CloudtopRuins", seed=33)
-    cols = [SLATE, SLATE_LIGHT, SLATE_DARK, "8c95a1"]
+    cols = ["5e7089", "adbcc3", "475878", "77879d"]
     # the footings: low broken walls round a 5.4 x 4.4 rectangle, gaps where they fell
     runs = [((-2.7, -2.2), (-2.2, 0.0), 0.55), ((-2.2, 0.0), (-2.2, -2.2), 0.3), ((0.6, 2.7), (-2.2, -2.2), 0.7),
             ((2.7, 2.7), (-2.2, 0.4), 0.45), ((2.7, 2.7), (1.2, 2.2), 0.25), ((-0.8, 2.7), (2.2, 2.2), 0.35),
@@ -170,6 +198,27 @@ def cloudtop_ruins() -> list:
         for k in range(3):
             a = k * 2.1 + i
             m.rod((x, 0.0, z), (x + math.cos(a) * 0.1, 0.35, z + math.sin(a) * 0.1), 0.025, OAT if k else BALD, sides=3)
+    # What survives of the checkered lobby floor and the arched window behind it.
+    for row in range(6):
+        for col in range(7):
+            if (row, col) in ((0, 0), (1, 0), (5, 5), (4, 6), (5, 6), (0, 6)):
+                continue
+            x, z = -0.97 + col * 0.45, -1.37 + row * 0.45
+            face_up(m, [(x + u, 0.047, z + v) for u, v in ((0, 0), (0.435, 0), (0.435, 0.435), (0, 0.435))],
+                    "d2c5a5" if (row + col) % 2 else "617885")
+    for x in (0.18, 1.88):
+        for k in range(5):
+            m.box((x, 0.19 + k * 0.365, -2.14), (0.44 if k % 2 else 0.51, 0.351, 0.46), cols[(k + 1) % 4])
+        m.box((x, 1.85, -2.14), (0.6, 0.15, 0.51), "dfb16a")
+    m.arch(1.03, 1.91, 0.63, 1.08, -2.35, -1.93, "64728c", sides=12)
+    for k in range(9):
+        m.arch(1.03, 1.91, 0.61, 1.11, -2.36, -1.9, cols[(k + 1) % 3], sides=2,
+               start=k * math.pi / 9 + 0.009, end=(k + 1) * math.pi / 9 - 0.009)
+    m.box((1.03, 2.83, -2.12), (0.33, 0.55, 0.51), "d6a458")
+    star(m, (1.03, 2.85), 0.14, -1.87, -1.84, INK, points=4)
+    for k in range(10):
+        x = 1.85 + 0.16 * math.sin(k * 1.6)
+        m.ball((x, 2.32 - k * 0.168, -1.89), 0.19, ("54874b", "89ad52", "386750")[k % 3], detail=5)
     # the lone chimney (north-west), its hearth hole lit dark, moss on top
     m.span((-2.4, -1.4), (0.0, 4.2), (-2.25, -1.55), SLATE)
     fieldstones(m, (-2.4, -1.4), (0.0, 4.2), -1.55, "south", cols, size=0.42,
@@ -178,7 +227,11 @@ def cloudtop_ruins() -> list:
     m.span((-2.2, -1.6), (0.05, 0.8), (-1.6, -1.5), HALL)
     m.arch(-1.9, 0.8, 0.3, 0.42, -1.55, -1.45, SLATE_DARK, sides=6)
     m.span((-2.48, -1.32), (4.2, 4.32), (-2.32, -1.48), SLATE_LIGHT)
-    m.ball((-1.9, 4.32, -1.9), 0.4, MOSS, squash=(1.2, 0.3, 0.9), detail=6, smooth=False)
+    for j in range(4):
+        m.ball((-2.28 + 0.13 * j, 4.32, -1.69), 0.162, MOSS, squash=(1.2, 0.55, 0.9), detail=6)
+    m.box((-1.9, 1.31, -1.49), (1.37, 0.15, 0.37), "b18b66")
+    m.box((-1.9, 4.08, -1.9), (1.1, 0.19, 0.8), "586982")
+    m.box((-1.9, 4.338, -1.9), (0.68, 0.04, 0.45), HALL)
     # stone steps going up to nothing (south side)
     for k in range(4):
         m.span((-0.6, 0.6), (0.0, 0.2 * (k + 1)), (2.2 - 0.32 * k, 2.52 - 0.32 * k), SLATE_LIGHT if k % 2 else SLATE)
@@ -212,18 +265,46 @@ def trail_shelter() -> list:
     m.quad_slab([(-hx - 0.3, top, -hz - 0.3), (-hx - 0.3, top, hz + 0.3), (hx + 0.5, top + 1.1, hz + 0.3), (hx + 0.5, top + 1.1, -hz - 0.3)],
                 0.12, SPRUCE)
     for k in range(8):
-        z = -hz - 0.2 + k * (2 * hz + 0.4) / 7
+        z0 = -1.9 + k * 0.475
+        face_up(m, [(-2.3, 2.03, z0), (2.5, 3.13, z0), (2.5, 3.13, z0 + 0.457), (-2.3, 2.03, z0 + 0.457)],
+                "164951" if k % 2 else "105864", "429f91")
+    for z in (-1.88, 1.88):
+        m.rod((-2.3, 1.95, z), (2.5, 3.05, z), 0.097, HONEY, sides=4)
+    m.box((2.46, 3.02, 0), (0.11, 0.22, 3.8), INK)
+    for k in range(1, 8):
+        z = -1.9 + k * 0.475
         m.rod((-hx - 0.3, top + 0.14, z), (hx + 0.5, top + 1.24, z), 0.02, SPRUCE_LIGHT, sides=4)
     for pz in (-hz + 0.12, hz - 0.12):
         m.cylinder((hx - 0.15, 0.3, pz), 0.12, top + 0.75, TIMBER, sides=6)
         m.span((-hx + 0.1, hx), (top - 0.05, top + 0.1), (pz - 0.1, pz + 0.1), TIMBER_DARK)
+        m.plate([(-1.97, 1.75), (1.78, 1.75), (1.78, 2.86), (-1.97, 2)], pz - 0.07, pz + 0.07, CEDAR)
+        m.rod((1.85, 1.92, pz), (0.95, 2.64, pz), 0.088, WALNUT, sides=4)
+        m.rod((-1.87, 1.94, pz), (1.85, 2.8, pz), 0.084, WALNUT, sides=4)
+    for k in range(3):
+        # Three panes catching the sky in a low skylight, flush with the metal roof.
+        z = -0.7125 + k * 0.475
+        def pane(a, b, lo, hi, lift, col):
+            face_up(m, [(x, 1.9 + (x + 2.3) * 1.1 / 4.8 + lift, zz) for x, zz in
+                        ((a, lo), (b, lo), (b, hi), (a, hi))], col)
+        pane(-1.5, -0.26, z, z + 0.475, 0.171, INK)
+        pane(-1.43, -0.33, z + 0.039, z + 0.435, 0.18, "7cb9cc")
+        pane(-1.43, -1.28, z + 0.039, z + 0.435, 0.188, "bde7e6")
+    for j in range(10):
+        m.box((0.1, 0.37, -1.26 + 0.28 * j), (3.78, 0.04, 0.266), "b27649" if j % 3 else "9d5833")
+    m.box((0.26, 0.406, 0), (2.22, 0.035, 1.35), "bb4234")
+    for x in (-0.67, -0.55, 1.07, 1.19):
+        m.box((x, 0.428, 0), (0.061, 0.01, 1.35), CHINK)
     # inside: a bench along the back, a clothes line with a sock and a mug hung on a peg, the "Rest here." board
     m.span((-hx + 0.25, -hx + 0.65), (0.36, 0.75), (-hz + 0.35, hz - 0.35), TIMBER_DARK)
     m.rod((-hx + 0.3, 2.0, -hz + 0.3), (hx - 0.3, 2.3, -hz + 0.3), 0.01, ROPE, sides=3)
     m.span((0.0, 0.14), (1.78, 2.08), (-hz + 0.28, -hz + 0.32), BARN)
     m.span((0.0, 0.22), (1.78, 1.86), (-hz + 0.28, -hz + 0.32), BARN)
     m.cylinder((0.8, 1.85, -hz + 0.3), 0.06, 0.12, SKY, sides=6)
-    m.sign("Rest here.", (hx - 0.15, 2.2, hz - 0.12), 1.3, 0.3, "f1e6c8", SPRUCE, edge=TIMBER_DARK, depth=0.03, turn=90.0)
+    m.sign("Rest here.", (0.52, 1.62, 1.6), 2, 0.51, INK, WHITE, edge=HONEY)
+    for x in (-1.3, -0.9):
+        m.box((x, 1.18, 1.61), (0.112, 1.68, 0.058), BARN)
+        m.box((x, 1.22, 1.66), (0.14, 0.29, 0.1), INK)
+        m.box((x, 1.78, 1.65), (0.114, 0.1, 0.024), WHITE)
     return [m.finish()]
 
 
@@ -239,25 +320,33 @@ def garden_loop() -> list:
         ri, ro = R - w / 2, R + w / 2
         pts = [(math.cos(a0) * ri, math.sin(a0) * ri), (math.cos(a0) * ro, math.sin(a0) * ro),
                (math.cos(a1) * ro, math.sin(a1) * ro), (math.cos(a1) * ri, math.sin(a1) * ri)]
-        m.quad_slab([(p[0], 0.0, p[1]) for p in pts], 0.09, TIMBER if i % 6 else TIMBER_DARK)
-        # a seam between boards and nail dots on each plank
-        mid = (a0 + a1) / 2
-        for f in (0.3, 0.7):
-            rr = ri + w * f
-            m.box((math.cos(mid) * rr, 0.095, math.sin(mid) * rr), (0.04, 0.01, 0.04), IRON)
+        m.quad_slab([(p[0], 0.0, p[1]) for p in pts], 0.09, WALNUT)
+        # Three radial planks in each section, inset iron fasteners and an inner binding.
+        for k in range(3):
+            angle = a0 + k * (a1 - a0) / 3
+            end = angle + (a1 - a0) / 3
+            def plank(inner, outer, start, stop, y, col):
+                face_up(m, [(math.cos(a) * r, y, math.sin(a) * r)
+                            for a, r in ((start, inner), (stop, inner), (stop, outer), (start, outer))], col)
+            plank(ri, ro - 0.04, angle + 0.002, end - 0.002, 0.098, ("a35d37", "c88751", "b97545", "d39258", "b0693a")[(i * 3 + k) % 5])
+            for rr in (ri + 0.2, ro - 0.19):
+                plank(rr - 0.026, rr + 0.026, (angle + end) / 2 - 0.006, (angle + end) / 2 + 0.006, 0.103, WALNUT)
+        plank(ri, ri + 0.085, a0, a1, 0.11, "633b31")
         # a low rail on the outer (drop) side
         if i % 2 == 0:
-            m.cylinder((math.cos(a0) * (ro - 0.06), 0.0, math.sin(a0) * (ro - 0.06)), 0.05, 0.6, TIMBER_DARK, sides=4)
+            m.cylinder((math.cos(a0) * (ro - 0.06), 0.0, math.sin(a0) * (ro - 0.06)), 0.078, 0.65, WALNUT, sides=4)
+            m.cylinder((math.cos(a0) * (ro - 0.06), 0.65, math.sin(a0) * (ro - 0.06)), 0.09, 0.085, HONEY, top=0.067, sides=5)
         m.rod((math.cos(a0) * (ro - 0.06), 0.58, math.sin(a0) * (ro - 0.06)),
-              (math.cos(a1) * (ro - 0.06), 0.58, math.sin(a1) * (ro - 0.06)), 0.035, TIMBER, sides=4)
+              (math.cos(a1) * (ro - 0.06), 0.58, math.sin(a1) * (ro - 0.06)), 0.053, JADE, sides=4)
     # the deck to the east, a step lower than a stair (walkable), a rail round three sides
     dx0, dx1, dz0, dz1 = 2.0, 5.1, -1.7, 1.7
     for k in range(12):
         z0 = dz0 + k * (dz1 - dz0) / 12
-        m.span((dx0, dx1), (0.0, 0.12), (z0 + 0.01, z0 + (dz1 - dz0) / 12 - 0.01), TIMBER if k % 4 else TIMBER_GREY)
+        m.span((dx0, dx1), (0.0, 0.12), (z0 + 0.01, z0 + (dz1 - dz0) / 12 - 0.01), CEDAR if k % 4 else HONEY)
     for (x, z) in ((dx1 - 0.06, dz0 + 0.06), (dx1 - 0.06, dz1 - 0.06), (dx0 + 1.4, dz0 + 0.06), (dx0 + 1.4, dz1 - 0.06),
                    (dx1 - 0.06, 0.0)):
-        m.cylinder((x, 0.0, z), 0.07, 0.95, TIMBER_DARK, sides=4)
+        m.cylinder((x, 0.0, z), 0.082, 0.95, WALNUT, sides=4)
+        m.cylinder((x, 0.95, z), 0.1, 0.09, HONEY, top=0.05, sides=5)
     m.rod((dx0 + 1.4, 0.9, dz0 + 0.06), (dx1 - 0.06, 0.9, dz0 + 0.06), 0.04, TIMBER, sides=4)
     m.rod((dx0 + 1.4, 0.9, dz1 - 0.06), (dx1 - 0.06, 0.9, dz1 - 0.06), 0.04, TIMBER, sides=4)
     m.rod((dx1 - 0.06, 0.9, dz0 + 0.06), (dx1 - 0.06, 0.9, dz1 - 0.06), 0.04, TIMBER, sides=4)
@@ -282,16 +371,19 @@ def gap_cairn() -> list:
     y = 0.0
     sizes = [(0.9, 0.22), (0.8, 0.2), (0.72, 0.2), (0.62, 0.18), (0.5, 0.18), (0.4, 0.16)]
     for i, (w, h) in enumerate(sizes):
-        m.box((m.rng.uniform(-0.03, 0.03), y + h / 2, m.rng.uniform(-0.03, 0.03)), (w, h, w * 0.92),
-              [SLATE, SLATE_LIGHT, SLATE_DARK][i % 3], bevel=0.03)
-        y += h
-    m.box((0.0, y + 0.06, 0.0), (0.46, 0.12, 0.4), SLATE_LIGHT, bevel=0.04)
-    y += 0.12
-    for k in range(3):   # small stones kids stacked on top
-        m.ball((0.06 * k - 0.05, y + 0.05 + k * 0.08, 0.03 * k), 0.07 - 0.015 * k, SLATE_DARK, squash=(1.2, 0.6, 1.0), detail=6, smooth=False)
-    m.words("W", (-0.45, 0.55, 0.0), 0.2, WHITE, 0.01, turn=-90.0)
-    m.words("E", (0.45, 0.55, 0.0), 0.2, WHITE, 0.01, turn=90.0)
-    m.span((-0.06, 0.06), (0.85, 1.0), (0.37, 0.38), WHITE)
+        ledge(m, (m.rng.uniform(-0.028, 0.028), y, m.rng.uniform(-0.016, 0.016)), (w, h, w * 0.96),
+              ("39425c", "4b5a74", "374159")[i % 3], ("7b90a4", "acb8c1", "8395a8")[i % 3])
+        y += h - 0.007
+    ledge(m, (0, y, 0), (0.46, 0.122, 0.4), "9b632d", "f0c577")
+    for k in range(3):
+        m.ball((0.022 * k - 0.018, y + 0.162 + k * 0.072, 0.013 * k), 0.09 - 0.016 * k, SLATE_DARK, squash=(1.24, 0.61, 1), detail=6)
+    # Brass compass markers set into the slate.
+    for sign, letter in ((-1, "W"), (1, "E")):
+        m.box((sign * 0.296, 0.52, 0), (0.104, 0.195, 0.25), INK)
+        m.words(letter, (sign * 0.35, 0.52, 0), 0.18, WHITE, 0.009, turn=sign * 90)
+    m.disc((0, 0.78, 0.188), 0.18, 0.118, HONEY, sides=12)
+    m.disc((0, 0.78, 0.304), 0.149, 0.018, INK, sides=12)
+    star(m, (0, 0.78), 0.142, 0.32, 0.334, WHITE, points=4, inner=0.35)
     return [m.finish()]
 
 

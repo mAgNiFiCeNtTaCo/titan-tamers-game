@@ -25,6 +25,7 @@ BARK = "5a4636"
 
 def leaf_ball(m: Model, centre: tuple, r: float, hex_code: str, squash=(1.0, 0.8, 1.0), detail: int = 7) -> None:
     m.ball(centre, r, hex_code, squash=squash, detail=detail, smooth=True, lumpy=0.12, floor=0.0)
+    wash(m, "133f3a", hex_code)
 
 
 def small_roof(m: Model, x: tuple, z: tuple, eave: float, ridge: float, thick: float, hex_code: str) -> None:
@@ -39,11 +40,13 @@ def rail_fence() -> list:
     """A split-rail run 2 m long along x: a post at each end, three rails zigzagging a little."""
     m = Model("RailFence", seed=51)
     for px in (-1.0, 1.0):
-        m.cylinder((px, 0.0, 0.0), 0.07, 1.05, TIMBER_DARK, sides=5)
-        m.cylinder((px, 1.05, 0.0), 0.075, 0.03, TIMBER_GREY, sides=5)
+        m.cylinder((px, 0.0, 0.0), 0.086, 1.05, TIMBER_DARK, sides=4)
+        wash(m, "492c31", "ac6444")
+        m.cylinder((px, 1.05, 0), 0.105, 0.095, "dfad5f", top=0.042, sides=4)
     for k, y in enumerate((0.32, 0.6, 0.88)):
         off = 0.05 if k % 2 else -0.05
-        m.rod((-1.08, y, off), (1.08, y + 0.03, -off), 0.05, TIMBER if k != 1 else TIMBER_GREY, sides=4)
+        m.rod((-1.08, y, off), (1.08, y + 0.03, -off), 0.057, "9f5632" if k != 1 else "c3804f", sides=4)
+        wash(m, "512e29", "aa6943" if k != 1 else "d89250")
     return [m.finish()]
 
 
@@ -73,7 +76,12 @@ def lantern_post() -> list:
     m.span((-0.04, 0.04), (2.3, 2.38), (0.0, 0.5), TIMBER_DARK)
     m.rod((0.0, 1.95, 0.07), (0.0, 2.3, 0.35), 0.022, TIMBER_DARK, sides=4)
     m.rod((0.0, 2.3, 0.45), (0.0, 2.25, 0.45), 0.012, IRON, sides=4)
-    lantern(m, (0.0, 2.25, 0.45), 1.5)
+    lantern(m, (0, 2.25, 0.45), 1.95)
+    m.box((0, 2.41, 0), (0.215, 0.1, 0.215), BRASS)
+    m.box((0, 0.35, 0), (0.2, 0.34, 0.2), "24445a")
+    m.box((0, 0.54, 0), (0.215, 0.046, 0.215), BRASS)
+    m.cylinder((0, 2.52, 0), 0.177, 0.19, "126062", top=0.015, sides=4)
+    m.cylinder((0, 1.6, 0.45), 0.163, 0.044, BRASS, sides=6)
     return [m.finish()]
 
 
@@ -85,11 +93,12 @@ def rock_outcrop() -> list:
     y = 0.0
     for i, (w, d, h) in enumerate(layers):
         ox, oz = m.rng.uniform(-0.15, 0.15), m.rng.uniform(-0.1, 0.1)
-        m.box((ox, y + h / 2, oz), (w, h, d), [SLATE, SLATE_LIGHT, SLATE_DARK, "8c95a1"][i], bevel=0.06)
+        ledge(m, (ox, y, oz), (w, h, d), ("354866", "465272", "384859", "505578")[i],
+              ("909ba4", "a8acbd", "74879a", "a2b6b9")[i], sides=11)
+        if i == 3:
+            for j in range(3):
+                m.ball((ox - 0.21 + j * 0.17, y + h, oz - 0.02 + 0.06 * j), 0.121, "91ae4b", squash=(1.24, 0.28, 0.86), detail=5)
         y += h * 0.92
-    for k in range(6):
-        m.ball((m.rng.uniform(-1.0, 1.0), m.rng.choice([0.4, 0.73, 1.03]), m.rng.uniform(-0.5, 0.6)), 0.12, LICHEN,
-               squash=(1.3, 0.25, 1.0), detail=5, smooth=False)
     for k in range(5):
         m.ball((m.rng.uniform(-1.5, 1.5), 0.0, m.rng.choice([-0.85, 0.85])), 0.18, SHADE, squash=(1.2, 0.7, 1.0), detail=5,
                smooth=False, floor=0.0)
@@ -101,16 +110,16 @@ CATAWBA_LIGHT = "c48ae6"
 VIOLET = "6f5ad0"
 BLUSH = "f2a6c8"          # pale pink and white blossoms
 BLUSH_WHITE = "f7eef4"
-LEAVES = ("6f9c66", "84ad70", "5d8a5e")           # glossy deep green
-LEAVES_BLUE = ("5f8f7a", "76a58a", "4f7d6c")      # the shaded, blue-green side
-LEAVES_OLIVE = ("8a9c58", "a0ae66", "748848")     # new growth
+LEAVES = ("46875a", "73ac53", "338065")           # glossy deep green
+LEAVES_BLUE = ("297657", "53a47b", "23725b")      # the shaded, blue-green side
+LEAVES_OLIVE = ("759637", "a0b63d", "508344")     # new growth
 
 
 def leaf_cloud(m: Model, centre: tuple, r: float, squash: float, leaves: tuple) -> None:
     """A mound of foliage: a rounded body with a lighter crown sitting a little off its middle, and smaller
     mounds breaking its outline."""
     x, y, z = centre
-    leaf_ball(m, centre, r, leaves[0], squash=(1.0, squash, 1.0), detail=8)
+    leaf_ball(m, centre, r, leaves[0], squash=(1.0, squash, 1.0), detail=7)
     turn = m.rng.uniform(0.0, math.tau)
     leaf_ball(m, (x + math.cos(turn) * r * 0.2, y + r * squash * 0.36, z + math.sin(turn) * r * 0.2), r * 0.72, leaves[1],
               squash=(1.0, squash, 1.0), detail=7)
@@ -119,11 +128,11 @@ def leaf_cloud(m: Model, centre: tuple, r: float, squash: float, leaves: tuple) 
         up = 0.15 + 0.6 * ((k * 3) % 4) / 4.0
         out = math.sqrt(1.0 - up * up) * 0.82
         leaf_ball(m, (x + math.cos(a) * r * out, y + r * squash * up, z + math.sin(a) * r * out), r * m.rng.uniform(0.3, 0.42),
-                  leaves[2] if k % 2 else leaves[1], squash=(1.0, 0.75, 1.0), detail=6)
+                  leaves[2] if k % 2 else leaves[1], squash=(1.0, 0.75, 1.0), detail=5)
 
 
 def trusses(m: Model, centre: tuple, r: float, squash: float, colours: tuple, count: int, side: float, spread: float) -> None:
-    """Flower trusses in a patch on a leaf cloud: round heads of blossom facing the sun (`side`, the patch's
+    """Flower trusses in a patch on a leaf cloud: lobed blooms facing the sun (`side`, the patch's
     direction in radians; `spread` how far round it reaches), big in the patch's middle, buds at its rim."""
     x, y, z = centre
     for k in range(count):
@@ -131,11 +140,27 @@ def trusses(m: Model, centre: tuple, r: float, squash: float, colours: tuple, co
         a = side + math.sin(k * 2.4) * t * spread
         up = min(max(0.62 + 0.42 * math.cos(k * 2.4) * t, 0.12), 0.97)
         out = math.sqrt(1.0 - up * up)
-        size = r * (0.2 - 0.07 * t) + 0.025
-        spot = (x + math.cos(a) * r * out * 0.98, y + r * squash * up * 1.04 - size * 0.25, z + math.sin(a) * r * out * 0.98)
-        # half a ball, turned and leaning out with the leaves under it: its flat side is never seen
-        m.tilted(math.degrees(math.sin(a) * out * 0.9), spot, lambda: m.tilted(math.degrees(math.cos(a) * out * 0.9), spot,
-                 lambda: m.dome(spot, size * 1.05, colours[0] if k % 3 else colours[1], rings=2, sides=6, squash=0.95), axis="z"))
+        size = r * (0.245 - 0.067 * t) + 0.028
+        # A fluted five-lobed flower cup, opening out of the leaves. The high
+        # edges catch light and the lower folds carry the deeper petal colour.
+        spot = (x + math.cos(a) * r * out * 0.97, y + r * squash * up * 1.02, z + math.sin(a) * r * out * 0.97)
+        def flower():
+            bm = bmesh.new()
+            pole = bm.verts.new(at(0, size * 0.75, 0))
+            base = bm.verts.new(at(0, -size * 0.92, 0))
+            rim = []
+            for j in range(10):
+                angle = j * math.pi / 5 + k
+                reach = size * (0.62 if j % 2 else 1)
+                rim.append(bm.verts.new(at(reach * math.cos(angle), size * (0.29 if j % 2 else 0.05),
+                                           reach * math.sin(angle))))
+            for j in range(10):
+                bm.faces.new((pole, rim[j], rim[j - 1]))
+                bm.faces.new((base, rim[j - 1], rim[j]))
+            m.add(bm, colours[0], smooth=True)
+            wash(m, colours[0], "ffdc86" if k % 4 == 0 else colours[1])
+        m.moved(spot, lambda: m.turned(90 - math.degrees(a), (0, 0, 0),
+                lambda: m.tilted(-math.degrees(math.acos(up)) * 0.83, (0, 0, 0), flower)))
 
 
 def rhodo(name: str, seed: int, clouds: list) -> list:
@@ -185,19 +210,34 @@ def rhodo_sprig() -> list:
     return rhodo("RhodoSprig", 85, [(0.0, 0.0, 0.0, 0.4, 1.0, LEAVES_OLIVE, PALE, 4), (0.3, 0.0, 0.2, 0.24, 0.9, LEAVES, PALE, 2)])
 
 
+def boughs(m: Model, x: float, y: float, r: float, height: float, tier: int, lean: float = 0) -> None:
+    """Two rings per skirt. Long swept tips alternate with short recessed folds."""
+    bm = bmesh.new()
+    tip = bm.verts.new(at(x + lean, y + height, 0))
+    rim, shoulder = [], []
+    count = 14
+    for j in range(count):
+        angle = j * math.tau / count + tier * 2.18 + m.rng.uniform(-0.094, 0.094)
+        dx, dz = math.cos(angle) * r, math.sin(angle) * r
+        reach = m.rng.uniform(0.85, 1) if j % 2 else m.rng.uniform(0.66, 0.83)
+        foot = y + height * (m.rng.uniform(0.045, 0.156) if j % 2 == 0 else m.rng.uniform(-0.076, 0.025))
+        rim.append(bm.verts.new(at(x + dx * reach, foot, dz * reach)))
+        shoulder.append(bm.verts.new(at(x + lean * 0.25 + dx * 0.56, y + height * 0.38, dz * 0.56)))
+    for j in range(count):
+        bm.faces.new((tip, shoulder[j], shoulder[j - 1]))
+        bm.faces.new((shoulder[j - 1], shoulder[j], rim[j], rim[j - 1]))
+    m.add(bm, FIR, smooth=True)
+    wash(m, ("23664c", "245951", "338259")[tier % 3], "0f2932" if tier < 3 else "10383c")
+
+
 def fir(name: str, height: float, width: float, tiers: int, seed: int) -> list:
-    """A pointed spruce-fir: a short trunk and stacked drooping cones, dark blue-green with lighter tips."""
+    """Spruce with staggered boughs, lighter needles on the fresh tips."""
     m = Model(name, seed=seed)
-    m.cylinder((0.0, 0.0, 0.0), width * 0.07, height * 0.25, BARK, sides=6)
-    base = height * 0.12
+    m.cylinder((0, 0, 0), width * 0.075, height * 0.32, BARK, top=width * 0.044, sides=6)
+    pitch = height * 0.92 / (tiers + 0.72)
     for k in range(tiers):
-        t = k / tiers
-        y0 = base + (height - base) * t * 0.88
-        r = width / 2 * (1.0 - t * 0.82)
-        h = (height - base) / tiers * 1.75
-        m.cylinder((0.0, y0, 0.0), r, h, [FIR, FIR_MID, FIR][k % 3], top=r * 0.18, sides=6)
-        m.cylinder((0.0, y0 - 0.06, 0.0), r * 1.02, 0.1, FIR_TIP, top=r * 0.92, sides=6, smooth=False)
-    m.cylinder((0.0, height - 0.25, 0.0), 0.06, 0.4, FIR_TIP, top=0.0, sides=5)
+        r = width * 0.5 * (1 - 0.81 * k / tiers)
+        boughs(m, 0, height * 0.1 + pitch * k, r, pitch * 1.72, k)
     return [m.finish()]
 
 
@@ -473,7 +513,11 @@ def farm_stand() -> list:
     m.quad_slab([(-1.0, 1.78, -0.45), (1.0, 1.78, -0.45), (1.0, 1.52, 0.55), (-1.0, 1.52, 0.55)], 0.04, BARN)
     for k in range(8):
         x = -1.0 + k * 0.25
-        m.span((x, x + 0.125), (1.4, 1.52), (0.53, 0.56), WHITE if k % 2 else BARN)
+        col = "ffebbe" if k % 2 else "d13243"
+        face_up(m, [(x, 1.83, -0.45), (x + 0.25, 1.83, -0.45), (x + 0.25, 1.57, 0.55), (x, 1.57, 0.55)], col)
+        m.plate([(x, 1.57), (x, 1.414), (x + 0.055, 1.36), (x + 0.195, 1.36), (x + 0.25, 1.414), (x + 0.25, 1.57)], 0.54, 0.57, col)
+    m.box((0, 0.74, 0.415), (1.87, 0.105, 0.078), "38625a")
+    m.box((0, 0.155, 0.415), (1.87, 0.11, 0.078), "38625a")
     for k in range(6):
         m.cylinder((-0.75 + k * 0.12, 0.8, -0.15), 0.05, 0.12, "e0a020", sides=6)
         m.cylinder((-0.75 + k * 0.12, 0.92, -0.15), 0.052, 0.025, WHITE, sides=6)
@@ -509,7 +553,7 @@ def mile_stone() -> list:
 def bunting_line() -> list:
     """Festival flags on a sagging line 4.4 m long along x (between two lantern posts), magenta, oat, fog."""
     m = Model("BuntingLine", seed=81)
-    cols = [RHODO, OAT, WHITE, RHODO_LIGHT]
+    cols = ["dc265a", "ffaf24", "fff1c5", "189a9b"]
     n = 14
     for k in range(n + 1):
         t = k / n
@@ -520,7 +564,10 @@ def bunting_line() -> list:
             m.rod((x, y, 0.0), (-2.2 + 4.4 * t2, 2.3 - 0.35 * math.sin(math.pi * t2), 0.0), 0.008, ROPE, sides=3)
             xm = x + 4.4 / n / 2
             ym = 2.3 - 0.35 * math.sin(math.pi * (t + 0.5 / n))
-            m.plate([(xm - 0.1, ym), (xm + 0.1, ym), (xm, ym - 0.26)], -0.005, 0.005, cols[k % 4])
+            m.plate([(xm - 0.13, ym), (xm + 0.13, ym), (xm, ym - 0.34)], -0.008, 0.008, cols[k % 4])
+            wash(m, cols[k % 4], ("ff6393", "ffe25c", "fffdfa", "5cdbcd")[k % 4])
+            face_up(m, [(xm - 0.13, ym, 0.011), (xm - 0.11, ym - 0.039, 0.011),
+                        (xm + 0.11, ym - 0.039, 0.011), (xm + 0.13, ym, 0.011)], "884634")
     return [m.finish()]
 
 
@@ -667,12 +714,11 @@ def fir_flagged() -> list:
         y0 = 0.7 + (height - 1.3) * t
         reach = 1.5 * (1.0 - t * 0.6)
         x0 = 0.03 * y0
-        m.cylinder((x0 + reach * 0.38, y0, 0.0), reach * 0.6, 0.85, [FIR, FIR_MID, FIR][k % 3], top=reach * 0.12, sides=6)
-        m.cylinder((x0 + reach * 0.38, y0 - 0.04, 0.0), reach * 0.62, 0.08, FIR_TIP, top=reach * 0.5, sides=6, smooth=False)
+        boughs(m, x0 + reach * 0.35, y0, reach * 0.66, 1.12, k, -reach * 0.34)
         # a dead twig left on the windward side
         m.rod((x0, y0 + 0.3, 0.0), (x0 - 0.3, y0 + 0.4, 0.05), 0.015, TIMBER_GREY, sides=3)
     # the bare grey top the wind has killed
-    m.cylinder((0.14, height - 0.6, 0.0), 0.05, 0.75, TIMBER_GREY, top=0.01, sides=4, smooth=False)
+    m.rod((0, 3.91, 0), (0.15, 4.75, 0), 0.043, TIMBER_GREY, sides=4)
     return [m.finish()]
 
 
@@ -684,9 +730,7 @@ def cairn() -> list:
     for k in range(7):
         h = m.rng.uniform(0.09, 0.15)
         ox, oz = m.rng.uniform(-0.04, 0.04), m.rng.uniform(-0.04, 0.04)
-        m.cylinder((ox, y, oz), r, h, [SLATE, SLATE_DARK, SLATE_LIGHT, "8c95a1"][k % 4], top=r * 0.88, sides=7, smooth=False)
-        if k < 3:
-            m.ball((ox + r * 0.6, y + h * 0.6, oz + r * 0.5), 0.07, LICHEN, squash=(1.3, 0.3, 1.0), detail=4, smooth=False)
+        ledge(m, (ox, y, oz), (2 * r, h, 1.78 * r), "374056", ("8696ad", "7387a0", "c3bfac")[k % 3], sides=7)
         y += h * 0.95
         r *= 0.83
     m.cylinder((0.0, y, 0.0), r * 0.9, 0.16, SLATE_LIGHT, top=0.02, sides=6, smooth=False)
@@ -801,8 +845,12 @@ def stone_lantern() -> list:
     m.span((-0.115, 0.115), (0.68, 0.88), (-0.155, 0.155), AMBER, GLOW)
     m.span((-0.155, 0.155), (0.68, 0.88), (-0.115, 0.115), AMBER, GLOW)
     m.span((-0.24, 0.24), (0.92, 0.99), (-0.24, 0.24), SLATE_LIGHT)
-    m.cylinder((0.0, 0.99, 0.0), 0.12, 0.1, SLATE, top=0.03, sides=6, smooth=False)
-    star(m, (0.0, 1.16), 0.07, -0.008, 0.008, STAR)
+    m.turned(45, (0, 0, 0), lambda: m.cylinder((0, 0.99, 0), 0.338, 0.136, "195262", top=0.05, sides=4, smooth=False))
+    for y, r in ((0.14, 0.218), (0.51, 0.201)):
+        m.cylinder((0, y, 0), r, 0.05, BRASS, sides=7)
+    for axis in (0, 90):
+        m.turned(axis, (0, 0, 0), lambda: m.box((0, 0.78, 0), (0.027, 0.24, 0.334), INDIGO))
+    star(m, (0.0, 1.2), 0.108, -0.015, 0.015, STAR)
     return [m.finish()]
 
 
@@ -812,11 +860,15 @@ def log_bench() -> list:
     for x in (-0.55, 0.55):
         m.cylinder((x, 0.0, 0.0), 0.15, 0.32, TIMBER_DARK, sides=7)
         m.cylinder((x, 0.32, 0.0), 0.13, 0.01, CHINK, sides=7, smooth=False)
-    m.cylinder((-0.85, 0.42, 0.0), 0.2, 1.7, TIMBER, sides=8, axis="east")
+    m.cylinder((-0.85, 0.42, 0), 0.2, 1.7, "8a4933", sides=8, axis="east")
+    wash(m, "522834", "d38136")
+    for x in (-0.57, 0.57):
+        m.cylinder((x - 0.045, 0.42, 0), 0.211, 0.09, "23474f", sides=8, axis="east")
     m.span((-0.85, 0.85), (0.42, 0.47), (-0.17, 0.17), "a8876a")
     for ex in (-0.86, 0.845):
         m.cylinder((ex, 0.42, 0.0), 0.17, 0.015, CHINK, sides=8, axis="east", smooth=False)
-    star(m, (0.0, 0.38), 0.06, 0.19, 0.2, TIMBER_DARK)
+    m.box((0, 0.607, 0), (1.71, 0.072, 0.31), "edb363")
+    star(m, (0, 0.404), 0.106, 0.18, 0.214, STAR)
     return [m.finish()]
 
 
