@@ -11,11 +11,9 @@ thin arms with grey claws held up, long legs with red-clawed toes, a long tail e
 flame, and yellow wings on blue spars with red tips. Its idle flaps the wings slowly; its move
 `attack` raises them and sweeps a gust forward. About 2.0 m to the wing tips; front faces -Y.
 
-The look follows docs/art-style.md: the card's big round head and eyes (a bold lid line
-over each), legs with thighs, knees and calves and big feet, a smooth relaxed skin with soft shade
-baked into the paint, wings as softly cupped skins (thick at the spars, thin at a rounded rim),
-round spars, crest and flame, and moves with weight sampled on every frame with the
-feet held where they stand: `idle` (breathing, slow wing beats with the tail and head following),
+The crest curls over a wine-red heart. The gold wings sweep up into red hooks, with a deep
+scallop between each pair of fingers. The tail flame has painted seams of light on both sides.
+The feet hold their ground in `idle` (breathing, slow wing beats with the tail and head following),
 `attack` (a crouch with the wings drawn high and back, a fast forward sweep, overshoot and settle),
 `hit` and `walk` (a long-legged stride on the spot).
 """
@@ -43,23 +41,21 @@ KNOBS = [
 ]
 K = k.knob_values(TITAN_ID, KNOBS)
 PALETTE = {  # name: (linear colour, roughness, metallic, emission)
-    "M_Membrane": ((1.0, 0.72, 0.04), 0.75, 0.0, 0.05),
-    "M_Spar": ((0.03, 0.25, 0.80), 0.7, 0.0, 0.0),
-    "M_Red": ((0.75, 0.02, 0.06), 0.7, 0.0, 0.1),
-    "M_Claw": ((0.30, 0.31, 0.34), 0.35, 0.3, 0.0),
-    "M_Eye": ((0.006, 0.006, 0.01), 0.6, 0.0, 0.0),  # matte: the toon shine would paint a pale iris
-    "M_Glint": ((1.0, 1.0, 1.0), 0.2, 0.0, 1.0),
-    "M_Dark": ((0.01, 0.02, 0.06), 0.8, 0.0, 0.0),
-    "M_Skin": ((0.05, 0.32, 0.85), 0.75, 0.0, 0.0),  # flat body blue for the ears
-    "M_FlameRed": ((0.62, 0.035, 0.03), 0.6, 0.0, 0.45),
-    "M_FlamePink": ((0.95, 0.12, 0.22), 0.6, 0.0, 0.6),
-    "M_FlameYellow": ((1.0, 0.62, 0.08), 0.6, 0.0, 0.8),
+    "M_Paint": ((1, 1, 1), 0.83, 0.0, 0.0),
+    "M_Spar": ((0.001, 0.056, 0.312), 0.76, 0.0, 0.0),
+    "M_Red": ((0.49, 0.001, 0.034), 0.7, 0.0, 0.0),
+    "M_Claw": ((0.115, 0.14, 0.17), 0.4, 0.18, 0.0),
+    k.EYE_MATERIAL: ((1, 1, 1), 0.91, 0.0, 0.0),
+    "M_Iris": ((0.028, 0.043, 0.102), 0.7, 0.0, 0.0),
+    "M_Pupil": ((0.001, 0.001, 0.005), 0.75, 0.0, 0.0),
+    "M_Dark": ((0.001, 0.002, 0.012), 0.86, 0.0, 0.0),
+    k.FLAME_MATERIAL: ((1, 1, 1), 0.7, 0.0, 0.0),
 }
-BLUE = Vector((0.05, 0.32, 0.88))
-BLUE_BACK = Vector((0.025, 0.2, 0.65))
-LEAF = (1.0, 0.70, 0.03)
-SPOT_RED = (0.80, 0.05, 0.16)
-SPOT_BLUE = (0.015, 0.09, 0.42)
+BLUE = Vector((0.001, 0.189, 0.69))
+BLUE_BACK = Vector((0.0004, 0.039, 0.26))
+LEAF = (0.78, 0.57, 0.0001)
+SPOT_RED = (0.43, 0.0003, 0.028)
+SPOT_BLUE = (0.001, 0.019, 0.16)
 
 HEAD = Vector((0.0, -0.03, 1.62))
 SNOUT = Vector((0.0, -0.16, 1.565))
@@ -70,9 +66,12 @@ TAIL = [((0.0, 0.14, 0.80), 0.075), ((0.12, 0.30, 0.66), 0.055), ((0.28, 0.40, 0
 TAIL = [(k.stretched(TAIL[0][0], p, K["tail_length"]), r) for p, r in TAIL]  # the knob stretches it from its root
 WING_ROOT = (0.11, 0.13, 1.33)
 WRIST = (0.52, 0.24, 1.88)
-TIPS = [(1.00, 0.28, 1.70), (0.92, 0.27, 1.30), (0.56, 0.22, 1.05)]  # wing finger tips, top to bottom
-TIPS = [k.stretched(WRIST, t, K["wing_span"]) for t in TIPS]  # the knob reaches them further from the wrist
-TRI_BUDGET_BODY = 8200
+# Keep the four original tail joints. The skin sweeps further out and turns up at the tip.
+PLUME = [((0, 0.13, 0.81), 0.071), ((0.175, 0.265, 0.70), 0.05),
+         ((0.36, 0.34, 0.61), 0.042), ((0.535, 0.36, 0.581), 0.036),
+         ((0.675, 0.35, 0.58), 0.032), ((0.797, 0.32, 0.635), 0.031)]
+PLUME = [(k.stretched(PLUME[0][0], p, K["tail_length"]), r) for p, r in PLUME]
+TRI_BUDGET_BODY = 10900
 VOXEL = 0.008
 ## Rounds of volume-keeping smoothing on the sculpt (titan_kit.remesh_and_sole), as Diamondknite.
 RELAX = 14
@@ -85,99 +84,180 @@ def sx(p, s: int) -> Vector:
 # ---- 1. the soft body ------------------------------------------------------------------------
 def body_blobs() -> list:
     belly = K["belly_roundness"]
-    blobs: list = k.labelled("Belly", [((0, 0.0, 1.04), (0.22 * belly, 0.17 * belly, 0.30))])
-    blobs += k.labelled("Chest", [((0, 0.0, 1.27), (0.19, 0.15, 0.15))])
+    blobs: list = k.labelled("Belly", [((0, 0.0, 1.04), (0.232 * belly, 0.177 * belly, 0.32))])
+    blobs += k.labelled("Chest", [((0, 0.0, 1.27), (0.17, 0.145, 0.16))])
     blobs += k.labelled("Hips", [((0, 0.02, 0.82), (0.17, 0.14, 0.12))])  # pelvis
-    blobs += k.labelled("Head", [(tuple(HEAD), (0.21, 0.18, 0.165))])
-    blobs += k.labelled("Snout", [(tuple(SNOUT), (0.10, 0.08, 0.065))])
+    blobs += k.labelled("Head", [(tuple(HEAD), (0.194, 0.163, 0.179))])
+    blobs += k.labelled("Snout", [(tuple(SNOUT), (0.132, 0.083, 0.085))])
     blobs += k.labelled("Head", [((0, 0.04, 1.71), (0.14, 0.12, 0.08))])  # the round crown
     blobs += k.labelled("Neck", k.chain((0, 0.0, 1.38), (0, -0.02, 1.52), 0.09, 0.085, 2))
     for s in (1, -1):
         arm, leg = f"{k.side(s)} arm", f"{k.side(s)} leg"
-        blobs += k.labelled(arm, k.chain(sx(ARM[0], s), sx(ARM[1], s), 0.055, 0.042, 4), "Arms")
-        blobs += k.labelled(arm, k.chain(sx(ARM[1], s), sx(ARM[2], s), 0.042, 0.04, 3), "Arms")
-        blobs += k.labelled(f"{k.side(s)} hand", [(tuple(sx(ARM[2], s) + Vector((0.02 * s, -0.01, 0.02))), (0.045, 0.035, 0.045))],
+        blobs += k.labelled(arm, k.chain(sx(ARM[0], s), sx(ARM[1], s), 0.043, 0.033, 5), "Arms")
+        blobs += k.labelled(arm, k.chain(sx(ARM[1], s), sx(ARM[2], s), 0.034, 0.033, 4), "Arms")
+        blobs += k.labelled(f"{k.side(s)} hand", [(tuple(sx(ARM[2], s) + Vector((0.02 * s, -0.01, 0.02))), (0.052, 0.04, 0.056))],
                             "Hands")
-        blobs += k.labelled(leg, k.chain(sx(LEG[0], s), sx(LEG[1], s), 0.09, 0.052, 6), "Legs")  # thigh, slimming to the knee
-        blobs += k.labelled(leg, [(tuple(sx(LEG[1], s) + Vector((0, -0.01, 0))), (0.058, 0.058, 0.06))], "Legs")  # knee
-        calf = sx(LEG[1], s).lerp(sx(LEG[2], s), 0.35) + Vector((0, 0.012, 0))
-        blobs += k.labelled(leg, k.chain(sx(LEG[1], s), calf, 0.05, 0.058, 3), "Legs")  # the calf swells a little
-        blobs += k.labelled(leg, k.chain(calf, sx(LEG[2], s), 0.058, 0.042, 4), "Legs")
-        blobs += k.labelled(f"{k.side(s)} foot", [(tuple(sx((0.135, -0.05, 0.045), s)), (0.06, 0.115, 0.045))], "Feet")
-    blobs += k.labelled("Tail", k.path_chain(TAIL, steps=6))
+        # A gentle outward bow above the ankle and a wide, splayed forefoot.
+        path = [(LEG[0], 0.071), ((0.134, -0.016, 0.61), 0.053), ((0.157, -0.03, 0.42), 0.044),
+                ((0.168, 0.005, 0.24), 0.043), ((0.168, 0.02, 0.1), 0.051)]
+        blobs += k.labelled(leg, k.path_chain([(sx(p, s), r) for p, r in path], steps=5), "Legs")
+        foot = [((0.173 * s, -0.028, 0.046), (0.083, 0.106, 0.052))]
+        for x, y in ((0.159, -0.126), (0.22, -0.105), (0.26, -0.058)):
+            foot += [((x * s, y, 0.041), (0.041, 0.062, 0.04))]
+        blobs += k.labelled(f"{k.side(s)} foot", foot, "Feet")
+    blobs += k.labelled("Tail", k.path_chain(PLUME, steps=6))
     return blobs
 
 
 # ---- 2. paint --------------------------------------------------------------------------------
 def base_colour(co: Vector, n: Vector) -> tuple:
-    return tuple(BLUE.lerp(BLUE_BACK, k.smoothstep(-0.1, 0.8, n.y) * 0.6))
+    light = 0.66 * k.smoothstep(0.94, -0.52, n.y) + 0.34 * k.smoothstep(-0.7, 0.85, n.z)
+    blue = BLUE_BACK.lerp(BLUE, light)
+    sheen = k.smoothstep(0.48, 0.98, -0.42 * n.x - 0.82 * n.y + 0.38 * n.z)
+    return tuple(blue.lerp(Vector((0.046, 0.395, 0.84)), sheen * 0.56))
 
 
 def masks(co: Vector, n: Vector) -> tuple:
-    """R: the leaf-shaped belly; G: where spots show (not the leaf, not the face)."""
-    f = (co.x / 0.17) ** 2 + ((co.z - 1.03) / 0.27) ** 2
-    leaf = min(1.0, max(0.0, 0.5 + (1.0 - f) * 1.6)) * k.smoothstep(-0.03, -0.12, co.y)
-    face = k.smoothstep(1.48, 1.52, co.z) * k.smoothstep(-0.08, -0.14, co.y)
-    spots = (1.0 - k.smoothstep(0.35, 0.6, leaf)) * (1.0 - face)
-    return (leaf, spots, 0.0)
+    x, y, z = co
+    h = (z - 1.038) / 0.303
+    f = (x / (0.208 * K["belly_roundness"])) ** 2 * (1.0 + 0.73 * max(h, 0)) + h * h
+    leaf = k.smoothstep(1.36, 0.64, f) * k.smoothstep(-0.012, -0.073, y)
+    face = k.smoothstep(1.44, 1.50, z) * k.smoothstep(-0.01, -0.09, y)
+    return leaf, (1 - leaf) * (1 - face), 0.0
 
 
 def shade(sh: k.Shader) -> None:
-    sh.region(0, LEAF, line_dark=0.75, line_width=0.06)
+    sh.spots(sh.masks[1], 0.103, 0.222, SPOT_RED, bump=0.0003, seed_scale=(1.17, 1, 0.96))
+    sh.spots(sh.masks[1], 0.119, 0.209, SPOT_BLUE, seed_scale=(1.03, 0.94, 0.84))
+    # Keep a broken trail of spots right along the visible sides of the long, narrow limbs.
+    for s in (1, -1):
+        for x, z, r, colour in [(0.074, 1.371, 0.018, SPOT_RED), (0.212, 1.283, 0.016, SPOT_BLUE),
+                                (0.275, 1.21, 0.017, SPOT_RED), (0.347, 1.108, 0.019, SPOT_RED),
+                                (0.443, 1.179, 0.013, SPOT_BLUE), (0.498, 1.227, 0.018, SPOT_RED),
+                                (0.137, 0.635, 0.018, SPOT_RED), (0.155, 0.466, 0.016, SPOT_BLUE),
+                                (0.177, 0.305, 0.018, SPOT_RED), (0.152, 0.165, 0.016, SPOT_BLUE)]:
+            spot = sh.oval((x * s, 0, z + 0.009 * s), (0, -1, 0), (r, r * 1.22), turn=-19 * s)
+            sh.tint(spot, colour)
+    sh.region(0, LEAF, line_dark=0.99, line_width=0.143)
     leaf = sh.edge(0)
-    sh.chevrons(leaf, spacing=0.07, slope=0.9, dark=0.75, depth=0.002, z0=0.80, line=0.05, centre_line=0.008)
-    sh.spots(sh.masks[1], size=0.075, radius=0.2, colour=SPOT_RED, bump=0.001)
-    sh.spots(sh.masks[1], size=0.09, radius=0.17, colour=SPOT_BLUE, seed_scale=(1.13, 0.91, 1.07))
-    sh.noise(1.0, size=0.2, amount=0.06)
+    sh.chevrons(leaf, spacing=0.097, slope=-0.92, dark=0.998, depth=0.0016, z0=0.837,
+                line=0.132, centre_line=0.014)
+    sh.noise(1.0, size=0.138, amount=0.105)
+    sh.noise(1.0, size=0.036, amount=0.042, depth=0.00022)
 
 
 # ---- 3. hard parts ---------------------------------------------------------------------------
+def lock(name, mat, path, radius, mode, label, group=""):
+    """A swept, pointed lock. Keep the broad face towards the viewer even round a tight curl."""
+    bm = bmesh.new()
+    colours, uvs = {}, {}
+    rings = []
+    sides = 12
+    flame = mode == "fire"
+    for i, (p, width) in enumerate(zip(path, radius)):
+        t = i / (len(path) - 1)
+        d = path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]
+        across = Vector((d.z, 0, -d.x)).normalized()
+        front = across.cross(d).normalized()
+        row = []
+        for j in range(sides):
+            a = math.tau * j / sides
+            lit = abs(math.sin(a))
+            v = bm.verts.new(p + (across * math.cos(a) + front * (0.64 * math.sin(a))) * width)
+            row.append(v)
+            col = Vector((0.28, 0.001, 0.082)).lerp(Vector((0.786, 0.004, 0.196)), lit)
+            if flame:
+                heat = k.smoothstep(0.63, 1, lit) * k.smoothstep(0.79, 0.37, t)
+                col = col.lerp(Vector((1, 0.08, 0.355)), heat)
+                col = col.lerp(Vector((1, 0.81, 0.48)), heat ** 4)
+                uvs[v] = (j / sides, t)
+            elif mode == "ear":
+                base = BLUE_BACK.lerp(Vector(LEAF), k.smoothstep(0, 0.32, t) * lit ** 3)
+                col = base.lerp(col, k.smoothstep(0.32, 0.72, t + 0.14 * (1 - lit)))
+            else:
+                heart = k.smoothstep(0.63, 1, lit) * k.smoothstep(0.64, 0.4, t)
+                col = col.lerp(Vector((0.17, 0.003, 0.095)), heart)
+            colours[v] = tuple(col)
+        rings.append(row)
+    for lo, hi in zip(rings, rings[1:]):
+        for j in range(sides):
+            bm.faces.new((lo[j - 1], lo[j], hi[j], hi[j - 1]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    return k.part(name, bm, mat, smooth=True, colours=colours, uvs=uvs, label=label, group=group)
+
+
+EYE_SIZE = (0.052, 0.059)
+
+
+def eye_seats(body):
+    """Soften the join between forehead and broad muzzle. The eyes sit nearly upright here."""
+    bvh = k.body_bvh(body)
+    for s in (1, -1):
+        p, _ = k.surface(bvh, (s * 0.075, 0, 1.659), (0, -1, 0))
+        normal = Vector((s * 0.34, -1, 0.145)).normalized()
+        for v in body.data.vertices:
+            delta = v.co - p
+            if abs(delta.y) > 0.084:
+                continue
+            radius = math.hypot(delta.x / EYE_SIZE[0], delta.z / EYE_SIZE[1])
+            v.co -= normal * (delta.dot(normal) * k.smoothstep(1.57, 0.42, radius))
+    body.data.update()
+
+
 def build_face(body, mats: dict) -> list:
     bvh = k.body_bvh(body)
     parts = []
     for s in (1, -1):
-        loc, nrm = k.surface(bvh, HEAD, Vector((0.55 * s, -1.0, 0.35)))
-        rot = k.frame_to(nrm, Vector((0, 0, 0))).to_3x3()
-        eye = {"label": f"{k.side(s)} eye", "group": "Eyes", "smooth": True}
-        ear = {"label": f"{k.side(s)} ear", "group": "Ears", "smooth": True}
-        parts.append(k.part(f"Eye{s}", k.ellipsoid(loc - nrm * 0.012, Vector((0.066, 0.075, 0.036)), (20, 10), rot), mats["M_Eye"], **eye))
-        parts.append(k.part(f"Glint{s}", k.ellipsoid(loc + nrm * 0.022 + Vector((0.016 * s, 0, 0.028)), Vector((0.017,) * 3), (10, 5)),
-                            mats["M_Glint"], **eye))
-        parts.append(k.part(f"Glint2{s}", k.ellipsoid(loc + nrm * 0.022 + Vector((-0.017 * s, 0, -0.026)), Vector((0.006,) * 3), (8, 4)),
-                            mats["M_Glint"], **eye))
-        lateral = (Vector((s, 0, 0)) - nrm * nrm.x * s).normalized()
-        upward = (Vector((0, 0, 1)) - nrm * nrm.z).normalized()
-        lid, radii = [], []
-        for i in range(9):  # a bold dark lid line over the top of the eye, thickest towards the outer corner
-            a = math.radians(165 - 145 * i / 8)
-            outer = 0.5 + 0.5 * math.cos(a)
-            hit, hn = k.surface(bvh, HEAD, loc + (lateral * math.cos(a) * 0.066 + upward * math.sin(a) * 0.076) - HEAD)
-            lid.append(hit + hn * 0.003)
-            radii.append(0.004 + 0.005 * outer)
-        parts.append(k.part(f"Lid{s}", k.tube(lid, radii, 8), mats["M_Dark"], **eye))
-        ear_root = HEAD + Vector((0.16 * s, 0.03, 0.06))
-        ear_dir = Vector((0.8 * s, 0.1, 0.75))
-        ear_length = K["ear_length"]
-        grow = ear_length / k.default(KNOBS, "ear_length")  # the red tip keeps its place along a longer or shorter ear
-        parts.append(k.part(f"Ear{s}", k.tongue(ear_root, ear_dir, Vector((0, 0, 1)), ear_length, 0.085, curl=0.05, thin=0.4,
-                                                 steps=5, sides=10), mats["M_Skin"], **ear))
-        parts.append(k.part(f"EarTip{s}", k.tongue(ear_root + ear_dir.normalized() * (0.1 * grow), ear_dir, Vector((0, 0, 1)),
-                                                    0.08 * grow, 0.05, curl=0.05, thin=0.5, steps=4, sides=8), mats["M_Red"], **ear))
-        loc, nrm = k.surface(bvh, SNOUT, Vector((0.35 * s, -1.0, 0.25)))
-        parts.append(k.part(f"Nostril{s}", k.ellipsoid(loc, Vector((0.009, 0.007, 0.006)), (8, 4)), mats["M_Dark"], smooth=True,
-                            label="Nose"))
-    smile = []
-    for i in range(9):
-        t = -1 + 2 * i / 8
-        hit, n2 = k.surface(bvh, SNOUT + Vector((0, 0.03, -0.01)), Vector((0.85 * t, -1.0, -0.55 + 0.4 * t * t)))
-        smile.append(hit + n2 * 0.001)
-    parts.append(k.part("Smile", k.tube(smile, 0.005, 6), mats["M_Dark"], smooth=True, label="Mouth"))
-    for i, (dx, lean, length) in enumerate(((0.0, 0.0, 0.24), (0.05, 0.4, 0.2), (-0.05, -0.4, 0.2), (0.0, 0.0, 0.16))):
-        length *= K["crest_length"]
-        root = HEAD + Vector((dx, 0.03 + 0.06 * (i == 3), 0.15))
-        d = Vector((lean, 0.25 + 0.4 * (i == 3), 1.0))
-        parts.append(k.part(f"Crest{i}", k.tongue(root, d, Vector((1, 0, 0)), length, 0.085, curl=0.18, thin=0.55, steps=6, sides=10),
-                            mats["M_Red"], smooth=True, label="Crest"))
+        eyes = k.cartoon_eye(bvh, (s * 0.075, 0, 1.659), (0, -1, 0), mats, s, size=EYE_SIZE,
+                             lid_width=0.007, segs=36)
+        # Widen the main reflection around its high point, keeping the blink UVs in step.
+        glint = eyes[1].data
+        centre = glint.vertices[0].co.copy()
+        uv = glint.uv_layers.active.data
+        origin = next(uv[l.index].uv.copy() for l in glint.loops if l.vertex_index == 0)
+        for v in glint.vertices:
+            v.co = centre.lerp(v.co, 1.52)
+        for loop in glint.loops:
+            uv[loop.index].uv = origin.lerp(uv[loop.index].uv, 1.52)
+        parts += eyes
+        ear = HEAD + Vector((0.139 * s, 0.003, 0.056))
+        length = K["ear_length"]
+        path = [ear + sx((x, y, z), s) * length for x, y, z in
+                [(0, 0, 0), (0.14, 0.02, 0.2), (0.22, 0.06, 0.4), (0.25, 0.08, 0.65),
+                 (0.24, 0.1, 0.88), (0.21, 0.12, 1.11), (0.19, 0.15, 1.31)]]
+        parts.append(lock(f"Ear{s}", mats["M_Paint"], path, [0.031, 0.052, 0.059, 0.055, 0.04, 0.022, 0.002],
+                          "ear", f"{k.side(s)} ear", "Ears"))
+        loc, _ = k.surface(bvh, SNOUT, (0.193 * s, -1, 0.315))
+        parts.append(k.part(f"Nostril{s}", k.ellipsoid(loc, Vector((0.009, 0.008, 0.012)), (10, 5)),
+                            mats["M_Dark"], smooth=True, label="Nose"))
+
+    # A wide little double curve turning up into dimples on the cheeks.
+    smile, widths = [], []
+    for i in range(27):
+        t = (i - 13) / 13
+        z = 1.547 + 0.037 * t ** 4 - 0.009 * math.sin(math.pi * t) ** 2
+        p, n = k.surface(bvh, (0.109 * t, -0.06, z), (0, -1, 0))
+        smile.append(p + n * 0.002)
+        widths.append(0.006 + 0.002 * abs(t))
+    parts.append(k.part("Smile", k.tube(smile, widths, 9), mats["M_Dark"], smooth=True, label="Mouth"))
+    for s in (1, -1):
+        arc = []
+        for i in range(-3, 4):
+            x = (0.109 + i * 0.005) * s
+            p, n = k.surface(bvh, (x, -0.06, 1.583 + i * 0.002 - 0.00075 * i * i), (0, -1, 0))
+            arc.append(p + n * 0.001)
+        parts.append(k.part(f"Dimple{s}", k.tube(arc, [0.001, 0.004, 0.006, 0.008, 0.006, 0.004, 0.001], 7),
+                            mats["M_Dark"], smooth=True, label="Mouth"))
+
+    for i, (y, height, width, turn) in enumerate([(-0.107, 0.29, 0.098, 1), (0.003, 0.216, 0.096, -1),
+                                                   (0.089, 0.149, 0.071, 1)]):
+        root = Vector((0, y, 1.708 - 0.012 * i))
+        path = [root + Vector((x * width * turn, t * 0.112, t * height)) * K["crest_length"]
+                for t, x in [(0, 0), (0.15, 0), (0.32, -0.08), (0.48, -0.18),
+                             (0.63, -0.25), (0.78, -0.21), (0.91, -0.07), (1, 0.12)]]
+        parts.append(lock(f"Crest{i}", mats["M_Paint"], path,
+                          [width * f for f in (0.43, 0.88, 1, 0.91, 0.69, 0.43, 0.2, 0.02)], "crest", "Crest"))
     return parts
 
 
@@ -188,96 +268,115 @@ def build_claws(body, mats: dict) -> dict:
     for s, side in ((1, "L"), (-1, "R")):
         hand = sx(ARM[2], s) + Vector((0.02 * s, -0.01, 0.02))
         claws = []
-        for j, d in enumerate((Vector((0.6 * s, -0.2, 1.0)), Vector((1.0 * s, -0.3, 0.6)), Vector((1.0 * s, -0.4, 0.0)))):
+        for j, angle in enumerate((25, 52, 81)):
+            a = math.radians(angle)
+            d = Vector((s * math.sin(a), -0.27, math.cos(a))).normalized()
             loc, _ = k.surface(bvh, hand, d)
-            claws.append(k.part(f"HandClaw{s}_{j}", k.claw(loc - d.normalized() * 0.012, d, 0.075, 0.016, 0.5), mats["M_Claw"], smooth=True,
+            claw = k.claw(loc - d * 0.019, d, 0.127 if j < 2 else 0.088, 0.024, 0.085, rings=4)
+            claws.append(k.part(f"HandClaw{s}_{j}", claw, mats["M_Claw"], smooth=True,
                                 label=f"{k.side(s)} hand claws", group="Claws"))
         out[f"hand.{side}"] = claws
-        foot = sx((0.135, -0.04, 0.04), s)
         toes = []
-        for j, dx in enumerate((-0.5, 0.0, 0.5)):
-            d = Vector((dx * s * 0.7, -1.0, 0.05))
-            loc, _ = k.surface(bvh, foot, d)
-            toes.append(k.part(f"Toe{s}_{j}", k.claw(loc - d.normalized() * 0.015, d, 0.1, 0.022, 0.35), mats["M_Red"], smooth=True,
+        for j, (x, y, lean) in enumerate([(0.159, -0.126, 0.12), (0.22, -0.105, 0.62), (0.26, -0.058, 1.45)]):
+            d = Vector((lean * s, -1, 0.1)).normalized()
+            loc, _ = k.surface(bvh, sx((x, y, 0.04), s), d)
+            claw = k.claw(loc - d * 0.024, d, 0.128, 0.029, 0.31, rings=5)
+            toes.append(k.part(f"Toe{s}_{j}", claw, mats["M_Red"], smooth=True,
                                label=f"{k.side(s)} toe claws", group="Claws"))
         out[f"foot.{side}"] = toes
     return out
 
 
-def cupped(centre: Vector, outline: list, back: Vector, thickness: float, rings: int = 6) -> bmesh.types.BMesh:
-    """A wing skin: a fan from `centre` (the wrist) to an outline, softly cupped (it billows `back`
-    between the wrist and the rim) and thick at the wrist, thinning to a rounded rim of no width, so it
-    has no flat faces or hard edges. The outline runs round the wrist (star-shaped from it)."""
-    back = back.normalized()
-    bm = bmesh.new()
-    n = len(outline)
-
-    def point(i: int, j: int, side: int) -> Vector:
-        r = j / rings
-        p = centre + (Vector(outline[i]) - centre) * r
-        billow = 0.06 * math.sin(math.pi * r) * (Vector(outline[i]) - centre).length
-        puff = thickness * 0.5 * max(0.0, 1.0 - r * r) ** 0.6
-        return p + back * billow + back * side * (puff + 0.0006)
-
-    grid = {side: [[bm.verts.new(point(i, j, side)) for j in range(rings + 1)] for i in range(n)] for side in (1, -1)}
-    f, b = grid[1], grid[-1]
-    for i in range(n - 1):
-        for j in range(rings):
-            bm.faces.new((f[i][j], f[i + 1][j], f[i + 1][j + 1], f[i][j + 1]))
-            bm.faces.new((b[i][j + 1], b[i + 1][j + 1], b[i + 1][j], b[i][j]))
-        bm.faces.new((f[i][rings], f[i + 1][rings], b[i + 1][rings], b[i][rings]))
-    for i, flip in ((0, False), (n - 1, True)):  # the two open sides of the fan (along the arm and the body)
-        for j in range(rings):
-            q = (f[i][j], f[i][j + 1], b[i][j + 1], b[i][j])
-            bm.faces.new(q[::-1] if flip else q)
-    bmesh.ops.remove_doubles(bm, verts=[f[i][0] for i in range(n)] + [b[i][0] for i in range(n)], dist=1e-5)
-    return bm
-
-
 def wing(s: int, mats: dict) -> list:
-    """One wing: a yellow membrane between blue spars (shoulder to wrist, wrist to each finger
-    tip), each tip ending in a red claw. The membrane's outline is scalloped between the tips."""
-    root, wrist = sx(WING_ROOT, s), sx(WRIST, s)
-    tips = [sx(t, s) for t in TIPS]
-    body_end = sx((0.10, 0.16, 1.12), s)
-    outline = [wrist]
-    for a, b in zip(tips, tips[1:] + [body_end]):
-        outline.append(a)
-        mid = a.lerp(b, 0.5)
-        sag = (wrist - mid).normalized() * (a - b).length * 0.18  # the scallop bows towards the wrist
-        outline.append(mid + sag)
-    outline += [body_end, root]
-    normal = (tips[0] - wrist).cross(tips[2] - wrist).normalized() * s  # mirrored vectors flip a cross product
+    """Three billowing panels joined along the ribs. Two quadratic curves per panel describe
+    the arch and the scallop. Paint red into the corners of the membrane on both sides."""
     w = {"label": f"{k.side(s)} wing", "group": "Wings", "smooth": True}
-    parts = [k.part(f"Membrane{s}", cupped(wrist, outline[1:], normal, 0.016), mats["M_Membrane"], **w)]
-    parts.append(k.part(f"Arm{s}", k.tube([root, root.lerp(wrist, 0.5) + Vector((0, 0, 0.04)), wrist], [0.03, 0.024, 0.02], 8), mats["M_Spar"], **w))
-    for i, tip in enumerate(tips):
-        parts.append(k.part(f"Spar{s}_{i}", k.tube([wrist, wrist.lerp(tip, 0.5) + normal * 0.012, tip], [0.019, 0.015, 0.011], 8), mats["M_Spar"], **w))
-        d = (tip - wrist).normalized()
-        parts.append(k.part(f"WingTip{s}_{i}", k.tongue(tip - d * 0.05, d, normal, 0.13, 0.065, curl=0.2, thin=0.5, steps=5, sides=8),
-                            mats["M_Red"], **w))
-    parts.append(k.part(f"WristClaw{s}", k.claw(wrist - Vector((0, 0, 0.0)), Vector((0.2 * s, -0.2, 1.0)), 0.09, 0.02, 0.4),
-                        mats["M_Claw"], **w))
+    top = [(0.078, 1.374), (0.32, 1.385), (0.555, 1.50), (0.671, 1.56),
+           (0.718, 1.69), (0.77, 1.84), (0.725, 1.978)]
+    bottom = [(0.078, 1.278), (0.487, 1.44), (0.76, 1.034), (0.748, 1.485),
+              (0.997, 1.295), (0.761, 1.807), (0.933, 1.659)]
+    divisions, ribs = 10, 12
+    end = divisions * 3
+
+    def curve(points, i):
+        j = 2 * min(2, i // divisions)
+        u = i / divisions - 0.5 * j
+        a, b, c = map(Vector, points[j:j + 3])
+        return a.lerp(b, u).lerp(b.lerp(c, u), u)
+
+    def at(i, j):
+        u, v = i / divisions, j / ribs
+        x, z = curve(top, i).lerp(curve(bottom, i), v)
+        x += 0.035 * math.sin(math.pi * v) * k.smoothstep(2, 3, u)
+        y = 0.066 + 0.213 * x + 0.033 * math.sin(math.pi * v) * abs(math.sin(math.pi * u))
+        return sx((0.078 + (x - 0.078) * K["wing_span"], y, z), s)
+
+    bm, colours = bmesh.new(), {}
+    faces = []
+    for side in (-1, 1):
+        rows = []
+        for i in range(end + 1):
+            u = i / divisions
+            a = abs(math.sin(math.pi * u))
+            row = []
+            for j in range(ribs + 1):
+                v = j / ribs
+                p = at(i, j) + Vector((0, side * (0.002 + 0.009 * (1 - v)), 0))
+                vert = bm.verts.new(p)
+                row.append(vert)
+                gold = Vector((0.60, 0.366, 0.001)).lerp(Vector((0.98, 0.847, 0.045)),
+                                                        0.2 + 0.8 * a ** 0.6 * math.sin(math.pi * v) ** 0.4)
+                # Extend the red cap along the very last finger, from the high hook to its point.
+                red = k.smoothstep(0.53, 0.62, v - 1.18 * abs(round(u) - u)) * min(1, u)
+                red = max(red, k.smoothstep(2.59, 2.7, u))
+                ruby = Vector((0.41, 0.001, 0.103)).lerp(Vector((0.784, 0.003, 0.19)), 0.2 + 0.8 * a)
+                colours[vert] = tuple(gold.lerp(ruby, red))
+            rows.append(row)
+        for left, right in zip(rows, rows[1:]):
+            for j in range(ribs):
+                bm.faces.new((left[j], right[j], right[j + 1], left[j + 1]))
+        faces.append(rows)
+
+    # Close the rim between the two skins.
+    def rim(rows):
+        return [r[0] for r in rows] + rows[-1][1:] + [r[-1] for r in rows[-2::-1]] + rows[0][-2:0:-1]
+
+    f, b = map(rim, faces)
+    for i in range(len(f)):
+        bm.faces.new((f[i - 1], f[i], b[i], b[i - 1]))
+    parts = [k.part(f"Membrane{s}", bm, mats["M_Paint"], colours=colours, **w)]
+    edge = [at(i, 0) for i in range(end + 1)]
+    widths = [0.023 - 0.012 * i / end - 0.009 * k.smoothstep(26, 30, i) for i in range(end + 1)]
+    # Lay the curve flat for the sweep so the tube's up axis stays clear of the tangent.
+    arch = k.tube([Vector((p.x, p.z, -p.y)) for p in edge], widths, 9)
+    for v in arch.verts:
+        v.co = (v.co.x, -v.co.z, v.co.y)
+    parts.append(k.part(f"Arch{s}", arch, mats["M_Spar"], **w))
+    for i in (divisions, divisions * 2):
+        points = [at(i, j) for j in range(9)]
+        parts.append(k.part(f"Spar{s}_{i}", k.tube(points, [0.017 - j * 0.0018 for j in range(9)], 8),
+                            mats["M_Spar"], **w))
     return parts
 
 
 def build_tail_flame(mats: dict) -> list:
-    tip = Vector(TAIL[-1][0])
-    parts = []
-    mats_by_layer = ("M_FlameRed", "M_FlamePink", "M_FlameYellow")
+    """Four curling tongues. Their UVs run from the root to the tip for the game's flame shader."""
+    tip = Vector(PLUME[-1][0])
     size = K["tail_flame_size"]
-    for i, (d, length) in enumerate(((Vector((0.6, 0.0, 1.0)), 0.26), (Vector((1.0, 0.0, 0.5)), 0.22), (Vector((0.2, 0.2, 1.0)), 0.2),
-                                     (Vector((1.0, 0.1, 0.0)), 0.18))):
-        d = d.normalized()
-        view = Vector((0, -1.0, 0.3))
-        front = (view - d * view.dot(d)).normalized()
-        side = d.cross(front)
-        for j in range(3):
-            f = 1.0 - 0.27 * j
-            base = tip + front * (0.1 * 0.24 * j + 0.006 * i) + side * (0.012 * (i - 1.5)) - d * (0.03 + 0.009 * j + 0.011 * i)  # no two bases share a plane
-            parts.append(k.part(f"TailFlame{i}_{j}", k.tongue(base, d, side * (1 if i % 2 else -1), length * f * size, 0.1 * f * size,
-                                                                  curl=0.3, thin=0.55, steps=6, sides=8), mats[mats_by_layer[j]],
-                                smooth=True, label="Tail flame"))
+    parts = []
+    for i, (dx, dy, dz, curl, width) in enumerate([(0.092, 0.012, 0.294, 0.063, 0.083),
+                                                  (0.224, -0.018, 0.292, -0.052, 0.09),
+                                                  (0.307, 0.011, 0.122, -0.093, 0.083),
+                                                  (0.225, 0.018, -0.036, -0.052, 0.063)]):
+        d = Vector((dx, dy, dz))
+        across = Vector((dz, 0, -dx)).normalized()
+        path = []
+        for t in (0, 0.14, 0.3, 0.48, 0.65, 0.8, 0.92, 1):
+            bend = curl * (t * t - 0.65 * math.sin(math.pi * t))
+            base = Vector((-0.018, dy, 0.028 - 0.021 * i))
+            path.append(tip + (base + d * t + across * bend) * size)
+        widths = [width * f * size for f in (0.32, 0.77, 1, 0.91, 0.67, 0.42, 0.19, 0.024)]
+        parts.append(lock(f"TailFlame{i}", mats[k.FLAME_MATERIAL], path, widths, "fire", "Tail flame"))
     return parts
 
 
@@ -434,13 +533,29 @@ def clips(rig) -> None:
     print("feet raised to the ground (m):", k.lift_feet(rig, ["walk", "attack", "hit", "idle"], LEGS, FLOOR))
 
 
+def skin_ankles(body) -> None:
+    """Blend the foot into the shin by height. Heat weights pinch the inside of a bowed ankle
+    when the foot rolls up in the walk. Keep the toes moving rigidly with their claws."""
+    groups = body.vertex_groups
+    for v in body.data.vertices:
+        if v.co.z > 0.24:
+            continue
+        side = "L" if v.co.x > 0 else "R"
+        shin = k.smoothstep(0.085, 0.234, v.co.z)
+        for index in [g.group for g in v.groups]:
+            groups[index].remove([v.index])
+        groups[f"shin.{side}"].add([v.index], shin, "REPLACE")
+        groups[f"foot.{side}"].add([v.index], 1.0 - shin, "REPLACE")
+
+
 def main() -> None:
     a = k.args()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = k.materials(PALETTE)
     body = k.soft_body("Drageen", body_blobs(), VOXEL, TRI_BUDGET_BODY, relax=RELAX)
+    eye_seats(body)
     k.paint_fields(body, base_colour, masks)
-    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.7, ao=0.5, top=0.08)
+    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.81, ao=0.47, top=0.08, rich=0.45)
     face = build_face(body, mats)
     claws = build_claws(body, mats)
     wings = {"wing.L": wing(1, mats), "wing.R": wing(-1, mats)}
@@ -448,6 +563,7 @@ def main() -> None:
     rig = k.build_rig("Drageen", bone_specs())
     k.skin_body(body, rig)
     k.merge_groups(body, {"wing.L": "chest", "wing.R": "chest"})
+    skin_ankles(body)
     k.attach_parts(body, {"head": face, "tail.4": tail, **claws, **wings})
     clips(rig)
     k.finish(TITAN_ID, a, body, rig, face + tail + [p for ps in (*claws.values(), *wings.values()) for p in ps])
