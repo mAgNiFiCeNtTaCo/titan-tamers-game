@@ -7,10 +7,10 @@ The shared steps are in titan_kit.py, the water parts' colours in water_kit.py; 
 
 From the card: a glossy sky-blue raindrop, fullest a little below its middle, one clean curve up into a
 soft point that leans and curls at its tip; a deep blue band round its foot with a bright line of light
-over it; big shiny brown eyes and a small closed smile; two small flippers hanging from narrow
-shoulders; two little feet peeking out under a round belly; and a splash frozen round the base of its
+under it; big shiny brown eyes and a small closed smile; two small flippers hanging close to its sides;
+two little feet peeking out under a round belly; and a gold-starred splash frozen round the base of its
 point: one thick ring of water, tall at the sides and low over the face, running down the forehead in
-scallops, long fingers leaning out of it that pinch to a neck and end in a bead. About 0.77 m tall to
+scallops, thick fingers leaning out of it that pinch to a neck and end in a bead. About 0.77 m tall to
 the tip (Splashfin, its next stage, is taller by more than 1.3 times); front faces -Y.
 
 Water must read as water, so nothing here is made of lumps: the body and the splash are smooth fields
@@ -43,44 +43,44 @@ import water_kit as w  # noqa: E402
 
 TITAN_ID = "driplet"
 PALETTE = {  # name: (linear colour, roughness, metallic, emission)
-    "M_Iris": ((0.16, 0.05, 0.01), 0.3, 0.0, 0.0),
-    "M_Pupil": ((0.03, 0.012, 0.006), 0.3, 0.0, 0.0),
+    k.EYE_MATERIAL: ((1.0, 1.0, 1.0), 0.85, 0.0, 0.0),
+    "M_Iris": ((0.145, 0.026, 0.001), 0.3, 0.0, 0.0),
+    "M_Pupil": ((0.023, 0.002, 0.001), 0.3, 0.0, 0.0),
     "M_Glint": ((1.0, 1.0, 1.0), 0.2, 0.0, 1.0),
-    "M_Dark": ((0.012, 0.03, 0.09), 0.6, 0.0, 0.0),  # INK, for the eyes' lid lines
+    "M_Dark": ((0.009, 0.001, 0.004), 0.6, 0.0, 0.0),  # INK, for the eyes' lid lines
     "M_Splash": ((1.0, 1.0, 1.0), 0.2, 0.0, 0.0),  # its picture is painted by paint_splash
     "M_Face": ((1.0, 1.0, 1.0), 0.6, 0.0, 0.0),  # painted by vertex: the mouths and the squeezed eyes
-    "M_Sparkle": ((1.0, 0.56, 0.04), 0.3, 0.0, 0.45),  # deeper than the kit's: a strong glow washes gold out
+    "M_Sparkle": ((1.0, 0.37, 0.002), 0.68, 0.0, 0.38),  # deeper than the kit's: a strong glow washes gold out
     "M_Foam": ((1.0, 1.0, 1.0), 0.25, 0.0, 0.0),  # painted by vertex: the bubbles and the loose drops
 }
-INK = (0.012, 0.03, 0.09)  # the lines of its face
+INK = (0.009, 0.001, 0.004)  # the lines of its face
 MOUTH, TONGUE = (0.05, 0.012, 0.05), (0.62, 0.13, 0.17)
 # The skin, deeper than the card: the game's light lifts it back to sky blue.
-WATER_TOP = Vector((0.035, 0.45, 0.95))
-WATER = Vector((0.014, 0.25, 0.86))
-WATER_LOW = Vector((0.006, 0.10, 0.56))
-BAND = (0.004, 0.065, 0.46)  # the deep band round its foot
-TIP = Vector((0.13, 0.66, 1.0))
-LIGHT_LINE = (0.10, 0.72, 1.0)  # the light pooled over the band
+WATER_TOP = Vector((0.0, 0.075, 0.54))
+WATER = Vector((0.0, 0.106, 0.58))
+WATER_LOW = Vector((0.0, 0.026, 0.26))
+BAND = (0.0, 0.013, 0.32)  # the deep band round its foot
+TIP = Vector((0.0, 0.14, 0.40))
+LIGHT_LINE = (0.0, 0.34, 0.66)  # the light pooled under the band
 GLOSS = (0.86, 0.96, 1.0)
 WEB = (0.12, 0.62, 1.0)
-BLUSH = (0.45, 0.2, 0.72)
 EYE_WHITE = (0.9, 0.95, 1.0)
-EYE_SIZE = (0.058, 0.069)
-EYE_WAY = Vector((0.45, -1.0, 0.09))  # from FACE, the left eye's (+X)
+EYE_SIZE = (0.071, 0.066)
+EYE_WAY = Vector((0.525, -1.0, 0.060))  # from FACE, the left eye's (+X)
 EYE_FAR = 0.25  # how far from FACE the skin is there (m)
 FACE = Vector((0.0, 0.0, 0.30))
 # The splash's paint: deep at its foot, pale where it is thin, foam where it breaks: an icy blue, as the sun turns white to cream.
-SPLASH_DEEP = (0.008, 0.21, 0.84)
-SPLASH = (0.03, 0.42, 0.95)
-SPLASH_PALE = (0.20, 0.70, 1.0)
-FOAM = (0.62, 0.89, 1.0)
-SPLASH_GLOW = (0.0, 0.07, 0.17)  # light comes through it: its shade is never grey
+SPLASH_DEEP = (0.0, 0.091, 0.41)
+SPLASH = (0.0, 0.27, 0.55)
+SPLASH_PALE = (0.065, 0.52, 0.80)
+FOAM = (0.58, 0.91, 0.94)
+SPLASH_GLOW = (0.0, 0.055, 0.10)  # light comes through it: its shade is never grey
 
 ARM = [(0.205, -0.01, 0.286), (0.272, -0.02, 0.247), (0.314, -0.034, 0.200), (0.338, -0.045, 0.142)]  # shoulder, elbow, wrist, tip (+X)
 LEG = [(0.092, 0.0, 0.135), (0.098, -0.008, 0.092), (0.1, 0.0, 0.045), (0.1, -0.085, 0.02)]  # hip, knee, ankle, toe
-CELL_BODY = 0.0172  # metres between the points of the skin
+CELL_BODY = 0.0184  # metres between the points of the skin
 CELL_SPLASH = 0.0092
-TRIS_SPLASH = 7600  # the splash is thinned out to this where it bends least
+TRIS_SPLASH = 7000  # the splash is thinned out to this where it bends least
 
 
 # ---- 1. the shapes, as fields ----------------------------------------------------------------
@@ -134,16 +134,16 @@ def tube(p: np.ndarray, path: list, radii: list, steps: int = 18) -> np.ndarray:
 
 
 # The raindrop: its half width at each height (squared below, which keeps both its ends round).
-PROFILE = [(0.055, 0.0), (0.075, 0.112), (0.11, 0.177), (0.16, 0.225), (0.215, 0.253), (0.27, 0.261), (0.33, 0.249), (0.39, 0.219),
-           (0.45, 0.178), (0.51, 0.136), (0.57, 0.101), (0.63, 0.073), (0.68, 0.052), (0.725, 0.035), (0.757, 0.0215), (0.774, 0.0)]
+PROFILE = [(0.049, 0.0), (0.075, 0.122), (0.11, 0.186), (0.16, 0.235), (0.215, 0.264), (0.27, 0.276), (0.33, 0.274), (0.39, 0.257),
+           (0.45, 0.228), (0.51, 0.190), (0.57, 0.148), (0.63, 0.103), (0.68, 0.069), (0.725, 0.040), (0.757, 0.020), (0.774, 0.0)]
 WIDTH2 = Curve([(z, r * r) for z, r in PROFILE])
-DEEP = 0.94  # how deep the drop is from front to back, a share of its width
+DEEP = 0.90  # how deep the drop is from front to back, a share of its width
 
 
 def lean(z) -> tuple:
     """Where the drop's middle runs at a height: straight up, then the point leans to its own left and back."""
     s = np.clip((z - 0.47) / 0.30, 0.0, 1.3)
-    return 0.062 * s ** 2.4, 0.046 * s ** 2
+    return 0.068 * s ** 2.1, 0.046 * s ** 2
 
 
 def drop(p: np.ndarray) -> np.ndarray:
@@ -163,8 +163,8 @@ def limbs(p: np.ndarray) -> tuple:
     """(the flippers, the feet), both sides at once: the +X side's shapes, mirrored."""
     q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], axis=1)
     flat = q * np.array([1.0, 1.06, 1.0])  # a flipper is a little flat
-    arm = tube(flat, [(a[0], a[1] * 1.06, a[2]) for a in ((0.186, -0.008, 0.296), (0.256, -0.016, 0.262), (0.302, -0.03, 0.218), (0.326, -0.038, 0.180))],
-               [0.040, 0.044, 0.053, 0.056]) / 1.03
+    arm = tube(flat, [(a[0], a[1] * 1.06, a[2]) for a in ((0.199, -0.029, 0.269), (0.254, -0.060, 0.245), (0.281, -0.078, 0.211), (0.296, -0.092, 0.172))],
+               [0.044, 0.051, 0.058, 0.059]) / 1.03
     leg = tube(q, [LEG[0], (0.098, -0.004, 0.09), (0.1, -0.012, 0.05)], [0.04, 0.044, 0.05], steps=8)
     toe = np.linalg.norm((q - np.array([0.102, -0.03, 0.036])) / np.array([0.056, 0.066, 0.042]), axis=1)
     foot = melt(leg, (toe - 1.0) * 0.05, 0.03)
@@ -180,24 +180,24 @@ def body_field(p: np.ndarray) -> np.ndarray:
 
 
 # The splash: a wall of water leaning out all round the base of the point, and its fingers.
-FOOT = [(24, -0.010, 30), (-98, 0.008, 34), (150, -0.010, 32), (75, 0.004, 24)]
-LIP = [(4, -0.024, 30), (-72, 0.060, 24), (80, 0.050, 24), (132, 0.020, 18), (-138, 0.034, 20), (180, -0.012, 18)]
-OUT = [(-72, 0.036, 28), (80, 0.040, 28), (-138, 0.018, 20), (132, 0.018, 20)]
+FOOT = [(29, -0.017, 13), (0, -0.014, 18), (-48, 0.014, 24), (-98, 0.008, 34), (150, -0.010, 32), (75, 0.004, 24)]
+LIP = [(5, -0.041, 21), (30, 0.009, 11), (-72, 0.060, 24), (80, 0.050, 24), (132, 0.020, 18), (-138, 0.034, 20), (180, -0.012, 18)]
+OUT = [(-72, 0.013, 28), (80, 0.014, 28), (-138, 0.008, 20), (132, 0.008, 20)]
 # Where it runs down the skin below its foot: degrees round, how far (m), how thick.
-RUNS = [(27, 0.042, 0.0215), (-46, 0.050, 0.0225), (147, 0.046, 0.022), (-147, 0.036, 0.0205), (88, 0.034, 0.020)]
+RUNS = [(30, 0.029, 0.029), (-46, 0.028, 0.024), (147, 0.046, 0.022), (-147, 0.036, 0.0205), (88, 0.034, 0.020)]
 # Each finger: degrees round, out, up and sideways to its bead (m), its neck's and its bead's radius.
-FINGERS = [(-76, 0.050, 0.094, 0.006, 0.0135, 0.027), (-50, 0.030, 0.046, -0.010, 0.0125, 0.0185), (84, 0.076, 0.104, 0.010, 0.0115, 0.0235),
-           (60, 0.074, 0.040, -0.012, 0.0110, 0.019), (128, 0.040, 0.078, 0.008, 0.0115, 0.0205), (-139, 0.046, 0.088, -0.010, 0.0120, 0.0225)]
-STUBS = [(28, 0.012, 0.024, 0.0, 0.014, 0.0155), (-18, 0.008, 0.02, 0.0, 0.014, 0.015), (178, 0.02, 0.034, 0.0, 0.013, 0.0165), (106, 0.012, 0.03, 0.0, 0.013, 0.015),
+FINGERS = [(-76, 0.037, 0.043, 0.006, 0.022, 0.033), (-45, 0.018, 0.028, -0.010, 0.017, 0.022), (84, 0.045, 0.065, 0.010, 0.0195, 0.029),
+           (60, 0.067, 0.015, -0.012, 0.018, 0.025), (130, 0.036, 0.070, 0.008, 0.018, 0.026), (-151, 0.042, 0.059, -0.010, 0.017, 0.025)]
+STUBS = [(28, 0.012, 0.014, 0.0, 0.014, 0.0155), (-18, 0.008, 0.02, 0.0, 0.014, 0.015), (178, 0.02, 0.034, 0.0, 0.013, 0.0165), (106, 0.012, 0.03, 0.0, 0.013, 0.015),
          (-108, 0.016, 0.03, 0.0, 0.013, 0.0155)]
 
 
 def wall_at(theta: np.ndarray) -> tuple:
     """The wall's middle line at an angle: its foot, a bend and its lip, each (how far out, how high)."""
-    low, high = bumps(theta, 0.482, FOOT), bumps(theta, 0.546, LIP)
+    low, high = bumps(theta, 0.515, FOOT), bumps(theta, 0.593, LIP)
     foot_out = skin_at(theta, low) + 0.003
-    out, tall = bumps(theta, 0.060, OUT), high - low
-    return (foot_out, low), (foot_out + 0.30 * out + 0.014, low + 0.56 * tall), (foot_out + out, high)
+    out, tall = bumps(theta, 0.026, OUT), high - low
+    return (foot_out, low), (foot_out + 0.24 * out + 0.006, low + 0.56 * tall), (foot_out + out, high)
 
 
 def round_the_axis(theta: float, out: float, up: float, side: float = 0.0) -> Vector:
@@ -225,7 +225,7 @@ def splash_field(p: np.ndarray) -> np.ndarray:
         t = i / steps
         a, b, c = (1 - t) ** 2, 2 * t * (1 - t), t * t
         points.append((a * foot[0] + b * bend[0] + c * lip[0], a * foot[1] + b * bend[1] + c * lip[1],
-                       0.0265 * (1 - t) ** 1.5 + 0.0135 + 0.006 * t ** 3 * roll))
+                       0.018 * (1 - t) ** 1.5 + 0.0185 + 0.005 * t ** 3 * roll))
     for (x0, y0, r0), (x1, y1, r1) in zip(points, points[1:]):
         dx, dy = x1 - x0, y1 - y0
         u = np.clip(((rho - x0) * dx + (z - y0) * dy) / (dx * dx + dy * dy), 0.0, 1.0)
@@ -235,12 +235,12 @@ def splash_field(p: np.ndarray) -> np.ndarray:
         neck, bead = finger[4:]
         near = ((p > path.min(axis=0) - 0.06) & (p < path.max(axis=0) + 0.06)).all(axis=1)
         q = p[near]
-        rope = tube(q, path, [0.02, neck * 1.1, neck, neck], steps=12)
+        rope = tube(q, path, [0.028, neck * 1.28, neck, neck], steps=12)
         ball = np.linalg.norm(q - path[-1], axis=1) - bead
         d[near] = melt(d[near], melt(rope, ball, 0.012), 0.022)
     for deg, long_, thick in RUNS:
         angle = np.array([math.radians(deg)])
-        high = float(bumps(angle, 0.482, FOOT)[0])
+        high = float(bumps(angle, 0.515, FOOT)[0])
         path = np.array([tuple(round_the_axis(float(angle[0]), float(skin_at(angle, np.array([z]))[0]) - 0.001, z)) for z in (high + 0.02, high - 0.4 * long_, high - long_)])
         near = ((p > path.min(axis=0) - 0.07) & (p < path.max(axis=0) + 0.07)).all(axis=1)
         d[near] = melt(d[near], tube(p[near], path, [thick * 0.8, thick * 0.8, thick], steps=8), 0.036)
@@ -341,7 +341,7 @@ def body_blobs() -> list:
     blobs = k.labelled("Body", [((0, 0, 0.27), (0.26, 0.245, 0.215)), ((0, 0, 0.42), (0.2, 0.19, 0.12))])
     blobs += k.labelled("Point", [((0.004, 0.004, 0.56), (0.11, 0.105, 0.06)), ((0.02, 0.02, 0.65), (0.065, 0.06, 0.06)), ((0.04, 0.038, 0.74), (0.03, 0.03, 0.04))])
     for s in (1, -1):
-        blobs += k.labelled(f"{k.side(s)} arm", k.chain(k.mirror((0.22, -0.01, 0.27), s), k.mirror((0.326, -0.038, 0.180), s), 0.036, 0.055, 3), "Arms")
+        blobs += k.labelled(f"{k.side(s)} arm", k.chain(k.mirror((0.22, -0.01, 0.27), s), k.mirror((0.296, -0.092, 0.172), s), 0.036, 0.055, 3), "Arms")
         blobs += k.labelled(f"{k.side(s)} foot", [(tuple(k.mirror((0.102, -0.025, 0.036), s)), (0.056, 0.066, 0.042))], "Feet")
     return blobs
 
@@ -384,45 +384,51 @@ def base_colour(co: Vector, n: Vector) -> tuple:
     c = WATER_LOW.lerp(WATER, k.smoothstep(0.03, 0.24, co.z)).lerp(WATER_TOP, k.smoothstep(0.25, 0.46, co.z) * 0.9)
     c = c.lerp(WATER_LOW, 0.55 * k.smoothstep(0.60, 0.51, co.z) * k.smoothstep(0.45, 0.50, co.z))  # deep where the point stands in the splash
     c = c.lerp(TIP, 0.8 * k.smoothstep(0.62, 0.765, co.z))  # and light runs up it to its end
-    foot = float(bumps(np.array([math.atan2(co.x, -co.y)]), 0.482, FOOT)[0])
+    foot = float(bumps(np.array([math.atan2(co.x, -co.y)]), 0.515, FOOT)[0])
     under = k.smoothstep(foot - 0.062, foot - 0.02, co.z) * k.smoothstep(foot + 0.13, foot + 0.05, co.z)
     return tuple(c.lerp(WATER_LOW, 0.62 * under))  # the splash's own soft shade on the skin
 
 
 def masks(co: Vector, n: Vector) -> tuple:
-    """(the drop itself, not its limbs; where the water's web shows: low, at the sides and the back; not used)."""
+    """(the drop itself, not its limbs; where the water's web shows: low, at the sides and the back; the curved belly band)."""
     on_drop = k.smoothstep(0.02, 0.004, one(drop, co))
     face = k.smoothstep(-0.05, -0.16, co.y) * k.smoothstep(0.2, 0.12, abs(co.x)) * k.smoothstep(0.14, 0.2, co.z)
-    return (on_drop, on_drop * (1.0 - face) * k.smoothstep(0.44, 0.3, co.z), 0.0)
+    # A blue crescent rising to the flippers, and a narrow refracted rim below it.
+    level = co.z - 1.32 * co.x ** 2
+    return on_drop, on_drop * (1.0 - face) * k.smoothstep(0.44, 0.3, co.z), k.smoothstep(0.274, 0.062, level)
 
 
-BUBBLES = [(-58, 0.20, 0.0135), (-66, 0.235, 0.008), (-49, 0.165, 0.0065), (52, 0.175, 0.0115), (62, 0.21, 0.007), (112, 0.22, 0.015), (124, 0.26, 0.009),
-           (103, 0.275, 0.006), (-118, 0.19, 0.0125), (-128, 0.235, 0.0075), (168, 0.17, 0.014), (-176, 0.215, 0.009), (158, 0.235, 0.006),
-           (-12, 0.128, 0.0095), (4, 0.15, 0.006), (20, 0.122, 0.007), (88, 0.335, 0.0085), (99, 0.365, 0.005), (-92, 0.33, 0.0075),
-           (-137, 0.35, 0.0095), (-150, 0.385, 0.0055), (150, 0.33, 0.0065),
-           (-66, 0.590, 0.0060), (-82, 0.630, 0.0040), (24, 0.585, 0.0055), (97, 0.600, 0.0070), (112, 0.640, 0.0042), (166, 0.590, 0.0075), (-158, 0.625, 0.0050), (178, 0.655, 0.0038)]  # degrees round, height, radius (m)
+# Keep the face clear. Clusters of bubbles on the sides, back and up the point.
+BUBBLES = [(112, 0.22, 0.015), (124, 0.26, 0.009), (103, 0.275, 0.006), (-118, 0.19, 0.0125), (-128, 0.235, 0.0075),
+           (168, 0.17, 0.014), (-176, 0.215, 0.009), (158, 0.235, 0.006), (88, 0.335, 0.0085), (99, 0.365, 0.005),
+           (-137, 0.35, 0.0095), (-150, 0.385, 0.0055), (150, 0.33, 0.0065), (-66, 0.64, 0.006), (97, 0.638, 0.007)]
 
 
 def shade(sh: k.Shader) -> None:
     glow = hasattr(sh, "glow")  # only the third bake paints light of its own (k.bake_glow)
     on_drop = sh.masks[0]
 
-    # Light bent through the drop: a deep band round its foot with a crisp edge, a line of light lying along it.
-    shell = sh.node("ShaderNodeVectorMath", operation="SUBTRACT")
-    sh.link(sh.pos, shell.inputs[0])
-    shell.inputs[1].default_value = (0.0, 0.0, 0.318)
-    size = sh.node("ShaderNodeVectorMath", operation="DIVIDE")
-    sh.link(shell.outputs[0], size.inputs[0])
-    size.inputs[1].default_value = (0.268, 0.252, 0.225)
-    length = sh.node("ShaderNodeVectorMath", operation="LENGTH")
-    sh.link(size.outputs[0], length.inputs[0])
-    out = length.outputs["Value"]
-    low = sh.ramp(sh.comp(2), 0.27, 0.17)
-    band = sh.math("MULTIPLY", sh.math("MULTIPLY", sh.ramp(out, 0.985, 1.03), low), on_drop)
-    line = sh.math("MULTIPLY", sh.math("MULTIPLY", sh.ramp(out, 0.86, 0.975), sh.ramp(out, 1.012, 0.985)), sh.math("MULTIPLY", low, on_drop))
-    sh.tint(line, LIGHT_LINE, 0.62)
-    sh.tint(band, BAND, 0.66)
+    # Let turquoise light pool high on the face and run down the sunward side of the point.
+    sky = sh.oval((-0.056, 0, 0.432), (0, -1, 0), (0.267, 0.258), soft=0.78)
+    sh.tint(sky, (0.0, 0.33, 0.56), 0.86)
+    tip = sh.oval((0.004, 0, 0.647), (0, -1, 0), (0.071, 0.156), turn=-26, soft=0.55)
+    sh.tint(tip, (0.0, 0.32, 0.54), 0.78)
+    band = sh.math("MULTIPLY", sh.edge(2, 0.10), on_drop)
+    line = sh.math("MULTIPLY", sh.ramp(sh.masks[2], 0.925, 0.975), sh.edge(0, 0.45))
+    sh.tint(band, BAND)
+    line = sh.math("MULTIPLY", line, sh.ramp(sh.comp(2), 0.052, 0.077))
+    sh.tint(line, LIGHT_LINE, 0.80)
+    sh.add_glow(sky, (0.0, 0.075, 0.108))
+    sh.add_glow(band, (0.0, 0.056, 0.32))
 
+    # Light from below the surface shows even on the shaded half of the belly.
+    bright = sh.math("MULTIPLY", sh.math("SUBTRACT", on_drop, band), sh.ramp(sh.comp(2), 0.48, 0.27))
+    sh.add_glow(bright, (0.0, 0.079, 0.195))
+    # A deeper blue edge where the face curves away, broken by two flecks of reflected sky.
+    side = sh.oval((0.226, 0, 0.352), (0, -1, 0), (0.050, 0.157), turn=5, soft=0.46, bend=0.55)
+    sh.tint(sh.math("MULTIPLY", side, on_drop), (0.0, 0.052, 0.64), 0.85)
+    for x, z, r in ((0.204, 0.397, 0.009), (0.223, 0.378, 0.006)):
+        sh.tint(sh.oval((x, 0, z), (0, -1, 0), (r, r * 1.35), turn=15), LIGHT_LINE)
     # The web of light the sun draws through water, in slow broken lines, off the face.
     warp = sh.node("ShaderNodeTexNoise", noise_dimensions="3D")
     warp.inputs["Detail"].default_value = 1.0
@@ -434,12 +440,13 @@ def shade(sh: k.Shader) -> None:
     web.inputs["Smoothness"].default_value = 0.35
     sh.link(bent.outputs[0], web.inputs["Vector"])
     lines = sh.math("MULTIPLY", sh.ramp(web.outputs["Distance"], 0.5, 0.86), sh.masks[1])
-    sh.tint(lines, WEB, 0.46)
+    sh.tint(lines, WEB, 0.13)
+    sh.add_height(lines, 0.00032)
 
     # Light that came in at the top gathers low on every side but the face: it glows there, as in any drop of water.
     for at, way, half in (((0.0, 0.24, 0.190), (0.0, 1.0, -0.2), (0.150, 0.050)), ((0.235, 0.05, 0.180), (1.0, 0.2, -0.2), (0.085, 0.040)), ((-0.235, 0.05, 0.180), (-1.0, 0.2, -0.2), (0.085, 0.040))):
         pool = sh.math("MULTIPLY", sh.oval(at, way, half, soft=1.0, bend=0.25), on_drop)
-        sh.tint(pool, LIGHT_LINE, 0.5)
+        sh.tint(pool, LIGHT_LINE, 0.22)
         if glow:
             sh.add_glow(pool, (0.004, 0.07, 0.12))
 
@@ -449,31 +456,31 @@ def shade(sh: k.Shader) -> None:
         at = round_the_axis(theta, float(skin_at(np.array([theta]), np.array([z]))[0]), z) + Vector((*(float(c) for c in lean(np.array(z))), 0.0))
         way = round_the_axis(theta, 1.0, 0.0)
         ring = sh.math("SUBTRACT", sh.oval(at, way, (r, r), soft=0.25), sh.oval(at, way, (r * 0.8, r * 0.8), soft=0.3))
-        sh.tint(sh.oval(at, way, (r, r), soft=0.2), WEB, 0.22)
-        sh.tint(ring, GLOSS, 0.5)
+        sh.tint(sh.math("MULTIPLY", sh.oval(at, way, (r, r), soft=0.2), on_drop), WEB, 0.22)
+        sh.tint(sh.math("MULTIPLY", ring, on_drop), GLOSS, 0.5)
         sh.tint(sh.oval(at + Vector((0, 0, 0.42 * r)) - round_the_axis(theta, 0.0, 0.0, 0.3 * r), way, (r * 0.28, r * 0.24), soft=0.4), GLOSS, 0.9)
 
     for s in (1, -1):
         way = k.mirror(EYE_WAY, s).normalized()
         sh.tint(sh.oval(FACE + way * EYE_FAR, way, (EYE_SIZE[0] * 1.34, EYE_SIZE[1] * 1.3), soft=0.45), WATER_LOW, 0.3)  # each eye sits in a soft shade
-        sh.tint(sh.oval((0.168 * s, -0.2, 0.232), (0.7 * s, -1.0, 0.0), (0.036, 0.021), soft=0.8), BLUSH, 0.72)  # cheeks
-        # the flippers: a soft light down the outside and a glint
-        sh.tint(sh.oval((0.318 * s, -0.085, 0.226), (0.55 * s, -1.0, 0.35), (0.010, 0.022), turn=24 * s, soft=0.55), GLOSS, 0.72)
-    # the card's gloss marks: a long crescent and a dot at the upper left of the face as you look at it, one up the
-    # point, a small one low on the other side, the card's
-    # little star on the point; on its back a long one down one shoulder, one up the point, and a dot under each
-    marks = [((-0.150, -0.155, 0.405), (-0.62, -1.0, 0.45), (0.0165, 0.040), -40, 0.35), ((-0.196, -0.135, 0.342), (-0.8, -1.0, 0.25), (0.0105, 0.012), 0, 0.0),
-             ((-0.030, -0.045, 0.640), (-0.55, -1.0, 0.2), (0.0085, 0.036), -20, 0.2), ((0.158, -0.16, 0.168), (0.7, -1.0, -0.4), (0.026, 0.0075), 32, 0.4),
+        # Sky reflected across each flipper, with a white stroke in it.
+        fin = sh.oval((0.288 * s, 0, 0.218), (0, -1, 0), (0.053, 0.081), turn=33 * s, soft=0.8)
+        sh.tint(fin, (0.0, 0.29, 0.48), 0.93)
+        sh.add_glow(fin, (0.0, 0.055, 0.11))
+        sh.tint(sh.oval((0.292 * s, 0, 0.222), (0, -1, 0), (0.009, 0.019), turn=34 * s, soft=0.28), GLOSS, 0.92)
+    # The card’s paired reflections, a short turquoise dash in the belly band and a star on the point.
+    marks = [((-0.150, -0.155, 0.405), (-0.62, -1.0, 0.45), (0.027, 0.043), -40, 0.22), ((-0.198, -0.14, 0.359), (-0.8, -1.0, 0.25), (0.0105, 0.012), 0, 0.0),
+             ((-0.012, -0.049, 0.669), (-0.55, -1.0, 0.2), (0.014, 0.032), -30, 0.2), ((0.164, 0, 0.152), (0, -1, 0), (0.032, 0.010), 34, 0.2),
              ((0.140, 0.17, 0.392), (0.6, 1.0, 0.45), (0.0155, 0.040), -38, 0.35), ((0.188, 0.14, 0.322), (0.8, 1.0, 0.2), (0.0105, 0.012), 0, 0.0),
              ((0.066, 0.062, 0.632), (0.62, 1.0, 0.2), (0.0085, 0.034), -14, 0.2), ((0.082, 0.045, 0.578), (0.8, 1.0, 0.2), (0.0065, 0.008), 0, 0.0),
-             ((0.047, -0.045, 0.645), (0.55, -1.0, 0.2), (0.0034, 0.0185), 0, 0.0), ((0.047, -0.045, 0.645), (0.55, -1.0, 0.2), (0.0125, 0.0034), 0, 0.0)]
+             ((0.065, -0.045, 0.649), (0.55, -1.0, 0.2), (0.0034, 0.0185), 0, 0.0), ((0.065, -0.045, 0.649), (0.55, -1.0, 0.2), (0.0125, 0.0034), 0, 0.0)]
     for at, way, half, turn, bend in marks:
         mark = sh.oval(at, way, half, turn=turn, soft=0.42, bend=bend)
-        sh.tint(mark, GLOSS, 0.88)
+        sh.tint(mark, LIGHT_LINE if at[2] < 0.2 else GLOSS, 0.88)
         if glow:
-            sh.add_glow(mark, (0.30, 0.36, 0.42))
+            sh.add_glow(mark, (0.0, 0.34, 0.53) if at[2] < 0.2 else (0.30, 0.36, 0.42))
     if glow:  # the light it holds: soft in the day, there when the sun is gone
-        sh.add_glow(line, (0.006, 0.10, 0.17))
+        sh.add_glow(line, (0.0, 0.35, 0.56))
         sh.add_glow(lines, (0.003, 0.045, 0.085))
 
 
@@ -491,8 +498,26 @@ def build_face(body, mats: dict) -> tuple:
     parts, seats = {}, {}
     for s, side_ in ((1, "L"), (-1, "R")):
         way = k.mirror(EYE_WAY, s)
-        parts[f"eye.{side_}"] = k.cartoon_eye(bvh, FACE, way, mats, s, size=EYE_SIZE, lid_width=0.006, white=EYE_WHITE, iris_share=(0.86, 0.92), look=(-0.06, 0.05))
-        seats[f"eye.{side_}"] = k.surface(bvh, FACE, way)
+        parts[f"eye.{side_}"] = k.cartoon_eye(bvh, FACE, way, mats, s, size=EYE_SIZE, lid_width=0.008,
+                                              white=EYE_WHITE, iris_share=(0.739, 0.88), look=(-0.167, 0.082), segs=36)
+        centre, normal = k.surface(bvh, FACE, way)
+        seats[f"eye.{side_}"] = centre, normal
+        # Amber reflected in the bottom of the iris, leaving the pupil, white and outline alone.
+        eye = parts[f"eye.{side_}"][0].data
+        paint = eye.color_attributes[k.PART_PAINT].data
+        for v in eye.vertices:
+            c = Vector(paint[v.index].color[:3])
+            if c.x > 0.065 and c.z < 0.1:
+                low = k.smoothstep(0.002, -0.046, v.co.z - centre.z)
+                paint[v.index].color = (*c.lerp(Vector((0.75, 0.246, 0.001)), 0.74 * low), 1.0)
+        # Keep the kit's blink UVs and flatten the dome along the viewing ray. Move the
+        # catch lights by the same amount as the surface they sit on.
+        for ob in parts[f"eye.{side_}"]:
+            for v in ob.data.vertices:
+                hit, _, _, _ = bvh.ray_cast(v.co + normal * 0.1, -normal)
+                lift = (v.co - hit).dot(normal)
+                if lift > 0.007:
+                    v.co -= normal * (lift - 0.007) * 0.54
         # squeezed shut: one stroke bent like an arrowhead, its point towards the nose
         a0, b0 = s * EYE_WAY.x, EYE_WAY.z - 0.01
         path = []
@@ -507,10 +532,10 @@ def build_face(body, mats: dict) -> tuple:
         parts[f"brow.{side_}"] = [inked(f"Brow{side_}", k.tube(brow, [0.0088 * (1 - 0.55 * i / 12) * max(0.2, math.sin(math.pi * (i + 0.6) / 13.2)) ** 0.4 for i in range(13)], 6), INK, mats, f"{k.side(s)} eye", "Eyes")]
         seats[f"brow.{side_}"] = on_face(bvh, a0, EYE_WAY.z + 0.385)
     angles = [math.radians(-68 + i * 136 / 24) for i in range(25)]
-    smile = [Vector((0.165 * math.sin(a), -1, -0.135 - 0.14 * math.cos(a))) for a in angles]
-    radii = [0.0066 * max(0.012, math.sin(math.pi * i / 24)) ** 0.55 for i in range(25)]  # tapering to its ends
-    parts["smile"] = [inked("Smile", k.tube(k.curve_on(bvh, FACE, smile, lift=0.0002), radii, 8), INK, mats, "Mouth")]
-    seats["smile"] = on_face(bvh, 0.0, -0.24)
+    smile = [Vector((0.147 * math.sin(a), -1, -0.056 - 0.156 * math.cos(a))) for a in angles]
+    radii = [0.0074 * (0.32, 0.85, 1.0)[min(i, 24 - i, 2)] for i in range(25)]  # tapering to its ends
+    parts["smile"] = [inked("Smile", k.tube(k.curve_on(bvh, FACE, smile, lift=0.0016), radii, 8), INK, mats, "Mouth")]
+    seats["smile"] = on_face(bvh, 0.0, -0.19)
     parts["shout"] = [open_mouth(bvh, mats)]
     seats["shout"] = on_face(bvh, 0.0, -0.235)
     for bone in ("shut.L", "shut.R", "brow.L", "brow.R", "shout"):
@@ -618,13 +643,13 @@ def splash_paint(p: np.ndarray) -> np.ndarray:
     c = mix(c, SPLASH, ease(-0.05, 0.5, u + 0.35 * (slow - 0.5)))
     c = mix(c, SPLASH_PALE, 0.7 * ease(0.62, 1.05, u + 0.25 * (slow - 0.5)))
     web = ease(0.055, 0.015, np.abs(cloudy(p * np.array([15.0, 15.0, 11.0]), 9.0) - 0.5))  # lines of light in the water
-    c = mix(c, SPLASH_PALE, 0.55 * web * ease(1.0, 0.6, u) * ease(-0.3, 0.1, u))
+    c = mix(c, SPLASH_PALE, 0.33 * web * ease(1.0, 0.6, u) * ease(-0.3, 0.1, u))
     c = mix(c, SPLASH_DEEP, 0.75 * (1 - outside) * ease(0.055, 0.012, off))  # deep down in the hollow round the point
     c = mix(c, SPLASH_PALE, 0.85 * ease(0.0075, 0.0025, off) * ease(0.3, 0.1, u) * outside)  # its edge on the skin
     crest = ease(0.86, 0.95, u + 0.30 * (slow - 0.5) + 0.16 * (fine - 0.5)) * ease(1.75, 1.25, u + 0.4 * (fine - 0.5))
-    c = mix(c, FOAM, 0.95 * crest)
-    c = mix(c, FOAM, 0.9 * specks(p, 0.019, 0.55, 1.0) * ease(0.2, 0.55, u) * ease(1.5, 1.2, u))
-    c = mix(c, FOAM, 0.8 * specks(p, 0.0105, 0.5, 2.0) * ease(0.5, 0.8, u + 0.3 * (slow - 0.5)) * ease(1.3, 1.1, u))
+    c = mix(c, FOAM, 0.84 * crest)
+    c = mix(c, FOAM, 0.9 * specks(p, 0.030, 0.78, 1.0) * ease(0.2, 0.55, u) * ease(1.5, 1.2, u))
+    c = mix(c, FOAM, 0.8 * specks(p, 0.015, 0.74, 2.0) * ease(0.5, 0.8, u + 0.3 * (slow - 0.5)) * ease(1.3, 1.1, u))
     for deg, at, long_, wide in ((-27, 0.50, 0.24, 0.045), (-20.5, 0.30, 0.07, 0.035), (50, 0.52, 0.20, 0.040), (-88, 0.45, 0.22, 0.045), (118, 0.5, 0.2, 0.045), (172, 0.46, 0.2, 0.045)):  # glints
         d = np.hypot(((theta - math.radians(deg) + math.pi) % math.tau - math.pi + 0.22 * (u - at)) / wide, (u - at) / long_)
         c = mix(c, (0.9, 0.98, 1.0), 0.85 * ease(1.0, 0.72, d) * outside)
@@ -719,27 +744,27 @@ def build_splash(mats: dict, blend_dir: str, size: int) -> tuple:
         hit, nrm, _, _ = bvh.ray_cast(start, -round_the_axis(theta, 1.0, 0.0))
         return hit, nrm
 
-    for i in range(16):  # bubbles, more of them towards the crest
+    for i in range(14):  # bubbles, more of them towards the crest
         at, nrm = on_wall(360 * ((i * 0.618034) % 1.0), 0.1 + 0.75 * ((i * 0.754878) % 1.0) ** 0.8)
-        r = 0.0024 + 0.0036 * ((i * 0.41) % 1.0) ** 2
-        bm = k.ellipsoid(at - nrm * r * 0.3, Vector((r, r, r)), (8, 5))
+        r = 0.0030 + 0.0040 * ((i * 0.41) % 1.0) ** 2
+        bm = k.ellipsoid(at - nrm * r * 0.3, Vector((r, r, r)), (7, 4))
         parts.append(k.part(f"SplashBubble{i}", bm, mats["M_Foam"], colours={v: FOAM for v in bm.verts}, **m))
-    for j, (deg, u, size) in enumerate([(19, 0.42, 0.032), (-53, 0.52, 0.021), (147, 0.45, 0.024), (-117, 0.5, 0.018)]):
+    for j, (deg, u, size) in enumerate([(28, 0.33, 0.035), (-44, 0.40, 0.027), (147, 0.45, 0.024), (-117, 0.5, 0.018)]):
         at, nrm = on_wall(deg, u)
         up = (Vector((0, 0, 1)) - nrm * nrm.z).normalized()
         across = up.cross(nrm)
         star = bmesh.new()
         rim = []
         for i in range(8):  # its points lie along the wall, however it bends
-            a, r = math.pi * i / 4, size * (0.27 if i % 2 else 1.0)
-            spot = at + across * (0.8 * r * math.cos(a)) + up * (r * math.sin(a))
+            a, r = math.pi * i / 4, size * (0.49 if i % 2 else 1.0)
+            spot = at + across * (0.90 * r * math.cos(a)) + up * (r * math.sin(a))
             hit, hn, _, _ = bvh.find_nearest(spot)
-            rim.append(star.verts.new(hit + hn * 0.0012))
+            rim.append(star.verts.new(hit + hn * 0.004))
         front, back = star.verts.new(at + nrm * size * 0.2), star.verts.new(at - nrm * size * 0.55)
         for i in range(8):
             star.faces.new((front, rim[i - 1], rim[i]))
             star.faces.new((back, rim[i], rim[i - 1]))
-        parts.append(k.part(f"SplashSparkle{j}", star, mats["M_Sparkle"], **m))
+        parts.append(k.part(f"SplashSparkle{j}", star, mats["M_Sparkle"], facing=nrm, **m))
 
     drops = []
     for i, (at, r) in enumerate(beads()):
@@ -1079,7 +1104,7 @@ def main() -> None:
     for s in (1, -1):
         k.eye_rest(body, FACE, k.mirror(EYE_WAY, s), EYE_SIZE)
     k.paint_fields(body, base_colour, masks)
-    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.24, ao=0.4, top=0.1, keep_paint=True, rich=0.6)
+    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.365, ao=0.35, top=0.04, keep_paint=True, rich=0.26)
     k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size)
     face, seats = build_face(body, mats)
     looks = [ob for obs in face.values() for ob in obs]
