@@ -24,8 +24,8 @@ GOLD = Paint("gold", "e0b050", "a16a20", "ffdf79", finish="Gold", sun=.12)
 IVORY = Paint("ivory", "f7f0dc", "e0c99a", "fffdf5", mottle=.035)
 CUT = Paint("cut", "e6f1ff", "86aeea", "ffffff", finish="Gem", facets=.4, sun=.16, smooth=False)
 PEARL = Paint("pearl", "f6efe6", "a9b8e2", "ffffff", finish="Gem", mottle=.015, sun=.14)
-LEATHER = Paint("leather", "825632", "45211a", "98562f", sun=.035)
-GRASS = Paint("grass", "57991a", "2f5f10", "99c22e", mottle=.1, sun=.035, scale=.35)
+LEATHER = Paint("leather", "582b28", "311528", "793627", sun=.018)
+GRASS = Paint("grass", "398321", "1a5132", "58a530", mottle=.13, sun=.025, scale=.35)
 RED = Paint("red", "dc2635", "911121", "ff5041", finish="Gem", sun=.035)
 SKY = Paint("sky", "65d5ff", "2563c9", "abf6ff", finish="Gem", sun=.08)
 
@@ -89,8 +89,8 @@ def star(radius, inner=.47):
 def pack(it):
     canvas = Paint("canvas", "d2a046", "9a6f28", "edb755", mottle=.09, sun=.025)
     pocket = Paint("pocket", "ebb453", "b07222", "ffe88d", sun=.04)
-    flap = Paint("flap", "aa5227", "652e1a", "bf692f", sun=.025)
-    wool = Paint("wool", "d66834", "ae361b", "f27731", sun=.03, mottle=.08)
+    flap = Paint("flap", "af4020", "74231b", "c64e1b", sun=.025)
+    wool = Paint("wool", "11687b", "133155", "11a39e", sun=.02, mottle=.08)
     add(it, box((0, 2, 57), (108, 78, 114), 26, 3), canvas)
     add(it, box((0, -34.4, 34), (89, 36, 53), 15, 3), pocket)
     add(it, box((0, -42, 51), (90, 23, 19), 8, 2), canvas)
@@ -108,6 +108,7 @@ def pack(it):
         add(it, box((x, 1, 60), (34, 56, 20), 9, 2), pocket)
         add(it, sphere((x+15*side, 0, 59), (4, 5, 5), (8, 4)), GOLD)
         end = roll @ turn("Y", 90-90*side)
+        add(it, lathe([(20,-2),(21.6,-2),(21.6,2),(20,2)], 20), IVORY, end @ move(0,0,51))
         add(it, lathe([(0,65),(18,65),(18,68),(14,69),(0,69)], 16), IVORY, end)
         spiral = []
         for k in range(17):
@@ -124,15 +125,19 @@ def pack(it):
         outline(it, strip, -5.55, 5.55, LEATHER, 1, move(x,0,0) @ turn("X",-90) @ turn("Z",-90))
         add(it, box((x,-48.3,80), (21,6,20), 2.6), GOLD)
         add(it, box((x,-51.3,80), (12,3,11), 1.4), LEATHER)
+        add(it, box((x,-53,83), (3.6,3,11), .8, 1), GOLD)
+        for z in (46, 54):
+            add(it, box((x,-56,z), (2.2,1.7,4), .5, 1), IVORY)
         add(it, sphere((x,-56,32), (3,2,3),(8,4)), GOLD)
+    add(it, tube([(-22,-45,70),(0,-45,66),(22,-45,70)], [1.6]*3, 6), IVORY)
     add(it, prism([(-12,54),(-12,42),(0,34),(12,42),(12,54)], -56,-47, 1.5), LEATHER)
     kit.horned_t(it, GOLD, .015, -.056, .0018, .044)
 
 
 def map_icon(it):
     parchment = Paint("parchment", "ffdf96", "cc8841", "fff2c0")
-    sea = Paint("sea", "279ada", "1656ab", "61dcf3", sun=.025)
-    lawn = Paint("island", "68bb3c", "328236", "b9e557", sun=.02)
+    sea = Paint("sea", "137bbe", "102e80", "22b5da", sun=.025)
+    lawn = Paint("island", "3da547", "167147", "a3d431", sun=.02)
     land = [(-66,66),(-62,82),(-51,85),(-37,105),(-22,110),(-11,105),(1,92),
             (18,96),(33,89),(41,81),(59,75),(67,60),(58,45),(45,41),(36,28),
             (19,23),(-1,33),(-7,46),(-26,47),(-39,39),(-52,44),(-56,56)]
@@ -170,8 +175,17 @@ def map_icon(it):
     for x,z,s in ((-48,71,.74),(-30,73,1),(-11,72,.67)):
         peak = move(x,0,z) @ Matrix.Scale(s,4)
         fold(place(prism([(-14,0),(14,0),(1,27)], -11,-4,1,1),peak),
-             Paint("rock", "856254", "583e39", "b18c72"))
-        fold(place(prism([(-6,15),(7,15),(1,28)], -13,-9,.7,1),peak), PEARL)
+             Paint("rock", "57414c", "30203d", "a25833"))
+        fold(place(prism([(-6,15),(7,15),(1,28)], -13,-9,.7,1),peak), IVORY)
+    # A compass rose on the open sea and two pairs of breakers.
+    compass = pose @ move(-58,bend(-58)-3,29)
+    add(it, lathe([(0,-3),(12,-3),(13,1),(11,3),(0,3)], 16), IVORY, compass @ turn("X",90))
+    for side in (-1,1):
+        add(it, prism([(-4,0),(4,0),(0,13)], -5,-2,.5,1), road if side>0 else sea,
+            compass @ turn("Y", 22 if side>0 else 202))
+    for x,z in ((-20,26), (57,31)):
+        for dx,dz in ((0,0),(5,-6)):
+            fold(place(box((0,0,0),(13,3,2.4),.8,1),move(x+dx,-2.6,z+dz)), IVORY)
     # A tear-shaped pin leans out from the chart. The point pierces the island.
     pin = pose @ move(30, bend(30)-4, 65) @ turn("X", 14)
     add(it, lathe([(0,0),(6,9),(19,26),(27,39),(29,48),(28,56),(24,64),
@@ -181,8 +195,8 @@ def map_icon(it):
 
 
 def dex(it):
-    teal = Paint("binding", "279395", "125969", "36b6ae", sun=.03)
-    ink = Paint("spine", "126573", "113851", "238488", sun=.03)
+    teal = Paint("binding", "0b6974", "132c54", "12ae9d", sun=.02)
+    ink = Paint("spine", "123050", "0f1838", "105371", sun=.02)
     jewel = Paint("sapphire", "2456b8", "071746", "4697ff", facets=.84, smooth=False,
                   sun=.17, finish="Gem", mottle=.02)
     add(it, box((3,0,80),(94,37,130),3), IVORY)
@@ -204,6 +218,10 @@ def dex(it):
         add(it, box((x,-25.6,80),(1.8,2,111),.7,1), GOLD)
     for z in (24,136):
         add(it, box((14,-26.2,z),(67.8,2,2),.8,1), GOLD)
+    for z in (38,122):
+        add(it, prism([(5,z),(13,z-6),(21,z),(13,z+6)], -28,-24,.6,1), GOLD)
+        for x in (-4,30):
+            add(it, box((x,-26,z),(13,2,2.5),.6,1), GOLD)
     bezel(it, (12,-25,80), 30, 7, 6)
     for side in (-1,1):
         add(it,tube([(12+side*x,-28,z) for x,z in ((18,98),(27,105),(32,115),(34,125),(33,131))],
@@ -233,19 +251,21 @@ def binder(it):
     spine = Paint("spine", "a42f55", "6b1738", "c04a6e", sun=.04)
     faces = [Paint("water", "2f86e6", "1a56b4", "62b4ff", sun=.04), Paint("fire", "f0652c", "b8351c", "ff9c4e", sun=.04),
              Paint("leaf", "3fae5a", "1f7544", "7ad873", sun=.04), Paint("star", "8a5ce0", "5230a4", "b48cff", sun=.04)]
-    leaf = [(-9,-14),(-13,-5),(-12,5),(-5,13),(7,16),(12,8),(12,-2),(7,-11),(-1,-15)]
+    leaf = [(-13,-17),(-8,-9),(-13,-2),(-11,7),(-3,12),(15,19),(13,1),(8,-8),(0,-11),(-5,-10),(-10,-18)]
     marks = [[(x*.62, z*.62) for x, z in shape] for shape in (DROP, FLAME, [(x*.9, z*.8) for x, z in leaf], star(18, .5))]
 
     def card(pose, kind, size=1):
         add(it, prism(rounded(30*size, 44*size, 3.4, 2), -1.2, 1.2, .5, 1), IVORY, pose)
         add(it, prism(rounded(25*size, 38*size, 2.4, 2), -2, -.6, .4, 1), faces[kind], pose)
-        outline(it, [(x*size, (z+1.5)*size) for x, z in marks[kind]], -3, -1.6, IVORY, .4, pose)
+        outline(it, [(x*size, (z+3)*size) for x, z in marks[kind]], -3, -1.6, IVORY, .4, pose)
+        add(it, box((0,-2,-14*size),(16*size,1.6,2),.4,1), IVORY, pose)
 
     add(it, box((0, 6, 62), (16, 6, 124), 2.4), spine)
     for side in (-1, 1):
         board = move(side*6, 4, 62) @ turn("Z", side*20) @ move(side*39, 0, 0)
         add(it, prism(rounded(80, 124, 7, 3), -3, 3, 1.2, 1), cover, board)
-        add(it, prism(rounded(71, 114, 4, 2), -5.4, -2.4, .7, 1), IVORY, board)
+        lining = Paint("lining","312344","1b122e","592049",sun=.02)
+        add(it, prism(rounded(71, 114, 4, 2), -5.4, -2.4, .7, 1), lining, board)
         for column in (-1, 1):
             for row in (-1, 1):
                 kind = (0 if row > 0 else 2)+(column > 0)
@@ -262,11 +282,16 @@ def binder(it):
 
 def team(it):
     """The team's sign: a plump paw on a round shield."""
-    shield = Paint("shield", "f27a3c", "b8431f", "ffab5e", sun=.05, finish="Gem")
+    shield = Paint("shield", "c22a20", "67102d", "ff651b", sun=.025, finish="Gem")
     paw = Paint("paw", "fff4dc", "e9c795", "ffffff", sun=.05)
     centre = move(0, 0, 60)
     front(it, [(44,-7),(58,-7),(60.5,-4.5),(60.5,3),(58,7),(53.5,8.4),(49,6.8),(47,3.4),(44,2)], (0,0,60), GOLD, 48)
     front(it, [(0,-5),(48,-5),(48,2),(44,4.4),(34,6.6),(18,8),(0,8.4)], (0,0,60), shield, 40)
+    bezel(it, (0,-5,60), 44, 2.7, 2.2, sides=48)
+    for k in range(8):
+        a = k*pi/4
+        x,z = 54*cos(a), 60+54*sin(a)
+        add(it, sphere((x,-8,z),(3.5,2,3.5),(8,4)), paw)
     pad = smooth([(0,6),(-10,3),(-19,-7),(-24,-18),(-19,-27),(-9,-25),(0,-22),(9,-25),(19,-27),(24,-18),(19,-7),(10,3)], 3)
     pillow(it, pad, -10, -5, 6, paw, centre @ move(0,0,-1))
     for x, z, lean, size in ((-27,7,20,.86),(-10.5,23,7,1),(10.5,23,-7,1),(27,7,-20,.86)):
@@ -275,7 +300,7 @@ def team(it):
 
 
 def gear(it):
-    blue = Paint("slate", "5b7fae", "34507a", "84abd7", sun=.04)
+    blue = Paint("slate", "27518a", "162448", "559cc9", sun=.025)
     deep = Paint("hub","355887","203358","5274a1")
     for x,y,z,r,paint in ((0,0,82,68,blue),(55,19,34,34,GOLD)):
         rim = []
@@ -286,12 +311,18 @@ def gear(it):
         add(it, prism(rim,-.2*r,.2*r,.052*r,2),paint,move(x,y,z))
         centre = (x,y-.2*r,z)
         bezel(it,centre,r*.58,r*.14,r*.085, deep if x else GOLD,24)
-        front(it, [(0,-2),(.48*r,-2),(.46*r,.05*r),(.38*r,.15*r),(.24*r,.22*r),(0,.25*r)],
+        if not x:
+            for k in range(8):
+                a = (k+.5)*pi/4
+                add(it, sphere((45*cos(a),y-13, z+45*sin(a)),(3.6,2.4,3.6),(8,4)), GOLD)
+            front(it, [(0,10),(15,10),(16,13),(13,16),(0,16)], centre, deep, 6)
+            add(it, box((0,-29.6,82),(19,2,4),.8,1), IVORY)
+        front(it, [(0,-2),(.48*r,-2),(.46*r,.05*r),(.38*r,.15*r),(.24*r,.18*r),(0,.2*r)],
               centre, IVORY if x else SKY, 24)
 
 
 def home(it):
-    tile = Paint("tile","b2302c","761c24","e84b32",sun=.02)
+    tile = Paint("tile","9d1826","551328","dc2b21",sun=.02)
     eave = Paint("eave","822328","541326","ae2825",sun=.02)
     bush = Paint("bush","399447","185c3c","8eda43",sun=.02)
     glow = Paint("light","ffe249","ff931a","fff990",finish="Gem",ao=.1)
@@ -303,6 +334,7 @@ def home(it):
         for i in range(3):
             at = move(side*(12+21*i),0,138-21*i) @ turn("Y",side*45)
             add(it,box((0,0,0),(38,105+2*i,15),6,2),tile,at)
+            add(it,box((side*9,0,6),(4,105+2*i,5),1.8,1),eave,at)
     add(it,box((0,0,145),(17,110,16),7,2),tile)
     add(it,box((36,16,122),(21,24,47),3),LEATHER)
     add(it,box((36,16,144),(27,30,11),3),tile)
@@ -318,6 +350,10 @@ def home(it):
     for size in ((30,3,3),(3,4,30)):
         add(it,box((0,-45,99),size,1,1),GOLD)
     for side in (-1,1):
+        add(it,box((side*42,-39,59),(6,5,47),1.4,1),LEATHER)
+        add(it,box((side*32,-39,81),(29,6,6),1.5,1),LEATHER)
+        for x,y,z in ((44,-53,28),(54,-50,32),(36,-60,24)):
+            add(it,sphere((x*side,y,z),(4,4,4),(8,4)),glow)
         for x,y,r in ((47,-38,16),(57,-20,15),(37,-50,11)):
             add(it,sphere((x*side,y,23),(r,r,r*1.23),(9,5)),bush)
 
@@ -325,7 +361,7 @@ def home(it):
 def knoll(it):
     earth = Paint("earth","9e734f","704f38","c49868",scale=.35,mottle=.13,sun=.03)
     stone = Paint("stone","cba27c","906752","f1d39b",scale=.4)
-    blade = Paint("blade","488621","346319","73ad20",sun=.03)
+    blade = Paint("blade","18623c","143e3b","278028",sun=.03)
     pink = Paint("pink","f56bad","ab345f","ff72b1")
     white = Paint("white","f7f5e6","ffce88","fffdf4")
     yellow = Paint("yellow","ffd640","f28111","ffda38")
@@ -340,25 +376,25 @@ def knoll(it):
     for i in range(9):
         r = (19,27,16,24)[i%4]
         add(it,sphere((475,0,-112),(16,r,r*.68),(8,4)),stone,turn("Z",i*40+5))
-    for i,colour in enumerate((pink,white,yellow,white,pink,yellow)):
-        at = turn("Z",i*60-16) @ move(456,0,-32) @ turn("Y",38)
+    for i,colour in enumerate((pink,white,yellow,white,pink,yellow,white,pink)):
+        at = turn("Z",i*45-8) @ move(450,0,-38) @ turn("Y",42)
         # Five lobes on one corolla, tilted outwards to face the player.
-        petals = lathe([(0,-12),(19,-5),(26,5),(20,11),(0,7)],20,
+        petals = lathe([(0,-12),(26,-5),(35,5),(27,11),(0,7)],20,
                        lambda r,z,a: r*(1+.25*cos(5*a)))
         add(it,petals,colour,at)
         add(it,sphere((0,0,11),(10,10,7),(8,4)),pink if colour is yellow else yellow,at)
-        tuft = turn("Z",i*60+12) @ move(463,0,-38) @ turn("Y",39)
+        tuft = turn("Z",i*45+14) @ move(463,0,-38) @ turn("Y",39)
         for j in (-1,0,1):
             add(it,tube([(0,j*8,-5),(1,j*14,13),(5,j*33,32 if j else 48)],
                         [11,12,0],5),blade,tuft)
 
 
 ENAMEL = {
-    "badge-first": ("2f9e4f","14592f","4cc06a"),
-    "badge-tide": ("2f7fe0","163f8f","439dfa"),
-    "badge-ember": ("e2502a","8a2412","f57431"),
-    "badge-gale": ("f2b92c","a86a12","ffce47"),
-    "badge-star": ("7a4fd8","3a2080","9268ec"),
+    "badge-first": ("09653d","062f36","13a854"),
+    "badge-tide": ("1546af","081656","099ed2"),
+    "badge-ember": ("ad101e","5c0922","eb391b"),
+    "badge-gale": ("99401b","592047","f69612"),
+    "badge-star": ("49249e","220942","8940dd"),
 }
 
 
@@ -507,23 +543,24 @@ def tide_wave(it, pose):
     end = len(outer)-5
     for i in range(end+1):
         a, b = outer[i], inner[i]
-        width = .22 * sin(pi*i/end)**.6
+        width = .29 * sin(pi*i/end)**.6
         left.append(a.lerp(b, .42-width))
         right.append(a.lerp(b, .42+width))
     foam = left + right[-2:0:-1]
-    loops(it, [(foam, -6.5), (foam, -8.2)], PEARL, False, pose)
+    surf = Paint("surf","30e5ff","009ecc","95ffff",finish="Gem")
+    loops(it, [(foam, -6.5), (foam, -8.2)], surf, False, pose)
 
 
 def badge(it):
     """Five badges, one family: the same gold rim and domed enamel, each with an outline and an emblem
     of its own, told apart by the shape alone."""
     centre = move(0, 0, 34)
-    enamel = Paint("enamel", *ENAMEL[it.id], mottle=.05, sun=.05, finish="Gem")
+    enamel = Paint("enamel", *ENAMEL[it.id], mottle=.035, sun=.015, finish="Gem")
     if it.id == "badge-first":      # a seed about to open; a sprout of two leaves
         shape = smooth([(0,32.5),(-10,24),(-21,13),(-26,-1),(-22,-17),(-11,-28),(0,-31.5),
                         (11,-28),(22,-17),(26,-1),(21,13),(10,24)], 5)
         setting(it, shape, enamel, centre)
-        leaf_paint = Paint("leaf", "a8e04a", "4fa02c", "e2ff8e", finish="Gem", sun=.1)
+        leaf_paint = Paint("leaf", "78d219", "11863a", "c0f542", finish="Gem", sun=.045)
         add(it, tube([(0,-6,21),(-1,-7.5,26),(0,-8.5,33),(0,-8,37)], [3,2.5,2,1.4], 10), GOLD)
         for side, size in ((-1, 1.0), (1, .84)):
             leaf = [(0,0),(5,1.5),(12,5),(17.5,11),(19.5,18),(13,18.4),(6,15),(1.4,8.5)]
@@ -535,6 +572,9 @@ def badge(it):
             mid = (9.6*side*size, 10*size)
             inner = [(mid[0]+(x-mid[0])*.74, mid[1]+(z-mid[1])*.74) for x, z in leaf]
             pillow(it, inner, -9.4, -7, 1.8, leaf_paint, pose)
+            # Inlaid vein, level with the leaf's crown.
+            vein = [(2,2),(9,6),(16,15),(8,9)]
+            outline(it, [(side*x*size,z*size) for x,z in vein], -11.12,-9, GOLD, .15, pose)
         # The earth it grows from, with three seeds.
         mound = smooth([(0,-9.5),(-8,-11),(-15,-15.4),(-12,-19.6),(0,-21.4),(12,-19.6),(15,-15.4),(8,-11)], 3)
         pillow(it, mound, -5.6, -2.5, 2, GOLD, centre)
@@ -545,9 +585,10 @@ def badge(it):
         shape = [((28.6+2.6*cos(8*a))*cos(a), (28.6+2.6*cos(8*a))*sin(a)) for a in (2*pi*k/112 for k in range(112))]
         setting(it, shape, enamel, centre)
         tide_wave(it, centre)
-        for x, z, r in ((-12, 13, 3.1), (-4.6, 17.2, 2.1)):
+        surf_drop = Paint("spray","32dfff","117dc7","60f5ff",finish="Gem", sun=.015)
+        for x, z, r in ((-12, 13, 3.1), (-4.6, 17.2, 2.1), (-16.5,6.5,1.7)):
             front(it, [(0,-2.7),(.78*r,-1.9),(r,0),(.87*r,1.3),(.5*r,2.2),(0,2.55)],
-                  (x,-4.3,34+z), PEARL, 18)
+                  (x,-4.3,34+z), surf_drop, 14)
         for k in (1, 3, 5, 7):
             jewel(it, 29.4*cos(pi/2+k*pi/4), 29.4*sin(pi/2+k*pi/4), 2.1, CUT, centre)
     elif it.id == "badge-ember":    # a plump diamond; a flame in a flame
@@ -555,16 +596,18 @@ def badge(it):
         setting(it, shape, enamel, centre)
         flame = smooth([(1,21),(-3,13),(-10,7),(-14,-1),(-13,-10),(-7,-16.5),(1,-18),(9,-16),(14,-9),(14.4,-1),(11,6),(8.6,2.6),(6,11)], 4)
         pillow(it, flame, -7, -3, 1.8, GOLD, centre, (1, .9))
-        glow = Paint("glow", "ff9a2e", "e24a17", "ffe27a", finish="Gem", sun=.1)
+        glow = Paint("glow", "ff5212", "c51215", "ffb21d", finish="Gem", sun=.035)
         pillow(it, [(x*.74+.2, z*.76-3) for x, z in flame], -9.2, -7, 1.6, glow, centre, (1, .85, .5))
         pillow(it, [(x*.36+.4, z*.4-7.6) for x, z in flame], -11.4, -9.4, 1, IVORY, centre, (1, .8))
+        for x, z, r in ((-11,9,2.7),(10,10,2.1),(-18,-3,1.9),(18,-4,1.8)):
+            pillow(it, [(x,z+r),(x-r*.56,z),(x,z-r),(x+r*.56,z)], -5,-2,1, GOLD, centre, (1,.5))
         for x, z in ((0,30.6),(-28.6,0),(28.6,0),(0,-30.6)):
             jewel(it, x, z, 2.8, CUT, centre)
     elif it.id == "badge-gale":     # six corners; a bolt on two curls of wind
         shape = [q for k in range(6) for q in
                  ((32.9*cos(a+d)-abs(d)*7*cos(a), 32.9*sin(a+d)-abs(d)*7*sin(a)) for a in (pi/2+k*pi/3,) for d in (-.13, -.05, .05, .13))]
         setting(it, shape, enamel, centre)
-        wind = Paint("wind", "fff4cd", "ffe6a0", "fffffa", sun=.1, finish="Gem")
+        wind = Paint("wind", "72eafa", "169ec9", "b6ffff", sun=.04, finish="Gem")
         curl = smooth([(5,1,1.4),(-6,.4,2.2),(-13,1,2.6),(-18,3,2.6),(-20.4,7,2.5),
                        (-19,11.4,2.2),(-15,13,1.9),(-11.6,11,1.5),(-11.4,8,.8)], 3, closed=False)
         for sign in (-1, 1):
@@ -580,11 +623,14 @@ def badge(it):
         setting(it, [(x, z-1.5) for x, z in shape], enamel, centre)
         for k in range(5):
             a = pi/2+k*2*pi/5
-            ray = [(-1.9,9),(1.9,9),(2.7,17),(0,22.4),(-2.7,17)]
+            ray = [(-3.2,9),(3.2,9),(4,16),(0,23.5),(-4,16)]
             pillow(it, ray, -5.6, -2.5, 1.4, GOLD, centre @ move(0,0,-1.5) @ turn("Y", -k*72), (1, .7))
         front(it, [(0,-3),(11.6,-3),(12,1),(10.4,2.6),(0,2.4)], (0,-5,32.5), GOLD, 20)
-        gem = Paint("heart", "c79bff", "6d34d6", "fff0ff", finish="Gem", facets=.5, sun=.18, smooth=False)
+        gem = Paint("heart", "e739ac", "640a8f", "ff82dd", finish="Gem", facets=.6, sun=.05, smooth=False)
         front(it, [(0,0),(9,0),(9.2,1.6),(6,5),(0,5.8)], (0,-7,32.5), gem, 10)
+        for k in range(5):
+            a = pi/2+(k+.5)*2*pi/5
+            cut_stone(it, 1.65, CUT, move(15*cos(a),-2.55,32.5+15*sin(a)) @ turn("X",90))
         for k in range(5):
             a = pi/2+k*2*pi/5
             jewel(it, 30.4*cos(a), 30.4*sin(a)-1.5, 2.2, CUT, centre)

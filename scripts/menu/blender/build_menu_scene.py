@@ -18,7 +18,7 @@ menu moves at different depths (scenes/menu/build_menu.gd LAYERS), each on a cle
   heroes.webp         the tamer and Diamondknite
   leaves-top.webp     a tree's crown in the top-right corner
   leaves-bottom.webp  a bush in the bottom-left corner
-Each layer is cropped to what it holds; the script prints where each sits in the 16:9 painting
+Each layer keeps its original crop; the script prints where each sits in the 16:9 painting
 (shares of its width and height) for LAYERS in build_menu.gd. The painting is 1920x1080; every
 layer is rendered 10 % taller below it (BELOW), so the menu can raise the painting without a gap
 opening under the hill.
@@ -45,16 +45,15 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".
 WIDTH, HEIGHT = 1920, 1080
 # Every layer is rendered this share of the painting's height taller, below it.
 BELOW = 0.1
-PAD = 4
 MODE_SIZE = 512
 SKY_SIZE = (1280, 720)
 
 # Linear RGB colours of the evening.
 SUN_COLOUR = (1.0, 0.62, 0.36)
 FILL_COLOUR = (0.95, 0.78, 0.95)
-GRASS = (0.08, 0.26, 0.05)
-GRASS_TIP = (0.20, 0.45, 0.06)
-DIRT = (0.20, 0.11, 0.06)
+GRASS = (0.045, 0.23, 0.075)
+GRASS_TIP = (0.43, 0.68, 0.095)
+DIRT = (0.48, 0.23, 0.09)
 WINDOW = (1.0, 0.62, 0.22)
 
 
@@ -269,7 +268,7 @@ def sunset_world(sun_dir: Vector, light: float = 0.8) -> None:
     glow.blend_type = "ADD"
     links.new(sharp.outputs["Value"], glow.inputs["Factor"])
     links.new(ramp.outputs["Color"], glow.inputs["A"])
-    glow.inputs["B"].default_value = (1.0, 0.7, 0.35, 1.0)
+    glow.inputs["B"].default_value = (0.62, 0.32, 0.10, 1.0)
     bg = nodes.new("ShaderNodeBackground")
     bg.name = "Sky"
     links.new(glow.outputs["Result"], bg.inputs["Color"])
@@ -361,20 +360,6 @@ def resize(rgba: np.ndarray, w: int, h: int) -> np.ndarray:
     return rgba[ys][:, xs]
 
 
-def crop_layer(rgba: np.ndarray) -> tuple[np.ndarray, list[float]]:
-    """The layer cut to what it holds, and where that sits in the 1920x1080 painting (shares)."""
-    alpha = rgba[..., 3]
-    rows = np.where(alpha.max(axis=1) > 0.02)[0]
-    cols = np.where(alpha.max(axis=0) > 0.02)[0]
-    if rows.size == 0 or cols.size == 0:
-        raise SystemExit("a layer came out empty")
-    h, w = alpha.shape
-    top, bottom = max(rows[0] - PAD, 0), min(rows[-1] + PAD + 1, h)
-    left, right = max(cols[0] - PAD, 0), min(cols[-1] + PAD + 1, w)
-    place = [left / WIDTH, top / HEIGHT, (right - left) / WIDTH, (bottom - top) / HEIGHT]
-    return rgba[top:bottom, left:right], [round(v, 4) for v in place]
-
-
 # --- The scene -----------------------------------------------------------------------------------
 
 def smoothstep(a: float, b: float, x: float) -> float:
@@ -403,16 +388,16 @@ SCENE_SUN = Vector((0.5, 1.0, 0.1)).normalized()
 # The camera: where its eye is (the hilltop is at height 0), which way it looks (degrees right of
 # straight ahead, degrees down) and its lens (mm).
 CAMERA_AT, CAMERA_YAW, CAMERA_PITCH, CAMERA_LENS = (-2.6, -14.6, 1.9), 8.0, 2.7, 34.0
-TITAN_AT, TITAN_TURN, TITAN_SCALE = (0.3, 0.0), 135.0, 2.0
-TAMER_AT, TAMER_TURN = (3.0, -0.4), -42.0
+TITAN_AT, TITAN_TURN, TITAN_SCALE = (0.69, 0.0), 135.0, 1.91
+TAMER_AT, TAMER_TURN = (2.95, -0.4), -42.0
 # How strong each layer's light is (sun, fill, sky; 1 = full): the far town at dusk, so its lit
 # windows show; the hill and the plants in front a little darker than the tamer and titan.
 LAYER_LIGHT = {
-    "city": (0.02, 0.015, 0.035),
-    "hill": (0.4, 0.05, 0.08),
-    "heroes": (1.0, 1.0, 1.0),
-    "leaves-top": (0.35, 0.12, 0.2),
-    "leaves-bottom": (0.35, 0.12, 0.2),
+    "city": (0.16, 0.06, 0.12),
+    "hill": (0.92, 0.23, 0.32),
+    "heroes": (1.62, 1.44, 1.2),
+    "leaves-top": (0.8, 0.24, 0.35),
+    "leaves-bottom": (0.8, 0.24, 0.35),
 }
 
 
@@ -442,21 +427,21 @@ def grid_mesh(name, x0, x1, y0, y1, step, height, col, mat) -> bpy.types.Object:
     return mesh_object(name, verts, faces, col, mat, smooth=True)
 
 
-def grass_material() -> bpy.types.Material:
-    """Flat grass with soft patches of a lighter green, like the story's meadows."""
-    mat = bpy.data.materials.new("MenuGrass")
+def ground_paint(name="MenuGrass", dark=GRASS, light=(0.23, 0.43, 0.065), scale=0.32):
+    """Soft swathes of colour across grass, paths and wood."""
+    mat = bpy.data.materials.new(name)
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     bsdf.inputs["Roughness"].default_value = 1.0
     noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 0.08
+    noise.inputs["Scale"].default_value = scale
     coord = nt.nodes.new("ShaderNodeTexCoord")
     nt.links.new(coord.outputs["Object"], noise.inputs["Vector"])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.4
-    ramp.color_ramp.elements[0].color = (*GRASS, 1.0)
+    ramp.color_ramp.elements[0].color = (*dark, 1.0)
     ramp.color_ramp.elements[1].position = 0.65
-    ramp.color_ramp.elements[1].color = (0.2, 0.36, 0.08, 1.0)
+    ramp.color_ramp.elements[1].color = (*light, 1.0)
     nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     return mat
@@ -500,15 +485,14 @@ def path_points():
 
 
 def build_path(col) -> None:
-    mat = flat_material("MenuPath", DIRT, rough=1.0)
-    mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1.0
+    mat = ground_paint("MenuPath", (0.28, 0.12, 0.065), DIRT, 1.3)
     verts, faces = [], []
     pts = list(path_points())
     for i, (p, t) in enumerate(pts):
         q = pts[min(i + 1, len(pts) - 1)][0] - pts[max(i - 1, 0)][0]
         side = Vector((-q.y, q.x)).normalized() * (0.9 - 0.5 * t)
         for s in (-1, 1):
-            v = p + side * s
+            v = p + side * s * (1.0 + 0.09 * math.sin(i * 2.4 + s))
             verts.append((v.x, v.y, hill_z(v.x, v.y) + 0.04))
         if i:
             n = len(verts)
@@ -525,7 +509,7 @@ def on_path(x: float, y: float, margin: float) -> bool:
 
 
 def build_hill(col, sources, rng) -> None:
-    grid_mesh("Hill", -70.0, 70.0, -30.0, 70.0, 1.0, hill_z, col, grass_material())
+    grid_mesh("Hill", -70.0, 70.0, -30.0, 70.0, 1.0, hill_z, col, ground_paint())
     build_path(col)
     tuft = tuft_source(sources)
     flowers = source("story/wild/flowers.glb", sources)
@@ -587,7 +571,7 @@ def build_city(col, sources, rng) -> None:
             instance(rng.choice(houses), col, (px, py, z), turn, (s, s, s * tall))
     for x in (-140.0, 90.0):
         instance(gate, col, (x, 470.0, z), 0.0, 5.0)
-    hills = flat_material("MenuFarHills", (0.16, 0.07, 0.24), rough=1.0)
+    hills = flat_material("MenuFarHills", (0.33, 0.12, 0.28), emission=0.48)
     for k in range(9):
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1.0)
         ob = bpy.context.active_object
@@ -595,6 +579,16 @@ def build_city(col, sources, rng) -> None:
         ob.data.materials.append(hills)
         ob.location = (-1600 + k * 400 + rng.uniform(-100, 100), rng.uniform(2300, 2600), z - 30)
         ob.scale = (rng.uniform(350, 550), rng.uniform(150, 250), rng.uniform(80, 150))
+    # Two overlapping, progressively cooler ridges between the houses and the far hills.
+    for j, colour in enumerate(((0.15, 0.065, 0.22), (0.055, 0.038, 0.145))):
+        verts, faces = [], []
+        for i in range(161):
+            x = i * 18 - 1440
+            z_top = -8 - j*31 + 15*math.sin(x*.011 + j*4) + 6*math.sin(x*.027) + 2*math.cos(x*.073)
+            verts.extend([(x, 1900-j*180, h) for h in (-120, z_top)])
+            if i:
+                faces.append((2*i-2, 2*i, 2*i+1, 2*i-1))
+        mesh_object("Ridge", verts, faces, col, flat_material("Haze", colour, emission=.7))
 
 
 def build_cloud(col, rng) -> bpy.types.Object:
@@ -620,7 +614,13 @@ def build_cloud(col, rng) -> bpy.types.Object:
     nt.links.new(sep.outputs["Z"], rng_map.inputs["Value"])
     nt.links.new(rng_map.outputs["Result"], ramp.inputs["Fac"])
     emit = nt.nodes.new("ShaderNodeEmission")
-    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    # A peach rim around each lobe, with a cooler centre.
+    facing = nt.nodes.new("ShaderNodeLayerWeight")
+    rim = nt.nodes.new("ShaderNodeMixRGB")
+    nt.links.new(facing.outputs["Facing"], rim.inputs[0])
+    nt.links.new(ramp.outputs["Color"], rim.inputs[1])
+    rim.inputs[2].default_value = (1.0, .81, .46, 1)
+    nt.links.new(rim.outputs[0], emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
     puffs = [(0.0, 0.0, 0.3, 1.25), (-1.4, 0.1, 0.0, 0.95), (1.5, -0.1, 0.05, 1.0), (-2.6, 0.0, -0.25, 0.65),
              (2.7, 0.0, -0.2, 0.7), (0.6, 0.2, 0.9, 0.85), (-0.8, -0.1, 0.75, 0.8), (0.0, 0.0, -0.3, 1.0)]
@@ -639,7 +639,7 @@ def build_cloud(col, rng) -> bpy.types.Object:
     cloud.scale = (1.0, 1.0, 0.62)
     # Flatten the bottom: a cloud floats on a flat base.
     for v in cloud.data.vertices:
-        v.co.z = max(v.co.z, -0.35)
+        v.co.z = max(v.co.z, -0.31 + .038*math.sin(v.co.x*6))
     cloud.location = (0.0, 0.0, 500.0)
     return cloud
 
@@ -658,10 +658,30 @@ def build_leaves(top, bottom, sources) -> None:
     bush = source("story/bush.glb", sources)
     under = source("story/wild/undergrowth.glb", sources)
     # A tree just right of the camera, sunk so only its crown dips into the top-right corner.
-    instance(tree, top, camera_point(6.9, 12.0, -3.0), 30.0, 1.9)
+    instance(tree, top, camera_point(7.02, 12.0, -3.0), 30.0, 1.9)
     # A bush just left of it and low, rising into the bottom-left corner.
-    instance(bush, bottom, camera_point(-2.1, 3.0, -1.75), 20.0, 1.5)
-    instance(under, bottom, camera_point(-1.5, 2.6, -1.55), 0.0, 1.2)
+    instance(bush, bottom, camera_point(-2.1, 3.0, -1.83), 20.0, 1.5)
+    instance(under, bottom, camera_point(-1.54, 2.6, -1.60), 0.0, 1.02)
+    # Sprays of folded leaves on the sunward edge of the two dark masses.
+    paints = [flat_material("Leaf", c, emission=.14) for c in
+              ((.08,.30,.09), (.23,.43,.065), (.035,.16,.08), (.48,.58,.09))]
+    rng = random.Random(37)
+    for col, centres, sign in [
+        (top, [(5.03,.75), (4.84,1.03), (4.63,1.42), (5.06,1.75), (4.7,2.04)], -1),
+        (bottom, [(-4.97,-2.76), (-4.58,-2.79), (-4.17,-2.96), (-3.84,-3.16)], 1),
+    ]:
+        for x, z in centres:
+            for k in range(7):
+                a = rng.uniform(-1.25, 1.25)
+                size = rng.uniform(.22, .54)
+                depth = rng.uniform(9.1, 9.4) if sign < 0 else rng.uniform(1.7, 1.9)
+                verts = []
+                for u, v in ((0,0), (.42,-.25), (1,0), (.42,.25), (.5,0)):
+                    right = x + sign*size*(u*math.cos(a)-v*math.sin(a))
+                    up = z + size*(u*math.sin(a)+v*math.cos(a))
+                    d = depth * (.991 if u == .5 else 1)
+                    verts.append(camera_point(right*d/10, d, up*d/10))
+                mesh_object("Leaf", verts, [(i,(i+1)%4,4) for i in range(4)], col, rng.choice(paints), True)
 
 
 def build_scene(rng) -> dict:
@@ -705,6 +725,20 @@ def show_only(layers: dict, name: str | None) -> None:
         col.hide_render = key != name
 
 
+def sunset(sky):
+    """A low sun and thin wisps of apricot cloud, painted into the distant sky."""
+    h, w = sky.shape[:2]
+    y, x = np.ogrid[:h, :w]
+    d = np.hypot(x - .825*w, y - .366*h)
+    glow = .38*np.exp(-d/130) + .24*np.exp(-d/42)
+    for cx, cy, length, height in [(.20,.31,210,5), (.12,.33,115,3), (.74,.335,110,4),
+                                    (.905,.285,170,5), (.936,.30,95,2), (.42,.245,125,3)]:
+        wave = 1.6*np.sin(x*.042) + 2*np.sin(x*.022)
+        glow += .21*np.exp(-((x-cx*w)/length)**2 - ((y-cy*h+wave)/height)**2)
+    light = np.maximum(np.clip(44-d, 0, 1), glow)[..., None]
+    sky[..., :3] += light * (np.array([1., .99, .83]) - sky[..., :3])
+
+
 def render_scene(layers: dict, out: str, work: str) -> dict:
     sc = bpy.context.scene
     tall = int(HEIGHT * (1.0 + BELOW))
@@ -716,6 +750,7 @@ def render_scene(layers: dict, out: str, work: str) -> dict:
     shift = cam.data.shift_y
     cam.data.shift_y = 0.0
     sky = read_pixels(render(os.path.join(work, "sky.png"), *SKY_SIZE))
+    sunset(sky)
     write_webp(sky, os.path.join(out, "sky.webp"), 88)
     cam.data.shift_y = shift
     sc.render.film_transparent = True
@@ -738,14 +773,31 @@ def render_scene(layers: dict, out: str, work: str) -> dict:
         if name in KEEP_ABOVE:
             # Only the crown: the foot of the trunk shows in the far corner.
             rgba[int(KEEP_ABOVE[name] * HEIGHT):, :, 3] = 0.0
-        layer, place = crop_layer(rgba)
-        write_webp(layer, os.path.join(out, name + ".webp"))
+        # Preserve the pixel windows already assigned by build_menu.gd, even
+        # when a new pose or a foreground leaf changes the alpha bounds.
+        x, y, w, h = {
+            "city": (0,414,1920,774), "hill": (0,572,1920,616), "heroes": (810,245,626,464),
+            "leaves-top": (1672,0,248,420), "leaves-bottom": (0,883,507,305),
+        }[name]
+        layer = rgba[y:y+h, x:x+w]
+        if not layer[..., 3].any() or any((edge > .02).any() for edge in (
+            rgba[:y,:,3], rgba[y+h:,:,3], rgba[:,:x,3], rgba[:,x+w:,3]
+        )):
+            raise SystemExit(f"{name} does not fit its menu frame")
+        place = [round(v, 4) for v in (x/WIDTH, y/HEIGHT, w/WIDTH, h/HEIGHT)]
+        if name == "city":
+            # A veil of rose light near the skyline, strongest towards the sunset.
+            row, col = np.ogrid[:h, :w]
+            haze = np.exp(-row/97) * (.21 + .28*np.exp(-((col-1580)/420)**2))
+            layer[..., :3] += haze[..., None] * (np.array([1., .57, .44]) - layer[..., :3])
+        quality = {"hill": 76, "leaves-bottom": 72, "leaves-top": 76}.get(name, 90)
+        write_webp(layer, os.path.join(out, name + ".webp"), quality)
         places[name] = place
     # One cloud, from its own camera.
     show_only(layers, "cloud")
     cloud_cam = camera((0.0, -11.0, 500.0), (0.0, 0.0, 500.0), 50.0, "CloudCamera")
     rgba = read_pixels(render(os.path.join(work, "cloud.png"), 1024, 512))
-    cloud, _ = crop_layer(rgba)
+    cloud = rgba[136:292, 84:960]
     write_webp(cloud, os.path.join(out, "cloud.webp"))
     sc.camera = cam
     bpy.data.objects.remove(cloud_cam)
@@ -759,17 +811,14 @@ def preview(layers: dict, work: str) -> None:
     os.makedirs(folder, exist_ok=True)
     places = render_scene(layers, folder, work)
     tall = int(HEIGHT * (1.0 + BELOW))
-    canvas = read_pixels(os.path.join(work, "sky.png"))[..., :3]
+    canvas = read_pixels(os.path.join(folder, "sky.webp"))[..., :3]
     ys = (np.arange(tall) * canvas.shape[0] / HEIGHT).astype(int).clip(0, canvas.shape[0] - 1)
     xs = (np.arange(WIDTH) * canvas.shape[1] / WIDTH).astype(int)
     canvas = canvas[ys][:, xs]
     for name in ("city", "hill", "heroes", "leaves-top", "leaves-bottom"):
-        x, y, w, h = places[name]
-        layer = read_pixels(os.path.join(work, name + ".png"))
-        if name in KEEP_ABOVE:
-            layer[int(KEEP_ABOVE[name] * HEIGHT):, :, 3] = 0.0
+        x, y, _, _ = places[name]
+        part = read_pixels(os.path.join(folder, name + ".webp"))
         x0, y0 = int(round(x * WIDTH)), int(round(y * HEIGHT))
-        part = layer[y0:y0 + int(round(h * HEIGHT)), x0:x0 + int(round(w * WIDTH))]
         a = part[..., 3:4]
         region = canvas[y0:y0 + part.shape[0], x0:x0 + part.shape[1]]
         region[:] = part[..., :3] * a + region * (1.0 - a)
@@ -798,21 +847,27 @@ def meadow_z(x: float, y: float) -> float:
     return -0.004 * (x * x + max(y, 0.0) ** 2 * 0.3)
 
 
-def mode_stage(rng, radius: float = 9.0, tufts: int = 1500, meadow: bool = True) -> bpy.types.Collection:
+def mode_stage(rng, radius: float = 9.0, tufts: int = 1500, meadow: bool = True, path=False) -> bpy.types.Collection:
     """Sky, light and (with `meadow`) a gently rounded meadow round the middle."""
     col = collection("stage")
     sunset_world(MODE_GLOW)
-    evening_lights(MODE_SUN, 3.2, 1.6)
+    evening_lights(MODE_SUN, 3.0, 2.0)
     if not meadow:
         return col
-    mat = flat_material("ModeGround", GRASS, rough=1.0)
+    mat = ground_paint()
     grid_mesh("Ground", -40.0, 40.0, -20.0, 60.0, 1.0,
               meadow_z, col, mat)
     sources = collection("Sources")
     tuft = tuft_source(sources)
     for _ in range(tufts):
         x, y = rng.uniform(-radius, radius), rng.uniform(-radius * 0.6, radius * 1.4)
-        instance(tuft, col, (x, y, meadow_z(x, y)), rng.uniform(0, 360), rng.uniform(0.4, 0.7))
+        if path and abs(x - .4*math.sin(y*.25)) < .92 - .015*(y+6):
+            continue
+        instance(tuft, col, (x, y, meadow_z(x, y)), rng.uniform(0, 360), rng.uniform(0.32, 0.56))
+    flowers = source("story/wild/flowers.glb", sources)
+    for side in (-1, 1):
+        for x, y in ((1.7,-1.6), (2.8,.6), (3.2,2.1), (4.0,3.3)):
+            instance(flowers, col, (side*x,y,meadow_z(x,y)), rng.uniform(0,360), .62)
     for lc in bpy.context.view_layer.layer_collection.children:
         if lc.name == "Sources":
             lc.exclude = True
@@ -821,7 +876,11 @@ def mode_stage(rng, radius: float = 9.0, tufts: int = 1500, meadow: bool = True)
 
 def sparkles(col, centre, spread, count, rng, colour=(1.0, 0.85, 0.4), size=(0.03, 0.08)) -> None:
     mat = flat_material("Sparkle", colour, emission=1.0)
-    for _ in range(count):
+    for i in range(count):
+        if i % 4 == 0:
+            at = Vector(centre) + Vector([rng.uniform(-a, a) for a in spread])
+            star(col, at, rng.uniform(*size)*1.8, colour, 4)
+            continue
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=rng.uniform(*size))
         ob = bpy.context.active_object
         link_only(ob, col)
@@ -923,7 +982,7 @@ def vertex_colours_as_srgb(src: bpy.types.Collection) -> None:
         nt = mat.node_tree
         if any(n.label == "sRGB to linear" for n in nt.nodes):
             raise SystemExit(f"{src.name}: {mat.name} is converted already (shared with another model?)")
-        for attr in [n for n in nt.nodes if n.type == "ATTRIBUTE"]:
+        for attr in [n for n in nt.nodes if n.type in {"ATTRIBUTE", "VERTEX_COLOR"}]:
             colour = attr.outputs["Color"]
             targets = [link.to_socket for link in colour.links]
             if not targets:
@@ -964,10 +1023,10 @@ def mode_story(rng) -> None:
     comes from CARD_SIZE in scripts/menu/menu.gd and CARD_BORDER and NAME_HEIGHT in scenes/menu/build_menu.gd
     (the picture covers the rest of the card): frame the picture again when those change. The buildings'
     and trees' colours are read as the game reads them (vertex_colours_as_srgb)."""
-    col = mode_stage(rng, tufts=2500)
+    col = mode_stage(rng, tufts=2500, path=True)
     sources = bpy.data.collections["Sources"]
 
-    path = flat_material("StoryPath", (0.42, 0.24, 0.10), rough=1.0)
+    path = ground_paint("StoryPath", (.39,.19,.075), (.61,.34,.13), 1.6)
     verts, faces = [], []
     for i in range(30):
         y = -6.0 + i * 0.8
@@ -999,7 +1058,7 @@ def mode_story(rng) -> None:
     fence = source("story/props/fence.glb", sources)
     for k in range(3):
         instance(fence, col, (-2.2, -2.0 + k * 2.0, -0.02), 90.0, 1.0)
-    camera((0.9, -4.6, 1.6), (0.1, 10.0, 1.5), 32.0)
+    camera((0.9, -4.6, 1.6), (0.1, 10.0, 1.5), 33.0)
 
 
 def mode_dex(rng) -> None:
@@ -1015,7 +1074,7 @@ def mode_dex(rng) -> None:
         place(t, (*at, -0.004 * at[0] * at[0]), 0.0, scale)
         face(t, heading, True)
         pose_at(t, frame)
-    camera((0.0, -5.6, 1.05), (0.0, 0.0, 0.8), 33.0)
+    camera((0.0, -5.6, 1.15), (0.0, 0.0, 0.83), 37.0)
 
 
 def picture_material(path: str) -> bpy.types.Material:
@@ -1071,12 +1130,12 @@ def mode_pack(rng) -> None:
     # The torn-off top, flying up and back.
     picture_card("Top", col, wrapper, wide, tall, (-0.3, 0.25, 2.95), (35.0, 15.0, 25.0), 0.9, 1.0, "low")
     # Rays of light from the open top.
-    ray_mat = flat_material("Ray", (1.0, 0.72, 0.25), emission=1.6)
+    ray_mat = flat_material("Ray", (1.0, 0.40, 0.075), emission=1.15)
     verts, faces = [], []
     for k in range(11):
         a = math.radians(-70 + k * 14)
         tip = Vector((math.sin(a) * 4.0, 0.6, 2.25 + math.cos(a) * 4.0))
-        side = Vector((math.cos(a), 0.0, -math.sin(a))) * 0.32
+        side = Vector((math.cos(a), 0.0, -math.sin(a))) * (.18 if k%2 else .37)
         n = len(verts)
         verts += [(0.15, 0.6, 2.25), tuple(tip + side), tuple(tip - side)]
         faces.append((n, n + 1, n + 2))
@@ -1090,12 +1149,12 @@ def mode_pack(rng) -> None:
     ]):
         picture_card(f"Card{k}", col, back, 0.68, 0.95, at, turn)
     bubbo = import_glb("titans/bubbo.glb", col, "attack")
-    place(bubbo, (0.15, -0.3, 2.8), 0.0, 0.85)
+    place(bubbo, (0.05, -0.45, 2.61), 0.0, 1.1)
     face(bubbo, 185.0, True)
     pose_at(bubbo, 8)
     sparkles(col, (0.0, -0.4, 3.0), (2.2, 0.4, 1.4), 45, rng)
     # The menu card shows only the middle two thirds of the height: keep everything in there.
-    camera((0.0, -6.5, 2.2), (0.0, 0.0, 2.2), 40.0)
+    camera((0.0, -6.5, 2.16), (0.0, 0.0, 2.16), 43.0)
 
 
 def mode_multiplayer(rng) -> None:
@@ -1112,23 +1171,24 @@ def mode_multiplayer(rng) -> None:
         faces.append((n, n + 1, (n + 3) % 128, (n + 2) % 128))
     mesh_object("Ring", verts, faces, col, ring)
     left = import_glb("story/tamer/tamer.glb", col, "idle")
-    place(left, (-2.75, 1.0, -0.03))
+    place(left, (-3.04, 1.0, -0.038))
     face(left, 105.0, False)
     pose_at(left, 10)
     right = import_glb("story/tamer/tamer.glb", col, "idle")
-    place(right, (3.05, 0.0, -0.035))
+    place(right, (3.04, 1.0, -0.038))
     face(right, 255.0, False)
     pose_at(right, 22)
     recolour(right, {"cap": (0.32, 0.06, 0.55), "jacket": (0.08, 0.42, 0.12), "shorts": (0.35, 0.25, 0.12)})
     knite = import_glb("titans/diamondknite.glb", col, "attack")
     place(knite, (-1.45, 0.0, -0.01), 0.0, 1.15)
-    face(knite, 100.0, True)
+    face(knite, 116.0, True)
     pose_at(knite, 8)
     hound = import_glb("titans/blazehound.glb", col, "attack")
-    place(hound, (1.5, 0.0, -0.01), 0.0, 1.25)
-    face(hound, 260.0, True)
+    place(hound, (1.41, 0.0, -0.01), 0.0, 1.16)
+    face(hound, 238.0, True)
     pose_at(hound, 8)
-    star(col, (0.0, -0.2, 1.25), 0.55, (1.0, 0.85, 0.35))
+    star(col, (0.0, -0.18, 1.25), 0.67, (1.0, 0.15, 0.015))
+    star(col, (0.0, -0.2, 1.25), 0.48, (1.0, 0.85, 0.35))
     sparkles(col, (0.0, -0.2, 1.25), (0.7, 0.3, 0.6), 24, rng)
     camera((0.0, -6.4, 1.6), (0.0, 0.3, 0.95), 34.0)
 
@@ -1152,8 +1212,11 @@ def mode_upload(rng) -> None:
     col = collection("stage")
     sunset_world(MODE_GLOW, 0.9)
     evening_lights(MODE_SUN, 3.0, 1.4)
-    desk = flat_material("Desk", (0.30, 0.15, 0.07), rough=0.6)
+    desk = ground_paint("Desk", (.16,.063,.035), (.26,.112,.05), 1.1)
     mesh_object("Desk", [(-30, -20, 0), (30, -20, 0), (30, 40, 0), (-30, 40, 0)], [(0, 1, 2, 3)], col, desk)
+    for i in range(-2, 4):
+        y = .75*i + .28
+        crayon_line(col, [(-4,y,-.006), (4,y,-.006)], (.085,.025,.018), "Plank", .009)
     paper = flat_material("Paper", (0.92, 0.9, 0.84), rough=1.0)
     paper_ob = mesh_object("Paper", [(-1.05, -1.5, 0.005), (1.05, -1.5, 0.005), (1.05, 1.5, 0.005), (-1.05, 1.5, 0.005)],
                            [(0, 1, 2, 3)], col, paper)
@@ -1167,7 +1230,7 @@ def mode_upload(rng) -> None:
     for s in (-1, 1):
         crayon_line(col, [(s * 0.55, 0.1, z), (s * 1.0, 0.7, z), (s * 0.85, 0.2, z), (s * 0.95, -0.05, z), (s * 0.58, -0.25, z)],
                     (0.95, 0.45, 0.05), f"DrawWing{s}", 0.02)
-    crayon_line(col, [(0.3, -0.85, z), (0.55, -1.15, z), (0.85, -1.05, z), (0.95, -1.3, z)], (0.85, 0.1, 0.12), "DrawTail")
+    crayon_line(col, [(0.3, -0.85, z), (0.45, -1.15, z), (0.68, -1.05, z), (0.76, -1.3, z)], (0.85, 0.1, 0.12), "DrawTail")
     crayon_line(col, [(-0.25, 0.05, z), (0.0, -0.12, z), (0.25, 0.05, z)], (0.1, 0.1, 0.1), "DrawSmile", 0.015)
     for s in (-1, 1):
         eye = [(s * 0.22 + 0.07 * math.cos(a), 0.3 + 0.07 * math.sin(a), z) for a in np.linspace(0.0, math.tau, 12)]
@@ -1179,6 +1242,13 @@ def mode_upload(rng) -> None:
         mat = flat_material(f"Crayon{k}", colour, rough=0.5)
         bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.07, depth=0.75, location=(at[0], at[1], 0.07))
         stick = bpy.context.active_object
+        for offset in (-.27,.27):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=.072, depth=.042)
+            band = bpy.context.active_object
+            link_only(band, col)
+            band.data.materials.append(paper)
+            band.parent = stick
+            band.location = (0,0,offset)
         bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.07, depth=0.16, location=(at[0], at[1], 0.07 + 0.455))
         tip = bpy.context.active_object
         for ob in (stick, tip):
@@ -1197,8 +1267,8 @@ def mode_upload(rng) -> None:
     place(drageen, (0.0, 0.0, 0.35), 0.0, 0.8)
     face(drageen, 180.0, True)
     pose_at(drageen, 12)
-    sparkles(col, (0.0, -0.1, 0.9), (1.0, 0.8, 0.9), 40, rng, (0.7, 0.4, 1.0))
-    camera((0.0, -3.4, 2.9), (0.0, 0.0, 0.6), 34.0)
+    sparkles(col, (0.0, -0.1, 0.9), (1.0, 0.8, 0.9), 22, rng, (0.7, 0.4, 1.0), (.02,.05))
+    camera((0.0, -3.4, 2.9), (0.0, 0.0, 0.72), 33.0)
 
 
 MODES = {
@@ -1246,7 +1316,8 @@ def main() -> int:
             bpy.context.scene.render.film_transparent = False
             build(random.Random(11))
             rgba = read_pixels(render(os.path.join(work, f"mode-{name}.png"), MODE_SIZE * 2, MODE_SIZE * 2))
-            write_webp(resize(rgba, MODE_SIZE, MODE_SIZE), os.path.join(out, f"mode-{name}.webp"), 88)
+            quality = 85 if name == "upload" else 88
+            write_webp(resize(rgba, MODE_SIZE, MODE_SIZE), os.path.join(out, f"mode-{name}.webp"), quality)
     return 0
 
 
