@@ -35,21 +35,21 @@ import ladder_kit as lk  # noqa: E402
 
 TITAN_ID = "crownadon"
 PALETTE = {  # linear colour, roughness, metallic, emission
-    "M_Iris": ((0.19, 0.029, 0.026), 0.3, 0.0, 0.0),
+    "M_Iris": ((0.25, 0.066, 0.034), 0.3, 0.0, 0.0),
     "M_Pupil": ((0.021, 0.002, 0.014), 0.3, 0.0, 0.0),
     "M_Dark": ((0.016, 0.001, 0.005), 0.8, 0.0, 0.0),
-    "M_Plate": ((0.72, 0.274, 0.004), 0.45, 0.1, 0.0),
-    "M_Armour": ((1, 1, 1), 0.45, 0.1, 0.0),
-    "M_Feather": ((1, 1, 1), 0.65, 0.0, 0.0),
+    "M_Plate": ((0.84, 0.463, 0.0), 0.4, 0.49, 0.0),
+    "M_Armour": ((1, 1, 1), 0.386, 0.63, 0.0),
+    "M_Feather": ((1, 1, 1), 0.425, 0.56, 0.0),
     "M_Spark": ((1, 0.86, 0.47), 0.4, 0.0, 1.8),
-    "M_Crystal": ((1, 1, 1), 0.34, 0.12, 0.0),
-    "M_Claw": ((0.98, 0.59, 0.18), 0.38, 0.0, 0.0),
+    "M_Crystal": ((1, 1, 1), 0.36, 0.48, 0.0),
+    "M_Claw": ((0.98, 0.76, 0.126), 0.38, 0.0, 0.0),
 }
 PLUM = Vector((0.134, 0.012, 0.052))
-COPPER = Vector((0.362, 0.085, 0.021))
-GOLD = Vector((0.76, 0.325, 0.001))
-LIGHT = Vector((1.0, 0.684, 0.019))
-GLEAM = Vector((1.0, 0.91, 0.52))
+COPPER = Vector((0.68, 0.136, 0.0))
+GOLD = Vector((0.82, 0.474, 0.0))
+LIGHT = Vector((1.0, 0.766, 0.0))
+GLEAM = Vector((1.0, 0.96, 0.274))
 SPARK = (1.0, 0.92, 0.6)
 
 # Keep the original joints. Sculpt the longer neck, outstretched hands and curled tail around them.
@@ -106,9 +106,9 @@ def body_blobs() -> list:
 def base_colour(co: Vector, n: Vector) -> tuple:
     # A violet bounce under the chin and tail, amber flanks and a warm yellow face.
     face = k.smoothstep(2.39, 2.65, co.z)
-    shade = PLUM.lerp(COPPER, k.smoothstep(-0.74, 0.0, n.z))
-    light = k.smoothstep(-0.32, 0.74, n.z - n.y * 0.35 + face * 0.24)
-    return tuple(shade.lerp(GOLD, light).lerp(LIGHT, 0.095 * light ** 3))
+    shade = PLUM.lerp(COPPER, k.smoothstep(-1.04, -0.31, n.z))
+    light = k.smoothstep(-0.31, 0.58, n.z - n.y * 0.28 + face * 0.19)
+    return tuple(shade.lerp(GOLD, light).lerp(LIGHT, 0.17 * light ** 3))
 
 
 def tail_coordinate(co: Vector) -> float:
@@ -144,11 +144,33 @@ def shade(sh: k.Shader) -> None:
     sh.noise(1.0, size=0.18, amount=0.078)
     sh.noise(1.0, size=0.055, amount=0.028, depth=0.0003)
     sh.scales(sh.masks[0], size=0.209, dark=0.21, depth=0.0018, jitter=0.06)
+    # Trace the edge of each shoulder plate on the sculpt itself. The line
+    # sweeps down over the deltoid and turns up as it wraps around the arm.
+    x, y, z = sh.math("ABSOLUTE", sh.comp(0)), sh.comp(1), sh.comp(2)
+    offset = sh.math("SUBTRACT", x, 0.575)
+    arc = sh.math("MULTIPLY", 1.28, sh.math("MULTIPLY", offset, offset))
+    dist = sh.math("SUBTRACT", sh.math("SUBTRACT", z, 1.766), arc)
+    arm = sh.math("MULTIPLY", sh.ramp(x, 0.39, 0.49), sh.ramp(y, 0.15, 0.015))
+    for at, width, colour, amount in ((0.035, 0.062, COPPER, 0.87), (0.0, 0.021, PLUM, 0.95)):
+        edge = sh.math("ABSOLUTE", sh.math("SUBTRACT", dist, at))
+        line = sh.math("MULTIPLY", arm, sh.ramp(edge, 0.003, width, 1, 0))
+        sh.tint(line, tuple(colour), amount)
+        sh.add_height(line, -0.001)
     sh.glow_spots(sh.masks[1], size=0.144, radius=0.132, colour=SPARK, glow=(1, 0.71, 0.22), hot=(1, 1, 0.87))
+    front = sh.ramp(y, 0.06, -0.16)
     for s in (1, -1):
+        knee = sh.oval((0.422 * s, -0.31, 0.501), (0, -1, 0), (0.158, 0.136), soft=0.17)
+        inner = sh.oval((0.422 * s, -0.31, 0.51), (0, -1, 0), (0.146, 0.118), soft=0.18)
+        inner = sh.math("MULTIPLY", inner, front)
+        sh.tint(sh.math("MULTIPLY", knee, front), tuple(PLUM), 0.92)
+        sh.tint(inner, tuple(GOLD), 0.94)
+        sh.add_height(inner, 0.004)
         for x, z, w, h, a in [(0.425, 0.83, 0.021, 0.105, 19), (0.49, 0.89, 0.014, 0.025, 20),
+                              (0.448, 0.557, 0.041, 0.019, -21), (0.527, 1.971, 0.054, 0.019, -29),
+                              (0.605, 1.918, 0.017, 0.015, 0),
                               (0.078, 2.71, 0.035, 0.013, -14), (0.171, 2.65, 0.029, 0.011, 9)]:
             shine = sh.oval((x * s, 0, z), (0, -1, 0), (w, h), turn=a * s, soft=0.35)
+            shine = sh.math("MULTIPLY", shine, front)
             sh.tint(shine, SPARK)
             sh.add_glow(shine, (0.6, 0.35, 0.06))
 
@@ -171,15 +193,15 @@ def build_head(body, mats: dict) -> list:
     parts = []
     for s in (1, -1):
         parts += k.cartoon_eye(bvh, sx((0.208, -0.32, 2.841), s), (0, -1, 0), mats, s,
-                               size=(0.101, 0.102),
-                               white=(1, 0.86, 0.68), iris_share=(0.654, 0.79), look=(-0.208, -0.073),
-                               lid_width=0.016, slant=5, segs=32)
+                               size=(0.113, 0.093),
+                               white=(1, 0.92, 0.81), iris_share=(0.655, 0.83), look=(-0.217, -0.041),
+                               lid_width=0.018, slant=3, segs=32)
         # Arched gold brow and a pair of swept cheek scales framing the face.
         brow = []
         for j in range(11):
             a = math.radians(158 - j * 13)
             x = 0.201 + 0.142 * math.cos(a)
-            z = 2.859 + 0.13 * math.sin(a) - 0.027 * math.cos(a)
+            z = 2.848 + 0.13 * math.sin(a) + 0.012 * math.cos(a)
             p, _ = k.surface(bvh, (x * s, -0.32, z), (0, -1, 0))
             brow.append(p)
         parts.append(k.part(f"Brow{s}", k.tube(brow, [0.012 + 0.019 * math.sin(math.pi * j / 10)
@@ -194,15 +216,15 @@ def build_head(body, mats: dict) -> list:
         parts.append(k.part(f"Nostril{s}", k.ellipsoid(loc - nrm * 0.007, Vector((0.019, 0.018, 0.031)),
                                                         (10, 6), Matrix.Rotation(0.53 * s, 3, 'Y')),
                             mats["M_Dark"], smooth=True, label="Nostrils"))
-    # A single stroke, turning up twice from the lip to the dimple on either cheek.
+    # A shallow smile, flicking upwards at the cheeks.
     pts, radii = [], []
     for i in range(-16, 17):
         t = abs(i) / 16
-        a = i * math.pi / 25
-        z = 2.516 + 0.014 * math.sin(t * 3.7 * math.pi) + 0.139 * t ** 2
+        a = i * math.pi / 30
+        z = 2.51 + 0.009 * math.sin(t * 3 * math.pi) + 0.118 * k.smoothstep(0.21, 1, t)
         p, n = k.surface(bvh, (0, -0.71, z), (math.sin(a), -math.cos(a), 0))
         pts.append(p + n * 0.005)
-        radii.append(0.012 + 0.001 * t if abs(i) != 16 else 0.004)
+        radii.append(0.009 + 0.003 * t if abs(i) != 16 else 0.003)
     parts.append(k.part("Smile", k.tube(pts, radii, 7), mats["M_Dark"], smooth=True, label="Smile"))
     # Jewel facets change from violet reflections at the roots to sunlight at the tips.
     crest = [(0, 0, 0.539, 0.122), (0, -0.31, 0.215, 0.067)]
@@ -298,12 +320,12 @@ def wing(s: int, mats: dict) -> list:
                 t = (v.co - base).dot(d) / length
                 across = abs((v.co - base).dot(d.cross(normal))) / width
                 if row:
-                    c = PLUM.lerp(GOLD, k.smoothstep(0.135, 0.88, t))
-                    c = c.lerp(LIGHT, k.smoothstep(0.49, 1, t) * 0.51)
+                    c = PLUM.lerp(COPPER, k.smoothstep(0.11, 0.51, t))
+                    c = c.lerp(GOLD, k.smoothstep(0.24, 0.68, t)).lerp(LIGHT, k.smoothstep(0.65, 1, t))
                 else:
                     c = COPPER.lerp(GOLD, k.smoothstep(0.04, 0.47, t))
-                    c = c.lerp(LIGHT, k.smoothstep(0.2, 0.74, t)).lerp(GLEAM, k.smoothstep(0.86, 1, t))
-                colours[v] = c.lerp(COPPER, k.smoothstep(0.39, 0.5, across) * 0.43)
+                    c = c.lerp(LIGHT, k.smoothstep(0.39, 0.86, t)).lerp(GLEAM, k.smoothstep(0.87, 1, t))
+                colours[v] = c.lerp(COPPER, k.smoothstep(0.34, 0.48, across) * 0.66)
             parts.append(k.part(f"Feather{s}.{row}.{i}", bm, mats["M_Feather"], colours=colours, **w))
             if (row and i % 2) or (not row and i == 10):
                 continue
@@ -324,72 +346,96 @@ def wing(s: int, mats: dict) -> list:
 
 
 def build_armour(body, mats: dict) -> dict:
-    """Round pauldrons and twin breastplates above a single stack of broad V-shaped scutes."""
+    """Thin overlapping plates fitted to the front of the sculpt."""
     bvh = k.body_bvh(body)
     out = {"skin": []}
 
-    def shield(name, label, centre, direction, width, height, depth, point=0.0, bone="skin"):
-        d = Vector(direction).normalized()
-        across = Vector((0, 0, 1)).cross(d).normalized()
-        up = d.cross(across)
+    def plate(name, label, profile, bone="skin", warmth=0.0):
+        # A section gives x, z and relief above the surface. The upper edge
+        # beds into the skin and the lower edge stands proud over the next row.
         bm = bmesh.new()
         colours = {}
-        rings = []
-        # The back edge sinks into the skin. A narrow bronze bevel encloses the bright dome.
-        for radius, lift, colour in [(0.89, -0.62, PLUM), (1, 0.13, PLUM), (0.951, 0.39, COPPER),
-                                     (0.84, 0.62, GOLD), (0.49, 0.91, LIGHT), (0.16, 1, GOLD.lerp(LIGHT, 0.64))]:
-            ring = []
-            for j in range(16):
-                a = math.pi * j / 8
-                u, v = math.cos(a), math.sin(a)
-                x = radius * math.copysign(abs(u) ** 0.79, u)
-                z = radius * math.copysign(abs(v) ** 0.79, v)
-                offset = across * (width * x) + up * (height * z + point * abs(x))
-                hit, _ = k.surface(bvh, centre, d + offset)
-                vert = bm.verts.new(hit + d * (depth * lift))
-                c = colour.lerp(COPPER, 0.43 * k.smoothstep(0.06, -0.86, z)) if lift > 0.4 else colour
-                colours[vert] = c.lerp(GLEAM, 0.86 if j in (5, 6) and radius == 0.49 else 0)
-                ring.append(vert)
-            rings.append(ring)
-        for a, b in zip(rings, rings[1:]):
-            for j in range(len(a)):
-                bm.faces.new((a[j - 1], a[j], b[j], b[j - 1]))
-        bm.faces.new(rings[0])
-        bm.faces.new(rings[-1][::-1])
-        out.setdefault(bone, []).append(k.part(name, bm, mats["M_Armour"], colours=colours,
-                                                label=label, group="Armour", smooth=True))
+        grid = []
+        cols = (-1, -0.974, -0.88, -0.69, -0.46, -0.22, -0.05, 0, 0.05, 0.22, 0.46, 0.69, 0.88, 0.974, 1)
+        for t in (0, 0.05, 0.12, 0.31, 0.56, 0.8, 0.91, 0.966, 1):
+            row = []
+            for u in cols:
+                x, z, depth = profile(u, t)
+                hit, _, _, _ = bvh.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))
+                edge = min(1 - abs(u), t, 1 - t)
+                lift = depth * (0.59 + 0.41 * k.smoothstep(0, 0.11, edge))
+                v = bm.verts.new(hit - Vector((0, lift, 0)))
+                # A dark cut, a thin reflected edge and a broad face. The
+                # centre fold catches light down the length of the belly.
+                c = LIGHT.lerp(GOLD, k.smoothstep(0.24, 0.78, t))
+                c = c.lerp(COPPER, min(1, warmth + 0.44 * abs(u) ** 3 + 0.43 * t ** 4))
+                if u == 0 and bone == "skin":
+                    c = c.lerp(GLEAM, 0.63)
+                if t == 0.91:
+                    c = c.lerp(LIGHT, 0.67)
+                colours[v] = PLUM.lerp(c, k.smoothstep(0, 0.068, edge))
+                row.append(v)
+            if grid:
+                for i in range(1, len(row)):
+                    bm.faces.new((grid[-1][i - 1], grid[-1][i], row[i], row[i - 1]))
+            grid.append(row)
+        # Sink a skirt around the outline, then close it inside the body.
+        border = grid[0] + [r[-1] for r in grid[1:-1]] + grid[-1][::-1] + [r[0] for r in grid[-2:0:-1]]
+        back = [bm.verts.new(v.co + Vector((0, 0.087, 0))) for v in border]
+        centre = bm.verts.new(sum((v.co for v in back), Vector()) / len(back) + Vector((0, 0.052, 0)))
+        colours[centre] = PLUM
+        for i, v in enumerate(back):
+            colours[v] = PLUM
+            bm.faces.new((border[i - 1], border[i], v, back[i - 1]))
+            bm.faces.new((back[i - 1], v, centre))
+        obj = k.part(name, bm, mats["M_Armour"], colours=colours, label=label, group="Armour", smooth=True)
+        out.setdefault(bone, []).append(obj)
+        return obj
 
-        # The flexible plates keep their painted sheen. Only rigid plates carry
-        # extra flecks of light so the two surfaces always move together.
-        if bone != "skin":
-            plate = k.body_bvh(out[bone][-1])
-            glints = []
-            for u, v, radius in ((-0.36, 0.46, 0.016), (0.023, 0.56, 0.009)):
-                ray = d + across * (u * width) + up * (v * height + abs(u) * point)
-                hit, normal, _, _ = plate.ray_cast(Vector(centre) + ray, -ray.normalized())
-                if hit is None:
-                    continue
-                tangent = (across + up * (0.64 if label != "Belly plates" else -0.57)).normalized()
-                tangent = (tangent - normal * tangent.dot(normal)).normalized()
-                frame = Matrix((tangent, normal.cross(tangent), normal)).transposed()
-                length = radius * (2.14 if u < 0 else 1.0)
-                glints.append(k.ellipsoid(hit, Vector((length, radius * 0.68, 0.007)), (8, 4), frame))
-            if glints:
-                out[bone].append(k.part(name + "Shine", lk.join(glints, "shine"), mats["M_Spark"],
-                                        smooth=True, label=label, group="Armour"))
+    def band(name, label, bottom, height, width, rise, warmth=0.0):
+        def profile(u, t):
+            # The pointed front flattens into swept corners at the flanks.
+            x = width * u * (1 - 0.18 * t ** 4 - 0.09 * (1 - t) ** 4)
+            z = bottom + height * (1 - t) + rise * (abs(u) - 0.11 * u ** 6)
+            return x, z, 0.013 + 0.046 * t + 0.016 * (1 - abs(u))
+        plate(name, label, profile, warmth=warmth)
 
-    for j, z in enumerate((1.481, 1.271, 1.059, 0.851)):
-        shield(f"Belly{j}", "Belly plates", (0, -0.06, z), (0, -1, 0), 1.165 - j * 0.038, 0.351, 0.068, 0.27,
-               bone="chest" if j == 0 else "skin")
-    for j, z in enumerate((2.089, 2.24)):
-        shield(f"Collar{j}", "Collar", (0, -0.13 - j * 0.045, z), (0, -1, 0), 1.174, 0.298, 0.051, 0.182)
+    for j, (z, h, width, rise, warmth) in enumerate(((0.686, 0.335, 0.321, 0.17, 0.34),
+                                                     (0.934, 0.362, 0.382, 0.18, 0.08),
+                                                     (1.209, 0.362, 0.414, 0.19, 0.0),
+                                                     (1.482, 0.273, 0.387, 0.161, 0.0))):
+        band(f"Belly{j}", "Belly plates", z, h, width, rise, warmth)
+    band("Collar0", "Collar", 1.91, 0.212, 0.295, 0.134)
+    band("Collar1", "Collar", 2.065, 0.218, 0.281, 0.132)
+
     for s, side in ((1, "L"), (-1, "R")):
-        shield(f"Pec{side}", "Chest plates", (s * 0.114, -0.08, 1.823), (s * 0.29, -1, 0), 0.68, 0.611, 0.102, bone="chest")
-        shield(f"Shoulder{side}", "Shoulder plates", sx(SHOULDER, s), (s * 0.5, -0.82, 0.5),
-               1.42, 1.13, 0.105, bone=f"upperarm.{side}")
-        shield(f"Cuff{side}", "Gauntlets", sx((0.746, -0.367, 1.385), s), (s * 0.355, -0.82, 0.82),
-               1.53, 1.26, 0.105, bone=f"forearm.{side}")
-        shield(f"Knee{side}", "Knee plates", sx(LEG[1], s), (s * 0.18, -1, 0), 0.97, 0.81, 0.061)
+        def breast(u, t):
+            a = (u + 1) / 2
+            x = 0.003 + 0.481 * a - 0.101 * a * (1 - t) ** 3 - 0.074 * a * t ** 5
+            top = 1.943 + 0.151 * (1 - (1 - a) ** 2) - 0.065 * a ** 6
+            bottom = 1.69 - 0.113 * (1 - (1 - a) ** 2) + 0.084 * a ** 6
+            z = top * (1 - t) + bottom * t - 0.051 * a ** 5 * (1 - t) ** 3
+            return s * x, z, 0.068 + 0.032 * t - 0.045 * a ** 3
+
+        pec = plate(f"Pec{side}", "Chest plates", breast, "chest")
+        # Paired brush strokes just below the upper bevel.
+        face = k.body_bvh(pec)
+        for j, (u, t, length) in enumerate(((-0.25, 0.22, 0.062), (0.19, 0.21, 0.018))):
+            x, z, _ = breast(u, t)
+            hit, normal, _, _ = face.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))
+            tangent = Vector((s, 0, 0.42))
+            tangent = (tangent - normal * tangent.dot(normal)).normalized()
+            frame = Matrix((tangent, normal.cross(tangent), normal)).transposed()
+            bm = k.ellipsoid(hit, Vector((length, 0.011, 0.006)), (8, 4), frame)
+            out["chest"].append(k.part(f"Shine{side}{j}", bm, mats["M_Spark"], smooth=True,
+                                       label="Chest plates", group="Armour"))
+
+        def cuff(u, t):
+            x = 0.746 + 0.123 * u * (1 - 0.27 * t ** 3 - 0.26 * (1 - t) ** 4)
+            z = 1.551 - 0.296 * t - 0.063 * u ** 2 * (1 - t) + 0.067 * abs(u) * t
+            return s * x, z, 0.024 + 0.034 * (1 - abs(u))
+
+        plate(f"Cuff{side}", "Gauntlets", cuff, f"forearm.{side}")
     return out
 
 
@@ -513,8 +559,8 @@ def keep_face_and_chest(body) -> None:
     for v in body.data.vertices:
         x, y, z = v.co
         head = k.smoothstep(2.22, 2.395, z)
-        chest = (k.smoothstep(1.32, 1.57, z) * k.smoothstep(2.12, 1.94, z)
-                 * k.smoothstep(0.565, 0.323, abs(x)) * k.smoothstep(-0.18, -0.36, y))
+        chest = (k.smoothstep(1.24, 1.546, z) * k.smoothstep(2.12, 1.94, z)
+                 * k.smoothstep(0.574, 0.412, abs(x)) * k.smoothstep(-0.153, -0.317, y))
         if head or chest:
             for g in v.groups:
                 g.weight *= 1 - head - chest
@@ -528,7 +574,10 @@ def main() -> None:
     body = k.soft_body("Crownadon", body_blobs(), VOXEL, TRI_BUDGET_BODY, relax=RELAX)
     eye_seats(body)
     k.paint_fields(body, base_colour, masks)
-    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.63, ao=0.45, top=0.06, rich=0.53, keep_paint=True)
+    gold = k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.39,
+                       ao=0.45, top=0.04, rich=0.25, keep_paint=True)
+    bsdf = next(n for n in gold.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Metallic"].default_value = 0.57
     k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size, strength=0.66)
     head = build_head(body, mats)
     plates = build_plates(body, mats)
@@ -540,7 +589,18 @@ def main() -> None:
     k.merge_groups(body, {"wing.L": "chest", "wing.R": "chest"})  # the wings carry only their feathers, never skin
     keep_face_and_chest(body)
     k.attach_parts(body, {"head": head, "skin": plates, **wings, **claws})
-    k.attach_parts(body, armour)
+    # Give the belly the same bend across its full width. Nearest-skin
+    # weights at the edges would drag the corners along with the arms.
+    bands = [p for p in armour["skin"] if p.name.startswith("Belly")]
+    k.attach_parts(body, {**armour, "skin": [p for p in armour["skin"] if p not in bands]})
+    for band in bands:
+        hips, spine, chest = [band.vertex_groups.new(name=b) for b in ("hips", "spine", "chest")]
+        for v in band.data.vertices:
+            low = k.smoothstep(1.19, 0.81, v.co.z)
+            high = k.smoothstep(1.24, 1.546, v.co.z)
+            for group, weight in ((hips, low), (spine, 1 - low - high), (chest, high)):
+                if weight:
+                    group.add([v.index], weight, "REPLACE")
     clips(rig, body)
     parts = [p for group in (armour, wings, claws) for pieces in group.values() for p in pieces]
     k.finish(TITAN_ID, a, body, rig, head + plates + parts)
