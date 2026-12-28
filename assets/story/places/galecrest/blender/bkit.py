@@ -31,13 +31,18 @@ class Part(Kit):
     next parts are; `costs` counts the triangles per tag (printed by the builders)."""
 
     tag = "body"
+    flat_type = False  # Painted lettering on a solid sign has no hidden back or side faces.
 
     def add(self, bm, colour, glow=False, m=None, paint=None, grain=None, recalc=True):
         kind = self.tag
         if glow and kind == "body":
             kind = "glow"
         COSTS[kind] = COSTS.get(kind, 0) + sum(len(f.verts) - 2 for f in bm.faces)
+        first = len(self.verts)
         super().add(bm, colour, glow, m, paint, grain, recalc)
+        if first == 0:
+            self.pieces = []
+        self.pieces.append((first, len(self.verts)))
 
     def mesh(self, name):
         """The kit's mesh, with its glowing faces split by colour (DayCycle glows each "Glow" surface in
@@ -194,7 +199,7 @@ class Part(Kit):
         cu.body = text
         cu.size = size
         cu.align_x, cu.align_y = "CENTER", "CENTER"
-        cu.extrude = thick / 2
+        cu.extrude = 0 if self.flat_type else thick / 2
         # Big letters (a landmark's name) get rounder curves; small ones stay cheap.
         cu.resolution_u = 3 if size >= 0.4 else 1
         ob = bpy.data.objects.new("words", cu)
@@ -211,7 +216,8 @@ class Part(Kit):
         bpy.data.curves.remove(cu)
         bpy.data.meshes.remove(me)
         saved, self.tag = self.tag, "words"
-        self.add(bm, colour, glow, m @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Diagonal((k, k, 1.0, 1.0)))
+        self.add(bm, colour, glow, m @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Diagonal((k, k, 1.0, 1.0)),
+                 recalc=not self.flat_type)
         self.tag = saved
 
     def flat_words(self, text, c, size, colour, width, turn=0.0, thick=0.01, glow=False):
@@ -267,6 +273,11 @@ def export(obs: list, path: str) -> int:
     bpy.ops.object.select_all(action="DESELECT")
     for ob in obs:
         ob.select_set(True)
+    blend_dir = os.environ.get("GALE_BLENDS")
+    if blend_dir:
+        os.makedirs(blend_dir, exist_ok=True)
+        bpy.context.preferences.filepaths.save_version = 0
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(blend_dir, os.path.basename(path)[:-4] + ".blend"), copy=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True,
                               export_yup=True, export_materials="EXPORT", export_vertex_color="MATERIAL",
                               export_texcoords=False, export_normals=True)

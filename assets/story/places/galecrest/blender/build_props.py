@@ -14,9 +14,11 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh  # noqa: E402
 import mathutils as mu  # noqa: E402
 import props_more  # noqa: E402
 from bkit import COSTS, ROOT, C, Part, at, export, hip_roof, reset  # noqa: E402
+from finish import crag, disc, panel, tile, wash  # noqa: E402
 
 OUT = os.path.join(ROOT, "assets", "story", "places", "galecrest", "models")
 
@@ -76,9 +78,11 @@ def lamp_west() -> list:
     for y in (0.55, 3.3):
         m.cyl((0, y, 0), 0.1, 0.08, BRASS, seg=8)
     m.cyl((0, 3.45, 0), 0.14, 0.12, WEST_DARK, seg=8)
-    m.ball((0, 3.68, 0), 0.24, C("fff2c8"), seg=10, glow=True)
+    m.ball((0, 3.68, 0), 0.24, C("fff2c8"), seg=8, glow=True)
     m.cyl((0, 3.93, 0), 0.12, 0.08, WEST_DARK, r2=0.04, seg=8)
-    return one(m)
+    m.cyl((0, 3.86, 0), 0.25, 0.12, WEST_DARK, r2=0.075, seg=8)
+    m.cyl((0, 3.48, 0), 0.21, 0.07, BRASS, seg=8)
+    return [wash(m, strength=0.24)]
 
 
 def lamp_east() -> list:
@@ -93,7 +97,9 @@ def lamp_east() -> list:
     m.cyl((0.7, 3.25, 0), 0.24, 0.22, BRASS, r2=0.06, seg=10)
     m.ball((0.7, 3.12, 0), 0.12, C("fff2c8"), seg=8, glow=True)
     m.box((0, 0.9, 0.07), (0.1, 0.18, 0.02), BRASS)
-    return one(m)
+    m.cyl((0.7, 3.15, 0), 0.27, 0.065, EAST_DARK, seg=9)
+    m.rod((0, 2.87, 0), (0.48, 3.4, 0), 0.035, BRASS)
+    return [wash(m, strength=0.24)]
 
 
 def hydrant(colour: tuple, dark: tuple) -> list:
@@ -166,7 +172,12 @@ def bench(trim: tuple) -> list:
     for k in range(2):
         m.box((0, 0.64 + k * 0.16, -0.21), (1.62, 0.11, 0.04), WOOD)
     m.box((0, 0.88, -0.2), (0.3, 0.06, 0.02), BRASS)
-    return one(m)
+    for side in (-1, 1):
+        m.box((side * 0.75, 0.65, 0.04), (0.09, 0.07, 0.5), trim)
+        m.box((side * 0.75, 0.54, 0.24), (0.06, 0.2, 0.06), BRASS)
+        for y in (0.64, 0.8):
+            disc(m, side * 0.68, y, -0.184, 0.028, BRASS, 6)
+    return [wash(m, strength=0.24)]
 
 
 def flower_tree(petal: tuple, petal_light: tuple, seed: int) -> list:
@@ -179,32 +190,37 @@ def flower_tree(petal: tuple, petal_light: tuple, seed: int) -> list:
     for k in range(3):
         a = k * 2.1
         m.rod((0, 1.6, 0), (math.cos(a) * 0.5, 2.1, math.sin(a) * 0.5), 0.04, BARK)
+    m.cyl((0, 0.31, 0), 0.61, 0.07, WEST_DARK if seed == 1 else EAST_DARK, seg=10)
     for k in range(8):
         a = k * 2.4
-        r = 0.2 + 0.1 * k
-        m.ball((math.cos(a) * r, 2.45 - 0.07 * k + rng.uniform(-0.1, 0.1), math.sin(a) * r), rng.uniform(0.46, 0.6),
-               petal if k % 3 else petal_light, seg=6, lumpy=0.15)
-    for k in range(5):
-        a = rng.uniform(0, 6.28)
-        m.nub((math.cos(a) * 0.9, 1.95, math.sin(a) * 0.9), 0.25, LEAF_LIGHT)
-    return one(m)
+        r = 0.12 + 0.095 * k
+        x, z = math.cos(a) * r, math.sin(a) * r
+        y = 2.55 - 0.075 * k + rng.uniform(-0.13, 0.13)
+        if k>=5:
+            m.ball((x, y - 0.28, z), 0.48, C("357655"), sq=(1, 0.69, 1), seg=5, lumpy=0.14)
+        m.ball((x, y + 0.075, z), 0.51, petal if k % 3 else petal_light, sq=(1.08, 0.86, 1), seg=5, lumpy=0.18)
+    return [wash(m, strength=0.35)]
 
 
 def iris_planter() -> list:
     m = Part()
-    m.box((0, 0.3, 0), (1.3, 0.6, 0.6), CREAM, bevel=0.04, segments=1)
+    m.box((0, 0.3, 0), (1.3, 0.6, 0.6), C("306675"), bevel=0.04)
     m.box((0, 0.62, 0), (1.36, 0.06, 0.66), CREAM_DARK)
-    m.box((0, 0.6, 0), (1.18, 0.02, 0.48), C("4a3020"))
-    rng = random.Random(9)
-    for k in range(9):
-        x = -0.48 + k * 0.12
-        z = rng.uniform(-0.15, 0.15)
-        for j in range(2):
-            m.rod((x + j * 0.04, 0.6, z), (x + j * 0.04 + rng.uniform(-0.1, 0.1), 1.0, z), 0.015, C("3f7a3a"))
-        if k % 2 == 0:
-            m.nub((x, 1.05, z), 0.07, C("6a4ad0"), sq=(1.0, 1.3, 1.0))
-            m.nub((x + 0.04, 1.0, z + 0.03), 0.05, C("f2c82e"))
-    return one(m)
+    m.box((0, 0.65, 0), (1.18, 0.02, 0.48), C("45292a"))
+    m.box((0, 0.49, 0), (1.32, 0.06, 0.62), BRASS)
+    for k in range(5):
+        x = -0.46 + k * 0.23
+        z = 0.08 if k % 2 else -0.08
+        y = 1.06 + 0.085 * math.sin(k * 2)
+        m.rod((x, 0.64, z), (x, y, z), 0.022, LEAF)
+        for j in range(3):
+            a = j * 2.094 + k
+            dx, dz = math.cos(a) * 0.19, math.sin(a) * 0.19
+            if j < 2:
+                m.nub((x + dx / 2, 0.82, z + dz / 2), 0.21, C("419558") if j else C("79ab40"), sq=(0.29, 1, 0.31))
+            m.nub((x + dx * 0.33, y, z + dz * 0.33), 0.107, C("6637ba") if j else C("a58ded"), sq=(0.85, 1.3, 0.85))
+        m.nub((x, y + 0.066, z), 0.058, BRASS)
+    return [wash(m, strength=0.28)]
 
 
 def cafe_table() -> list:
@@ -213,13 +229,12 @@ def cafe_table() -> list:
     m.cyl((0, 0.03, 0), 0.25, 0.06, IRON, seg=10)
     m.cyl((0, 0.38, 0), 0.03, 0.7, IRON, seg=6)
     m.cyl((0, 0.74, 0), 0.38, 0.04, CHALK, seg=14)
-    m.cyl((0, 1.4, 0), 0.025, 1.4, CHALK, seg=6)
+    m.cyl((0, 1.53, 0), 0.035, 1.64, WEST_DARK, seg=6)
     n = 8
     for k in range(n):
         a0 = 2 * math.pi * k / n
         a1 = 2 * math.pi * (k + 1) / n
         col = WEST_BLUE if k % 2 == 0 else CHALK
-        import bmesh
         bm = bmesh.new()
         for lift in (0.0, -0.01):
             top = bm.verts.new(at(0, 2.35 + lift, 0))
@@ -227,10 +242,17 @@ def cafe_table() -> list:
             p1 = bm.verts.new(at(math.cos(a1) * 1.2, 1.95 + lift, math.sin(a1) * 1.2))
             bm.faces.new((top, p0, p1) if lift == 0.0 else (top, p1, p0))
         m.add(bm, col, recalc=False)
+        m.rod((0, 2.36, 0), (1.2 * math.cos(a0), 1.96, 1.2 * math.sin(a0)), 0.015, BRASS)
+        r = 0.86
+        panel(m, [(u * math.cos(a), 2.36 - u / 3, u * math.sin(a)) for a, u in
+                      ((a0, r), (a1, r), (a1, r + 0.09), (a0, r + 0.09))], BRASS, (0, 1, 0))
         m.box((math.cos((a0 + a1) / 2) * 1.12, 1.88, math.sin((a0 + a1) / 2) * 1.12), (0.9, 0.14, 0.02), col,
               turn=-(a0 + a1) / 2 + math.pi / 2)
     m.ball((0, 2.38, 0), 0.05, BRASS, seg=6)
-    return one(m)
+    m.cyl((0.17, 0.85, 0.08), 0.065, 0.17, EAST_RED, r2=0.082, seg=8)
+    m.cyl((0.17, 0.94, 0.08), 0.09, 0.025, CHALK, seg=7)
+    m.rod((0.17, 0.95, 0.08), (0.22, 1.1, 0.08), 0.012, PINK)
+    return [wash(m, strength=0.24)]
 
 
 def cafe_chair() -> list:
@@ -318,7 +340,15 @@ def jukebox() -> list:
     m.board((0, 1.55, 0.36), 0.62, 0.18, INK, "Play a song!", CYAN, 0.09, depth=0.02, glow_words=True)
     for sx in (-1, 1):
         m.box((sx * 0.43, 0.65, 0.2), (0.05, 1.2, 0.05), CYAN, glow=True)
-    return one(m)
+    disc(m, 0, 1.31, 0.332, 0.18, INK, 16)
+    disc(m, 0, 1.31, 0.34, 0.066, BRASS)
+    for side in (-1, 1):
+        m.box((side * 0.4, 0.68, 0.29), (0.07, 1.18, 0.08), BRASS)
+        m.box((side * 0.45, 0.5, 0), (0.025, 0.73, 0.38), INK)
+        for j in range(4):
+            tile(m, side * 0.469, 0.31 + j * 0.14, 0, 0.31, 0.035, BRASS, side)
+    m.box((0, 0.082, 0), (0.93, 0.14, 0.62), INK)
+    return [wash(m, strength=0.24)]
 
 
 def rope_post() -> list:
@@ -349,12 +379,21 @@ def popcorn_cart() -> list:
         for sz in (-1, 1):
             m.box((sx * 0.5, 1.25, sz * 0.3), (0.05, 0.8, 0.05), EAST_RED)
     for k in range(16):
-        m.nub((-0.35 + (k % 8) * 0.1, 0.95 + (k // 8) * 0.1, 0.05 * (k % 3 - 1)), 0.06, C("fff0b0"))
+        m.nub((-0.35 + (k % 8) * 0.1, 0.95 + (k // 8) * 0.1, 0.305), 0.077, C("edab25") if k % 2 else C("ffc958"))
     m.box((0, 1.7, 0), (1.2, 0.1, 0.8), EAST_RED)
-    m.cyl((0, 1.9, 0), 0.6, 0.3, CHALK, r2=0.1, seg=8)
+    for k in range(12):
+        a = k * math.tau / 12
+        panel(m, [(r * math.cos(t), y, 0.72 * r * math.sin(t)) for r, y, t in
+                  ((0.63, 1.74, a), (0.63, 1.74, a + math.pi / 6), (0.08, 2.05, a + math.pi / 6), (0.08, 2.05, a))],
+              EAST_RED if k % 2 else CHALK, (0, 1, 0))
+    m.ball((0, 2.05, 0), 0.11, BRASS, seg=6)
     m.board((0, 0.6, 0.36), 0.8, 0.26, CHALK, "POPCORN", EAST_RED, 0.14, depth=0.02)
     m.rod((0.6, 0.5, 0), (1.0, 0.9, 0), 0.025, STEEL)
-    return one(m)
+    m.box((0, 0.83, 0), (1.24, 0.08, 0.74), BRASS)
+    m.box((0, 0.32, 0), (1.2, 0.045, 0.71), BRASS)
+    for x in (-0.55, 0.55):
+        m.box((x, 1.25, 0.33), (0.06, 0.83, 0.065), BRASS)
+    return [wash(m, strength=0.24)]
 
 
 def tyre_stack() -> list:
@@ -376,7 +415,11 @@ def checker_flag() -> list:
     for i in range(4):
         for j in range(3):
             f.box((0.12 + i * 0.22, -0.11 - j * 0.22, 0), (0.22, 0.22, 0.02), INK if (i + j) % 2 == 0 else CHALK)
-    flag = f.mesh("Flag")
+    # Ripple the cloth across the pole, keeping the animation pivot at the hoist.
+    for v in f.verts:
+        v.y += 0.105 * math.sin(v.x * 8)
+        v.z -= v.x * 0.13
+    flag = wash(f, "Flag")
     flag.location = at(0, 2.9, 0)
     return [body, flag]
 
@@ -438,7 +481,17 @@ def busker_stage() -> list:
     for k in range(9):
         m.box((-1.2 + k * 0.3, 0.2, 0.825), (0.12, 0.36, 0.01), BRASS if k % 2 else C("6a2030"))
     m.box((0, 0.08, 1.0), (0.9, 0.16, 0.4), WOOD_DARK)
-    return one(m)
+    for side in (-1, 1):
+        m.box((side * 1.26, 0.417, 0), (0.075, 0.04, 1.62), BRASS)
+    m.box((0, 0.175, 1.01), (0.91, 0.045, 0.42), C("b57444"))
+    m.box((0, 0.36, 0.837), (2.6, 0.045, 0.02), BRASS)
+    for i in range(7):
+        a = i * math.tau / 7
+        panel(m, [(0.48 * math.cos(a + t), 0.426, 0.48 * math.sin(a + t)) for t in (0, 0.35)] +
+              [(0.43 * math.cos(a + t), 0.426, 0.43 * math.sin(a + t)) for t in (0.35, 0)], BRASS, (0, 1, 0))
+    panel(m, [(r * math.sin(k * math.pi / 5), 0.43, -r * math.cos(k * math.pi / 5))
+              for k in range(10) for r in [0.37 if k % 2 == 0 else 0.18]], BRASS, (0, 1, 0))
+    return [wash(m, strength=0.24)]
 
 
 def speaker_box() -> list:
@@ -580,6 +633,7 @@ def gateway() -> list:
     """The north opening: piers 1.2 m square, 4.2 m tall at x +-2.8, an iron bar at 3.6 m and the
     "WINDY PASS" board."""
     m = Part()
+    m.flat_type = True
     for sx in (-1, 1):
         x = sx * 2.8
         m.box((x, 2.1, 0), (1.2, 4.2, 1.2), BRICK)
@@ -589,15 +643,27 @@ def gateway() -> list:
         m.box((x, 0.15, 0), (1.32, 0.3, 1.32), CAP)
         m.ball((x, 4.6, 0), 0.3, C("ffc04a"), seg=8, glow=True)
         m.cyl((x, 4.38, 0), 0.16, 0.08, CREAM_DARK, seg=8)
+        # The two colours meet at the pass. Gold compass needles point up the trail.
+        col = WEST_DARK if sx < 0 else EAST_DARK
+        m.box((x, 2.3, 0.619), (0.86, 3.12, 0.06), CREAM)
+        m.box((x, 2.3, 0.66), (0.73, 2.97, 0.04), col)
+        for sign in (-1, 1):
+            m.prism_at([(-0.22, 0), (0.22, 0), (0, 0.99 * sign)], 0.04,
+                       BRASS if sign > 0 else CREAM, (x, 2.31, 0.7))
+        disc(m, x, 2.31, 0.735, 0.14, IRON)
+        for y in (0.34, 4.12):
+            m.box((x, y, 0), (1.32, 0.14, 1.32), col)
+        m.box((x, 4.37, 0), (1.08, 0.06, 1.08), BRASS)
+        m.beam((sx * 2.19, 2.91, 0), (sx * 1.62, 3.6, 0), 0.14, 0.13, IRON)
     m.beam((-2.2, 3.6, 0), (2.2, 3.6, 0), 0.1, 0.1, IRON)
     for k in range(9):
         x = -2.0 + k * 0.5
         m.rod((x, 3.6, 0), (x, 3.95, 0), 0.015, IRON)
         m.ball((x, 3.98, 0), 0.03, IRON, seg=4)
-    m.board((0, 3.1, 0.06), 3.0, 0.6, C("2f4a2a"), "WINDY PASS", CHALK, 0.34, depth=0.06, frame=BRASS, tilt=0.35)
+    m.board((0, 3.1, 0.06), 3.23, 0.73, C("133a3d"), "WINDY PASS", CHALK, 0.48, depth=0.06, frame=BRASS, tilt=0.35)
     for sx in (-1, 1):
         m.rod((sx * 1.2, 3.55, 0), (sx * 1.2, 3.35, 0.06), 0.015, IRON)
-    return one(m)
+    return [wash(m)]
 
 
 # ------------------------------------------------------------------ the wild
@@ -606,10 +672,11 @@ def split_rail_fence() -> list:
     m = Part()
     for sx in (-1, 1):
         m.box((sx * 0.8, 0.55, sx * 0.12), (0.12, 1.1, 0.12), WOOD_GREY)
+        m.box((sx * 0.8, 1.04, sx * 0.12), (0.14, 0.09, 0.14), WOOD_DARK)
     for k in range(3):
         y = 0.3 + k * 0.33
-        m.beam((-0.85, y, -0.12), (0.85, y + 0.04, 0.12), 0.08, 0.1, C("a89878") if k % 2 else WOOD_GREY)
-    return one(m)
+        m.beam((-0.85, y, -0.12), (0.85, y + 0.04, 0.12), 0.08, 0.1, C("b37b48") if k % 2 else WOOD)
+    return [wash(m, strength=0.32)]
 
 
 def edging_stone() -> list:
@@ -628,14 +695,12 @@ def outcrop(scale: float, seed: int) -> list:
         w = (1.8 - i * 0.4) * scale
         d = (1.4 - i * 0.3) * scale
         h = rng.uniform(0.3, 0.45) * scale
-        m.box((rng.uniform(-0.1, 0.1), y + h / 2, rng.uniform(-0.1, 0.1)), (w, h, d), LIME, bevel=0.05, segments=1,
-              turn=rng.uniform(-0.3, 0.3))
-        m.box((rng.uniform(-0.05, 0.05), y + h + 0.015, 0), (w * 0.9, 0.03, d * 0.88), LIME_TOP, turn=rng.uniform(-0.3, 0.3))
+        crag(m, rng, (0.04 * i, y + h / 2, -0.065 * i), (w, h, d), C("8a7c72") if i % 2 else LIME, True)
         y += h
     for k in range(3):
         a = rng.uniform(0, 6.28)
         m.nub((math.cos(a) * 0.9 * scale, 0.17, math.sin(a) * 0.7 * scale), 0.18, SAGE)
-    return one(m)
+    return [wash(m, strength=0.32)]
 
 
 def sumac() -> list:
@@ -646,31 +711,38 @@ def sumac() -> list:
     for k in range(3):
         a = k * 2.1
         m.rod((0, 0, 0), (math.cos(a) * 0.3 + 0.2, 0.9, math.sin(a) * 0.3), 0.04, C("6a4030"))
-    reds = [C("a83426"), C("bc5426"), C("8c2a24"), C("c46c30")]
+    reds = [C("c73220"), C("db6415"), C("942032"), C("e79223")]
     for k in range(5):
         a = k * 1.257 + rng.uniform(-0.3, 0.3)
         m.ball((math.cos(a) * 0.42 + 0.2, 0.85 + rng.uniform(-0.2, 0.25), math.sin(a) * 0.4), rng.uniform(0.34, 0.46),
-               reds[k % 4], seg=5, lumpy=0.2)
-    for k in range(3):
-        m.cyl((0.1 + k * 0.2, 1.35, rng.uniform(-0.2, 0.2)), 0.07, 0.28, C("6a1a1c"), r2=0.01, seg=4)
-    return one(m)
+               reds[k % 4], sq=(1.08, 0.72, 1.05), seg=5, lumpy=0.2)
+    for x, z, h in ((-0.08, 0.09, 1.21), (0.24, -0.18, 1.29), (0.5, 0.16, 1.19)):
+        m.cyl((x, h, z), 0.108, 0.4, C("90112b"), r2=0.023, seg=4)
+    return [wash(m, strength=0.32)]
 
 
 def flowers(petal: tuple, seed: int, tall: float) -> list:
     rng = random.Random(seed)
     m = Part()
-    # A clump of leaves at the foot, then stems with flower heads (each a few petals' worth).
-    for k in range(4):
-        a = k * 1.571 + rng.uniform(-0.4, 0.4)
-        m.nub((math.cos(a) * 0.33, 0.12, math.sin(a) * 0.33), 0.28, C("4a7a32"), sq=(1.0, 0.5, 1.0))
-    for k in range(9):
-        a = rng.uniform(0, 6.28)
-        r = rng.uniform(0, 0.6)
-        x, z = math.cos(a) * r, math.sin(a) * r
-        h = tall * rng.uniform(0.7, 1.15)
-        m.rod((x, 0, z), (x + 0.12, h, z), 0.015, C("4a7a32"))
-        m.nub((x + 0.12, h, z), 0.14, petal, sq=(1.0, 0.6, 1.0))
-    return one(m)
+    # Five radial petals with gold centres, visible from above.
+    for k in range(7):
+        a = k * 2.4
+        x, z = math.cos(a) * k * 0.085, math.sin(a) * k * 0.085
+        h = tall * rng.uniform(0.68, 1.14)
+        m.rod((x, 0, z), (x + 0.06, h, z), 0.015, C("3e843f"))
+        for side, green in ((-1, LEAF), (1, LEAF_LIGHT)):
+            dx, dz = side * 0.22 * math.cos(a), side * 0.22 * math.sin(a)
+            panel(m, [(x + 0.01, 0.07, z), (x + dx / 2 - dz / 3, 0.18, z + dz / 2 + dx / 3),
+                      (x + dx, 0.23, z + dz), (x + dx / 2 + dz / 3, 0.18, z + dz / 2 - dx / 3)],
+                  green, (0, 1, 0))
+        for j in range(5):
+            t = a + j * math.tau / 5
+            dx, dz = 0.145 * math.cos(t), 0.145 * math.sin(t)
+            panel(m, [(x + 0.06, h, z), (x + 0.06 + dx * 0.68 - dz * 0.44, h + 0.038, z + dz * 0.68 + dx * 0.44),
+                      (x + 0.06 + dx, h + 0.051, z + dz), (x + 0.06 + dx * 0.68 + dz * 0.44, h + 0.038, z + dz * 0.68 - dx * 0.44)],
+                  petal, (0, 1, 0))
+        m.nub((x + 0.06, h + 0.025, z), 0.054, C("eb831c") if seed == 21 else BRASS)
+    return [wash(m)]
 
 
 def picnic_table() -> list:
@@ -701,14 +773,18 @@ def lightning_tree() -> list:
             p = tuple(base[i] + (top[i] - base[i]) * t for i in range(3))
             q = (p[0] + side * reach * (0.6 if k == 1 else 1.0), p[1] + rise, p[2] + (0.7 if k % 2 else -0.6))
             m.bar(p, q, 0.11, scorch, sides=5)
-            m.ball(q, 0.5, C("4a6a3a") if k % 2 else C("5a7a3e"), seg=6, lumpy=0.2)
+            m.ball(q, 0.5, C("a96722") if k % 2 else C("92a735"), seg=6, lumpy=0.2)
         # Splinters at the tear.
         for k in range(3):
             m.cyl((side * 0.12 + rng.uniform(-0.1, 0.1), 1.75, rng.uniform(-0.2, 0.2)), 0.06, 0.5, C("c8b080"), r2=0.0, seg=4)
+        for k in range(3):
+            m.bar((side * 0.2, 0.39, 0), (side * (0.76 + k * 0.07), 0.09, 0.56 - k * 0.55), 0.105, bark, sides=4)
+        m.bar((side * 0.48, 2.22, side * 0.05), (side * 0.3, 3.16, 0.05), 0.11, scorch, sides=5)
+        m.bar((side * 0.31, 3.05, 0.05), (side * 0.59, 3.43, 0.02), 0.067, C("bf8945"), sides=4)
     pts = [(0.0, 0.4, 0.45), (0.1, 0.9, 0.44), (-0.04, 1.3, 0.42), (0.05, 1.75, 0.3)]
     for a, b in zip(pts, pts[1:]):
         m.bar(a, b, 0.06, C("ffe24a"), sides=4, glow=True)
-    return one(m)
+    return [wash(m, strength=0.32)]
 
 
 def kite() -> list:
@@ -773,12 +849,15 @@ def oak() -> list:
     for k in range(3):
         a = k * 2.1
         m.bar((0, 2.0, 0), (math.cos(a) * 0.8, 2.9, math.sin(a) * 0.8), 0.09, BARK, sides=5)
-    for k in range(9):
-        a = rng.uniform(0, 6.28)
-        r = rng.uniform(0.3, 1.2)
-        m.ball((math.cos(a) * r, 3.3 + rng.uniform(-0.5, 0.6), math.sin(a) * r), rng.uniform(0.8, 1.1),
-               LEAF if k % 2 else LEAF_LIGHT, seg=8, lumpy=0.12)
-    return one(m)
+    m.cyl((0, 0.28, 0), 0.42, 0.56, BARK, r2=0.2, seg=7)
+    for k in range(11):
+        a = k * 2.4
+        r = 0.17 + 0.123 * k
+        x, z = math.cos(a) * r, math.sin(a) * r
+        y = 3.98 - 0.096 * k + rng.uniform(-0.19, 0.19)
+        m.ball((x, y, z), rng.uniform(0.69, 0.93), C("78ab37") if k < 4 else C("438331"),
+               sq=(1.1, 0.95, 1), seg=6, lumpy=0.17)
+    return [wash(m, strength=0.39)]
 
 
 def pine_bent() -> list:
@@ -787,11 +866,24 @@ def pine_bent() -> list:
     pts = [(0.0, 0.0, 0.0), (0.15, 1.5, 0.0), (0.5, 3.0, 0.0), (1.0, 4.4, 0.0), (1.5, 5.5, 0.0)]
     for a, b in zip(pts, pts[1:]):
         m.bar(a, b, 0.16, BARK, sides=6)
-    for k, (y, r, h) in enumerate(((1.6, 1.5, 1.6), (2.7, 1.25, 1.5), (3.7, 1.0, 1.4), (4.6, 0.7, 1.2), (5.3, 0.4, 1.0))):
-        x = 0.1 + (y / 5.5) ** 1.6 * 1.5
-        m.cyl((x + 0.25, y + h / 2, 0), r, h, PINE if k % 2 == 0 else PINE_LIGHT, r2=0.05, seg=7,
-              scale=(1.25, 1.0))
-    return one(m)
+    # Serrated boughs stream east. Each tier tapers to the next bend in the trunk.
+    for k in range(5):
+        y = 1.35 + k * 0.93
+        x = 0.1 + (y / 5.5)**1.6 * 1.5
+        r = 1.47 - k * 0.24
+        bm = bmesh.new()
+        foot = bm.verts.new(at(x, y + 0.12, 0))
+        tip = bm.verts.new(at(x + 0.56, y + 1.88 - 0.12 * k, 0))
+        ring = []
+        for j in range(14):
+            a = j * math.pi / 7 + k * 0.49
+            length = r if j % 2 else 0.65 * r
+            ring.append(bm.verts.new(at(x + math.cos(a) * length * 1.14, y + 0.11 * math.cos(a) + (0.32 if j % 2 == 0 else 0), math.sin(a) * length)))
+        for j in range(14):
+            bm.faces.new((foot, ring[j - 1], ring[j]))
+            bm.faces.new((tip, ring[j], ring[j - 1]))
+        m.add(bm, (C("206355"), C("287852"), C("358450"), C("419157"), C("5ca547"))[k])
+    return [wash(m, strength=0.42)]
 
 
 def drain_grate() -> list:
@@ -804,8 +896,8 @@ def drain_grate() -> list:
 
 # ------------------------------------------------------------------ Windy Pass
 WALNUT_BARK = C("4a3a30")
-WALNUT_LEAF = C("3f6a2e")
-WALNUT_LEAF_LIGHT = C("6a8f3a")
+WALNUT_LEAF = C("31643a")
+WALNUT_LEAF_LIGHT = C("7a9c2c")
 WALNUT_HULL = C("8aa83a")
 WALNUT_SHELL = C("6a4a2a")
 
@@ -833,8 +925,13 @@ def walnut() -> list:
     for k in range(6):
         a = rng.uniform(0, 6.28)
         r = rng.uniform(0.8, 1.8)
-        m.nub((math.cos(a) * r, 3.35, math.sin(a) * r), 0.09, WALNUT_HULL)
-    return one(m)
+        m.rod((math.cos(a) * r, 3.64, math.sin(a) * r), (math.cos(a) * r, 3.31, math.sin(a) * r), 0.018, WALNUT_BARK)
+        m.nub((math.cos(a) * r, 3.31, math.sin(a) * r), 0.116, WALNUT_HULL)
+    m.cyl((0, 0.27, 0), 0.49, 0.54, WALNUT_BARK, r2=0.24, seg=7)
+    for j in range(3):
+        a = j * math.tau / 3
+        m.ball((math.cos(a) * 0.74, 4.69, math.sin(a) * 0.74), 0.88, C("a5b533"), sq=(1, 0.78, 1), seg=5, lumpy=0.14)
+    return [wash(m, strength=0.32)]
 
 
 def walnut_basket() -> list:
@@ -897,17 +994,14 @@ def limestone_shelf() -> list:
     m = Part()
     y = 0.0
     for i, (w, d, h) in enumerate(((3.0, 1.8, 0.42), (2.5, 1.35, 0.4), (1.7, 0.9, 0.38))):
-        m.box((rng.uniform(-0.1, 0.1), y + h / 2, -i * 0.22), (w, h, d), LIME if i % 2 == 0 else LIME_MID,
-              bevel=0.05, segments=1, turn=rng.uniform(-0.08, 0.08))
-        m.box((0, y + h + 0.012, -i * 0.22 - 0.05), (w * 0.92, 0.025, d * 0.85), LIME_TOP)
-        for k in range(2):
-            m.nub((rng.uniform(-w / 2 + 0.3, w / 2 - 0.3), y + h + 0.06, d / 2 - i * 0.22 - 0.15), 0.14, SAGE)
+        crag(m, rng, (0, y + h / 2, -i * 0.22), (w, h, d), LIME if i % 2 == 0 else C("807067"), True)
+        for k in range(4):
+            m.nub((rng.uniform(-w * 0.33, w * 0.33), y + h, d * 0.32 - i * 0.22), 0.15, LEAF_LIGHT)
         y += h
-    m.box((0.35, 0.55, 0.91), (0.04, 0.9, 0.02), C("b8ac94"))
     for k in range(5):
         a = k * 1.25
         m.bar((-1.25, 0.0, 0.75), (-1.25 + math.cos(a) * 0.4, 0.45, 0.75 + math.sin(a) * 0.3), 0.03, C("4f8a36"), sides=3)
-    return one(m)
+    return [wash(m, strength=0.32)]
 
 
 # ------------------------------------------------------------------ the wild's edge
@@ -916,16 +1010,12 @@ def ledge(height: float, seed: int) -> list:
     rng = random.Random(seed)
     m = Part()
     y = 0.0
-    layers = 3
-    for i in range(layers):
-        h = height / layers * rng.uniform(0.85, 1.15) if i < layers - 1 else height - y
-        m.box((rng.uniform(-0.08, 0.08), y + h / 2, rng.uniform(-0.06, 0.06)), (3.0 - i * 0.12, h, 1.6 - i * 0.06),
-              LIME if i % 2 == 0 else LIME_MID)
+    for i in range(2):
+        h = height * (0.52 if i == 0 else 0.48)
+        crag(m, rng, (0, y + h / 2, 0), (3.1, h, 1.61 - 0.1 * i), C("8f7b6f") if i == 0 else LIME, i == 1, 6)
         y += h
-    m.box((0, height + 0.015, 0), (2.7, 0.03, 1.4), LIME_TOP)
-    for k in range(2):
-        m.nub((rng.uniform(-1.2, 1.2), height + 0.08, rng.uniform(-0.4, 0.4)), 0.16, SAGE)
-    return one(m)
+    m.nub((rng.uniform(-0.9, 0.9), height + 0.07, 0), 0.23, LEAF, sq=(1.4, 0.93, 1.2))
+    return [wash(m, strength=0.26)]
 
 
 def string_lights(width: float, base: float, drop: float, sag: float, count: int) -> list:
@@ -1037,7 +1127,7 @@ BUILDERS = {
     "hydrant-west": lambda: hydrant(WEST_BLUE, WEST_DARK), "hydrant-east": lambda: hydrant(EAST_RED, EAST_DARK),
     "parking-meter": parking_meter, "traffic-signal": traffic_signal,
     "photo-sign": photo_sign, "bench-west": lambda: bench(WEST_BLUE), "bench-east": lambda: bench(EAST_RED),
-    "dogwood": lambda: flower_tree(C("f6f3ea"), C("ffffff"), 1), "redbud": lambda: flower_tree(C("e8a0c8"), C("f0b8d8"), 2),
+    "dogwood": lambda: flower_tree(C("ffe0bf"), C("fff4ea"), 1), "redbud": lambda: flower_tree(C("e25495"), C("ffa7bf"), 2),
     "iris-planter": iris_planter, "cafe-table": cafe_table, "cafe-chair": cafe_chair, "bike-rack": bike_rack,
     "mailbox": mailbox, "record-crate": record_crate,
     "chalkboard-songs": lambda: chalkboard(("New songs", "today!")), "chalkboard-sing": lambda: chalkboard(("Sing", "along!")),
@@ -1048,7 +1138,7 @@ BUILDERS = {
     "luggage-cart": luggage_cart, "timetable-board": timetable_board, "wall-pier": wall_pier, "wall-piece": wall_piece,
     "railing-piece": railing_piece, "gateway": gateway, "split-rail-fence": split_rail_fence, "edging-stone": edging_stone,
     "outcrop-big": lambda: outcrop(1.3, 11), "outcrop-small": lambda: outcrop(0.75, 12), "sumac": sumac,
-    "flowers-goldenrod": lambda: flowers(C("f2c82e"), 21, 0.6), "flowers-chicory": lambda: flowers(C("6f8fe8"), 22, 0.5),
+    "flowers-goldenrod": lambda: flowers(C("f2c82e"), 21, 0.6), "flowers-chicory": lambda: flowers(C("426dfa"), 22, 0.5),
     "flowers-lace": lambda: flowers(C("f6f3e6"), 23, 0.7), "picnic-table": picnic_table,
     "lightning-tree": lightning_tree, "kite": kite, "drinking-fountain": drinking_fountain, "feed-sack": feed_sack,
     "signpost": signpost, "trail-sign": trail_sign, "oak": oak, "pine-bent": pine_bent, "drain-grate": drain_grate,

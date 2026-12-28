@@ -17,15 +17,17 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bkit import COSTS, ROOT, C, Part, at, bounds, export, hip_roof, reset  # noqa: E402
 
+from finish import brick, disc, panel, slate, tile, wash  # noqa: E402
+
 OUT = os.path.join(ROOT, "assets", "story", "places", "galecrest", "models")
 
-BRICK = C("a5523b")
-BRICK_FRONT = C("b25c42")
+BRICK = C("9d422f")
+BRICK_FRONT = C("aa4832")
 BRICK_DARK = C("8a4030")
 MORTAR = C("c9b8a0")
 CREAM = C("e8dcc2")
 CREAM_DARK = C("d6cbb2")
-WEST_BLUE = C("2f5d9e")
+WEST_BLUE = C("17447c")
 EAST_RED = C("c8402f")
 CHALK = C("f4f1ea")
 INK = C("1d1d22")
@@ -34,9 +36,9 @@ BRASS = C("f2c14e")
 # where pale glass blows out to white blocks.
 BULB = C("ffc04a")
 GLASS = C("ffb03c")
-GLASS_COOL = C("8fb9c4")  # unlit glass: sky caught in it
+GLASS_COOL = C("47859a")  # unlit glass: sky caught in it
 HALL = C("1a1412")
-SLATE = C("5a5f6a")
+SLATE = C("192842")
 STEEL = C("8a929c")
 STEEL_DARK = C("5c636c")
 WOOD = C("7a5236")
@@ -81,6 +83,10 @@ def door_leaf(name: str, width: float, height: float, colour: tuple, thick: floa
         for i in range(panels):
             y = height * (0.27 + 0.46 * i)
             d.box((width / 2, y, 0.004), (width * 0.66, height * 0.34, 0.012), tuple(c * 0.82 for c in colour))
+    # A brass kick plate and a narrow rail under the glass.
+    d.box((width / 2, 0.15, 0.012), (width * 0.83, 0.09, 0.014), BRASS)
+    if glass:
+        d.box((width / 2, height * 0.76, 0.015), (width * 0.65, 0.045, 0.014), colour)
     if knob is not None:
         knob(d, width, height)
     else:
@@ -104,14 +110,6 @@ def quoins(m: Part, x: float, z: float, top: float, colour: tuple, side: int) ->
         m.box((x + side * 0.015, y + 0.21, z - (w / 2 - 0.03)), (0.06, 0.42, w), colour)
         y += 0.5
         k += 1
-
-
-def brick_courses(m: Part, x0: float, x1: float, z: float, y0: float, y1: float, step: float = 0.6) -> None:
-    """Thin darker courses across a brick face every `step` metres (reads as brick from the camera)."""
-    y = y0 + step
-    while y < y1 - 0.1:
-        m.box(((x0 + x1) / 2, y, z + 0.006), (x1 - x0, 0.035, 0.012), BRICK_DARK)
-        y += step
 
 
 def window(m: Part, x: float, y: float, z: float, w: float, h: float, frame: tuple, sill: tuple = CREAM,
@@ -142,6 +140,7 @@ def side_window(m: Part, x: float, y: float, z: float, w: float, h: float, frame
 def shop() -> list:
     """6.5 x 4.5 footprint, door (1.5, 1.687): a brick store with a stepped false front."""
     m = Part()
+    m.flat_type = True
     fx, back, front = 3.0, -2.15, 1.687
     wall_top = 4.0
     # Plinth and walls.
@@ -171,12 +170,30 @@ def shop() -> list:
     m.box((0, 4.25, ff_z + 0.2), (6.4, 0.18, 0.12), CREAM)
     for i in range(8):
         m.box((-2.8 + i * 0.8, 4.11, ff_z + 0.2), (0.16, 0.1, 0.1), CREAM_DARK)
-    brick_courses(m, -3.2, 3.2, ff_z + 0.16, 0.3, 4.1)
+    brick(m, -3.15, 3.15, 3.1, 5.1, ff_z + 0.166, BRICK_FRONT)
+    for side in (-1, 1):
+        brick(m, back, front, 0.25, 4, side * 3.008, BRICK, side)
+        m.box((side * 3.03, 0.42, -0.25), (0.09, 0.14, 3.8), CREAM_DARK)
+    # A skylight and louvres on the radio room roof.
+    m.box((0.15, 4.17, -0.55), (1.55, 0.19, 1.96), WEST_BLUE)
+    for i in range(3):
+        for j in range(4):
+            m.box((-0.31 + i * 0.46, 4.28, -1.22 + j * 0.445), (0.415, 0.06, 0.4),
+                  C("4296ad") if (i + j) % 3 else C("65bfd1"))
+    for k in range(4):
+        m.box((1.4, 4.2 + k * 0.11, -0.792), (0.48, 0.055, 0.03), INK)
+    # A vinyl record between the wings of the stepped parapet.
+    disc(m, 0, 5.55, 1.87, 0.34, INK, 20)
+    disc(m, 0, 5.55, 1.88, 0.135, NEON_PINK)
+    disc(m, 0, 5.55, 1.89, 0.04, BRASS, 8)
+    for sx in (-1, 1):
+        for j in range(3):
+            tile(m, sx * 0.98, 5.44 + j * 0.11, 1.86, 0.66 + j * 0.18, 0.055, BRASS)
     for sx in (-1, 1):
         quoins(m, sx * 3.2, ff_z + 0.16, 4.1, CREAM, sx)
     # The name board across the top step, tilted a little back so the game camera reads it.
-    m.board((0, 4.75, ff_z + 0.25), 4.2, 0.7, INK, "RECORDS & RADIO", CHALK, 0.42, frame=BRASS, tilt=0.25)
-    # Upper windows (two, arched heads) above the awning.
+    m.board((0, 4.75, ff_z + 0.25), 4.2, 0.7, INK, "RECORDS & RADIO", CHALK, 0.5, frame=BRASS, tilt=0.25)
+    # Three upper windows above the awning.
     for x in (-1.9, 0.0, 1.9):
         window(m, x, 3.45, ff_z + 0.16, 0.7, 0.75, WEST_BLUE)
     # The big shop window left of the door, full of records.
@@ -187,13 +204,14 @@ def shop() -> list:
     for x in (wx0 - 0.05, wx1 + 0.05):
         m.box((x, (wy0 + wy1) / 2, ff_z + 0.18), (0.1, wy1 - wy0 + 0.16, 0.06), WEST_BLUE)
     m.box(((wx0 + wx1) / 2, (wy0 + wy1) / 2, ff_z - 0.05), (wx1 - wx0, wy1 - wy0, 0.02), C("ffb84a"), glow=True)
-    sleeves = [C("e05a3a"), C("3ab0d0"), C("f2c14e"), C("6a4ad0"), C("2fbf71"), C("f4f1ea"), C("ff4fa3")]
+    sleeves = [C("e05a3a"), C("3ab0d0"), C("f2c14e"), C("6a4ad0"), C("03a767"), C("f4f1ea"), C("ff4fa3")]
     k = 0
     for row, y in enumerate((0.95, 1.62, 2.22)):
         for i in range(6 - row % 2):
             x = wx0 + 0.32 + i * 0.55 + (0.27 if row % 2 else 0)
             m.box((x, y, ff_z + 0.13), (0.42, 0.42, 0.03), sleeves[k % len(sleeves)])
-            m.box((x + 0.05, y + 0.02, ff_z + 0.15), (0.26, 0.26, 0.01), INK)
+            disc(m, x + 0.02, y, ff_z + 0.154, 0.18, INK)
+            disc(m, x + 0.02, y, ff_z + 0.161, 0.062, sleeves[(k + 2) % 7], 8)
             k += 1
     # A turntable on a stand in the window's middle-bottom.
     m.box((-1.1, 0.7, ff_z + 0.16), (0.6, 0.14, 0.4), WOOD)
@@ -211,30 +229,26 @@ def shop() -> list:
     door_hall(m, dx, dhalf, dtop, ff_z)
     m.box((dx, 0.05, ff_z + 0.32), (dhalf * 2 + 0.5, 0.1, 0.5), CREAM_DARK)
     # The striped awning (blue and white), over the window and the door.
-    import mathutils
-    tilt = mathutils.Matrix.Rotation(math.radians(28), 4, "X")
-    n = 16
+    n = 13
     for i in range(n):
         x = -3.0 + (i + 0.5) * 6.0 / n
         col = WEST_BLUE if i % 2 == 0 else CHALK
         m.beam((x, 3.0, ff_z + 0.18), (x, 2.7, ff_z + 0.5), 6.0 / n + 0.003, 0.04, col)
         # The valance.
-        m.box((x, 2.62, ff_z + 0.52), (6.0 / n - 0.02, 0.18, 0.03), col)
+        m.prism_at([(-0.23, 0), (-0.23, -0.14), (-0.15, -0.22), (0, -0.25),
+                    (0.15, -0.22), (0.23, -0.14), (0.23, 0)], 0.03, col, (x, 2.71, ff_z + 0.52))
     for sx in (-1, 1):
         m.rod((sx * 2.95, 2.7, ff_z + 0.5), (sx * 2.95, 3.0, ff_z + 0.18), 0.02, STEEL_DARK)
-    del tilt
     # The guitar blade sign on the east corner, with bulbs.
     gx, gy, gz = 3.12, 3.3, ff_z + 0.05
     m.bar((2.9, 4.0, gz), (3.25, 4.0, gz), 0.025, INK)
     m.bar((2.9, 2.7, gz), (3.25, 2.7, gz), 0.025, INK)
     import mathutils as mu
-    side = mu.Matrix.Rotation(math.pi / 2, 4, "Z")
     body = [(0.32 * math.cos(t) * (1.0 if math.sin(t) < 0 else 0.82), 0.32 * math.sin(t) * 1.3 - 0.35)
             for t in [2 * math.pi * k / 18 for k in range(18)]]
     m.prism_at(body, 0.08, BRASS, (gx, gy, gz), turn=math.pi / 2)
     m.prism_at([(-0.05, 0.0), (0.05, 0.0), (0.05, 0.9), (-0.05, 0.9)], 0.09, WOOD_DARK, (gx, gy, gz), turn=math.pi / 2)
     m.prism_at([(-0.09, 0.9), (0.09, 0.9), (0.09, 1.1), (-0.09, 1.1)], 0.1, BRASS, (gx, gy, gz), turn=math.pi / 2)
-    del side
     for k in range(14):
         t = 2 * math.pi * k / 14
         m.bulb((gx, gy - 0.35 + 0.46 * math.sin(t) * 1.15, gz + 0.42 * math.cos(t)), 0.035, BULB)
@@ -243,8 +257,10 @@ def shop() -> list:
     mx, mz = -1.6, -0.9
     m.box((mx, wall_top + 0.1, mz), (0.7, 0.2, 0.7), STEEL_DARK)
     m.tag = "lattice"
-    m.lattice((mx, wall_top + 0.2, mz), 6.4, 0.26, 0.06, [EAST_RED, CHALK], r=0.03, rungs=4)
-    m.bar((mx, wall_top + 6.6, mz), (mx, 10.6, mz), 0.025, EAST_RED)
+    m.lattice((mx, wall_top + 0.2, mz), 6.4, 0.26, 0.06, [EAST_RED, CHALK], r=0.047, rungs=4)
+    for y in (8.8, 9.55, 10.3):
+        m.box((mx, y, mz), (1.1 - (y - 8.8) * 0.34, 0.075, 0.08), EAST_RED)
+    m.bar((mx, wall_top + 6.6, mz), (mx, 10.75, mz), 0.04, EAST_RED)
     m.ball((mx, 10.75, mz), 0.09, C("ff3a2a"), seg=6, glow=True)
     for sx in (-1, 1):
         m.rod((mx, wall_top + 3.0, mz), (mx + sx * 1.3, wall_top + 0.05, mz + 0.8), 0.008, INK)
@@ -256,7 +272,7 @@ def shop() -> list:
     for x in (0.75, 2.25):
         m.box((x, 2.0, ff_z + 0.22), (0.08, 0.16, 0.06), BRASS)
         m.bulb((x, 2.18, ff_z + 0.3), 0.08, BULB)
-    body_ob = m.mesh("Body")
+    body_ob = wash(m)
 
     def note_knob(d, w, h):
         # The door handle is a brass music note.
@@ -273,13 +289,14 @@ def gym() -> list:
     """8.198 x 7.949 footprint, door (0, 3.575): a 16-sided drum, banked roof, gold crown, light masts."""
     import mathutils as mu
     m = Part()
+    m.flat_type = True
     cz = -0.75
     r = 3.05
     drum_h = 3.4
     sides = 16
     grey = C("d9dde4")
-    grey_dark = C("b4bac4")
-    navy = C("2d3e66")
+    grey_dark = C("55667c")
+    navy = C("172848")
     storm = C("ffc21a")  # in the amber glass's glow family: one surface fewer, in each shadow pass too
     # Concrete base ring, the drum, a checker band near its top.
     m.cyl((0, 0.15, cz), r + 0.15, 0.3, grey_dark, seg=sides)
@@ -318,6 +335,22 @@ def gym() -> list:
         a = 2 * math.pi * k / sides
         m.rod((math.sin(a) * (r + 0.16), drum_h + 0.14, cz + math.cos(a) * (r + 0.16)),
               (math.sin(a) * 1.27, 4.9, cz + math.cos(a) * 1.27), 0.05, grey)
+    # Racing blue panels with a chevron sweeping up every other bay.
+    for k in range(sides):
+        def roof(t, u):
+            a = k * math.tau / sides
+            b = a + math.tau / sides
+            radius = 3.2 - 1.95 * t
+            return (radius * ((1 - u) * math.sin(a) + u * math.sin(b)), 3.54 + 1.38 * t,
+                    cz + radius * ((1 - u) * math.cos(a) + u * math.cos(b)))
+        panel(m, [roof(0.02, 0.02), roof(0.02, 0.98), roof(0.96, 0.94), roof(0.96, 0.06)],
+              C("245396") if k % 2 else C("143664"), (0, 1, 0))
+        if k % 2 == 0:
+            for j in (0, 1):
+                for u in (0.12, 0.88):
+                    off = 0.13 + j * 0.16
+                    points = [roof(off, u), roof(off + 0.17, 0.5), roof(off + 0.27, 0.5), roof(off + 0.1, u)]
+                    panel(m, [(x, y + 0.018, z) for x, y, z in points], storm if j else NEON_CYAN, (0, 1, 0))
     # Night neon: a cyan tube round the drum under the roof's rim and a pink
     # one round the crown's foot, a storm-yellow frame round the entrance block's face.
     m.tube([(math.sin(2 * math.pi * k / sides) * (r + 0.08), drum_h - 0.12, cz + math.cos(2 * math.pi * k / sides) * (r + 0.08))
@@ -345,6 +378,10 @@ def gym() -> list:
     m.box((0, 2.4, front - 0.02), (1.46, 0.14, 0.06), storm)
     m.tube([(-1.42, 0.3, front + 0.02), (-1.42, 3.05, front + 0.02), (1.42, 3.05, front + 0.02), (1.42, 0.3, front + 0.02)],
            storm, r=0.03)
+    for sx in (-1, 1):
+        m.box((sx * 1.05, 3.4, front - 0.16), (0.14, 0.48, 0.18), INK)
+        for j in range(3):
+            m.box((sx * 1.05, 0.27 + j * 0.14, front), (0.56, 0.065, 0.04), NEON_CYAN)
     # The scoreboard over the door: "WREN vs YOU", with bulbs round it.
     m.board((0, 3.95, front - 0.25), 2.6, 0.95, INK, "", CHALK, 0.3, frame=grey_dark, tilt=0.3)
     sb = mu.Matrix.Translation(at(0, 3.95, front - 0.25)) @ mu.Matrix.Rotation(-0.3, 4, "X")
@@ -355,6 +392,11 @@ def gym() -> list:
     for k in range(12):
         x = -1.2 + k * 2.4 / 11
         m.bulb((x, 3.95 + 0.52 * math.cos(0.3), front - 0.25 - 0.52 * math.sin(0.3) + 0.04), 0.035, BULB)
+    # Gold frame and timing lamps either side of the scoreboard.
+    for sx in (-1, 1):
+        m.box((sx * 1.35, 3.95, front - 0.25), (0.16, 1.02, 0.34), navy)
+        for j in range(3):
+            m.bulb((sx * 1.35, 3.63 + j * 0.31, front - 0.067), 0.085, storm)
     # The lightning bolt on the block's face, beside the door.
     bolt = [(0.0, 0.0), (0.22, 0.55), (0.08, 0.55), (0.3, 1.1), (-0.05, 0.45), (0.1, 0.45), (-0.12, 0.0)]
     for sx in (-1, 1):
@@ -365,7 +407,12 @@ def gym() -> list:
         x, z = sx * 3.62, (3.45 if sz > 0 else -3.5)
         m.box((x, 0.15, z), (0.5, 0.3, 0.5), grey_dark)
         m.tag = "lattice"
-        m.lattice((x, 0.3, z), 8.4, 0.16, 0.08, [STEEL, STEEL_DARK], r=0.03, rungs=4, braces=False)
+        m.lattice((x, 0.3, z), 8.4, 0.16, 0.08, [navy, STEEL_DARK], r=0.051, rungs=4, braces=False)
+        m.box((x, 8.74, z), (0.36, 0.19, 0.28), storm)
+        for j in range(4):
+            m.rod((x - sx * 0.14, 0.3 + 2.1 * j, z + 0.12), (x + sx * 0.14, 2.4 + 2.1 * j, z + 0.12), 0.031, navy)
+        for j in range(3):
+            m.box((x, 0.45 + j * 0.22, z), (0.42, 0.22, 0.42), storm if j % 2 else navy)
         m.tag = "body"
         face = math.atan2(-0.35 * sx, 1.0)
         m.box((x, 9.2, z), (0.95, 0.8, 0.14), INK, turn=face)
@@ -380,17 +427,22 @@ def gym() -> list:
     for sx in (-1, 1):
         a = mu.Vector((sx * 3.7, 7.5, 3.5))
         b = mu.Vector((0.0, 5.6, cz + 1.2))
-        for k in range(1, 9):
+        prev = a
+        for k in range(1, 10):
             t = k / 9
             p = a.lerp(b, t)
             p.y -= math.sin(math.pi * t) * 0.5
-            m.prism_at([(-0.12, 0), (0.12, 0), (0, -0.28)], 0.02, INK if k % 2 else CHALK, (p.x, p.y, p.z), turn=0.0)
+            m.rod(prev, p, 0.022, navy)
+            prev = p
+            if k == 9:
+                break
+            m.prism_at([(-0.16, 0), (0.16, 0), (0, -0.34)], 0.02, INK if k % 2 else CHALK, (p.x, p.y, p.z), turn=0.0)
     # Tyres stacked by the block (pit-yard feel, inside the footprint).
     for sx in (-1, 1):
         for k in range(3):
             m.cyl((sx * 2.55, 0.14 + k * 0.27, 3.2), 0.36, 0.25, C("26262c"), seg=10)
             m.cyl((sx * 2.55, 0.14 + k * 0.27, 3.2), 0.2, 0.26, C("e8e4dc") if k == 1 else C("3a3a42"), seg=6)
-    body_ob = m.mesh("Body")
+    body_ob = wash(m)
     dw = 1.12
     d = door_leaf("Door", dw, 2.28, C("39404c"), glass=True)
     d.box((dw / 2, 1.0, 0.01), (dw * 0.9, 0.06, 0.02), STEEL)
@@ -403,12 +455,19 @@ def home() -> list:
     """5.93 x 4.46 footprint, door (0.7, 1.0): a tall brick hotel, fire escape on the east."""
     import mathutils as mu
     m = Part()
+    m.flat_type = True
     x0, x1, back, front = -2.8, 2.3, -2.05, 1.0
     top = 5.5
     m.box(((x0 + x1) / 2, 0.15, (front + back) / 2), (x1 - x0 + 0.1, 0.3, front - back + 0.06), CREAM_DARK)
     m.box((0.7, 0.15, front - 0.62), (1.04, 0.3, 1.24), CREAM_DARK)
     holed_box(m, x0, x1, 0.0, top, back, front - 0.04, BRICK, (0.7 - 0.52, 0.7 + 0.52, 2.42))
-    brick_courses(m, x0, x1, front - 0.02, 0.3, top - 0.4, 0.55)
+    brick(m, x0, x1, 2.44, 5.2, 0.968, BRICK)
+    for left, right in ((x0, 0.1), (1.31, x1)):
+        brick(m, left, right, 0.3, 2.44, 0.968, BRICK)
+    for side, x in ((-1, x0), (1, x1)):
+        brick(m, back, front, 0.28, top, x + side * 0.008, BRICK, side)
+        m.box((x, 2.75, -0.52), (0.12, 0.16, 3.1), CREAM)
+        m.box((x, 5.24, -0.52), (0.16, 0.14, 3.1), WEST_BLUE)
     quoins(m, x0, front, top - 0.4, CREAM, -1)
     quoins(m, x1, front, top - 0.4, CREAM, 1)
     # A cream band between the storeys and the cornice with brackets.
@@ -420,6 +479,8 @@ def home() -> list:
         m.box((x, top - 0.42, front + 0.08), (0.1, 0.24, 0.16), CREAM)
     # The slate roof: a low hip behind the cornice.
     hip_roof(m, ((x0 + x1) / 2, top + 0.05, (front + back) / 2), x1 - x0 - 0.2, front - back - 0.2, 0.9, 1.6, SLATE)
+    slate(m, (-0.25, 5.55, -0.525), 4.9, 2.85, 0.9, 1.6, C("32517b"))
+    m.box((-0.25, 5.13, 1.12), (5.25, 0.14, 0.14), WEST_BLUE)
     # A chimney with a cream cap.
     m.box((x0 + 0.6, top + 0.8, back + 0.6), (0.5, 1.6, 0.5), BRICK_DARK)
     m.box((x0 + 0.6, top + 1.65, back + 0.6), (0.62, 0.12, 0.62), CREAM)
@@ -429,10 +490,17 @@ def home() -> list:
         m.rod((tx + sx * 0.55, top, tz + sz * 0.55), (tx + sx * 0.5, top + 1.2, tz + sz * 0.5), 0.06, WOOD_DARK)
     m.rod((tx - 0.55, top + 0.6, tz + 0.55), (tx + 0.55, top + 0.6, tz + 0.55), 0.03, WOOD_DARK)
     m.cyl((tx, top + 1.25, tz), 0.85, 0.1, WOOD_DARK, seg=14)
-    m.cyl((tx, top + 1.3 + 0.7, tz), 0.78, 1.4, WOOD, seg=14)
+    m.cyl((tx, top + 1.3 + 0.7, tz), 0.78, 1.4, C("ad6838"), seg=14)
     for y in (top + 1.55, top + 2.0, top + 2.45):
-        m.cyl((tx, y, tz), 0.8, 0.05, STEEL_DARK, seg=14)
-    m.cyl((tx, top + 2.7 + 0.15, tz), 0.84, 0.3, WOOD_DARK, r2=0.1, seg=14)
+        m.cyl((tx, y, tz), 0.81, 0.065, INK, seg=14)
+    m.cyl((tx, top + 2.7 + 0.15, tz), 0.84, 0.3, WEST_BLUE, r2=0.1, seg=14)
+    # Oak staves under iron hoops, folded blue metal cap.
+    for k in range(14):
+        a = k * math.tau / 14
+        m.box((tx + 0.777 * math.sin(a), 7.5, tz + 0.777 * math.cos(a)), (0.032, 1.38, 0.028), WOOD_DARK, turn=a)
+        m.rod((tx + 0.84 * math.sin(a), 8.2, tz + 0.84 * math.cos(a)),
+              (tx + 0.1 * math.sin(a), 8.5, tz + 0.1 * math.cos(a)), 0.022, C("6897ac"))
+    m.cyl((tx, 8.52, tz), 0.12, 0.09, BRASS, seg=8)
     # Six windows (four up, two down), lace curtains, window boxes of red geraniums.
     for x in (-2.35, -1.15, 0.15, 1.45):
         window(m, x, 4.0, front, 0.72, 1.1, WEST_BLUE, lace=True)
@@ -461,9 +529,11 @@ def home() -> list:
     bx, bz = x1 + 0.08, front - 0.1
     m.bar((x1, 4.6, bz), (bx + 0.1, 4.6, bz), 0.03, INK)
     m.bar((x1, 2.3, bz), (bx + 0.1, 2.3, bz), 0.03, INK)
-    m.box((bx + 0.22, 3.45, bz), (0.16, 2.3, 0.62), EAST_RED if False else WEST_BLUE)
+    m.box((bx + 0.22, 3.45, bz), (0.16, 2.3, 0.62), WEST_BLUE)
     m.box((bx + 0.22, 3.45, bz), (0.18, 2.1, 0.5), INK)
+    m.board((bx + 0.22, 3.45, bz + 0.32), 0.52, 2.3, WEST_BLUE, "", CHALK, 0.5, frame=BRASS)
     for k, letter in enumerate("INN"):
+        m.words(letter, mu.Matrix.Translation(at(bx + 0.22, 4.15 - k * 0.65, bz + 0.36)), 0.52, CHALK, 0.44)
         y = 4.15 - k * 0.65
         for s in (-1, 1):
             m.words(letter, mu.Matrix.Translation(at(bx + 0.22 + s * 0.095, y, bz)) @ mu.Matrix.Rotation(-s * math.pi / 2, 4, "Z"),
@@ -503,7 +573,7 @@ def home() -> list:
     for x in (dx - 0.85, dx + 0.85):
         m.box((x, 2.0, front + 0.06), (0.08, 0.2, 0.06), INK)
         m.bulb((x, 2.2, front + 0.14), 0.08, BULB)
-    body_ob = m.mesh("Body")
+    body_ob = wash(m)
     d = door_leaf("Door", dhalf * 2 - 0.04, dtop - 0.17, C("2a3f6e"), panels=2)
     door = place_door(d, (dx - dhalf + 0.02, 0.15, front - 0.02))
     return [body_ob, door]
@@ -514,12 +584,13 @@ def medical() -> list:
     """5.4 x 5.99 footprint, door (0, 2.95): a cream art deco box with rounded front corners."""
     import mathutils as mu
     m = Part()
+    m.flat_type = True
     cream = C("f1ece0")
     cream2 = C("f6f2e8")
-    mint = C("9fe0c8")
-    mint_dark = C("6fbfa4")
-    chrome = C("c8ccd2")
-    heart = C("2fbf71")
+    mint = C("31b4a3")
+    mint_dark = C("15626d")
+    chrome = C("668898")
+    heart = C("03a767")
     hx, back, front, rc = 2.55, -2.95, 2.15, 0.7
     wall_h = 4.2
     # The plan: a box with rounded front corners, as a lathe of quarter circles plus boxes.
@@ -537,15 +608,15 @@ def medical() -> list:
     # Stepped parapet to 5.1 m, three steps, the middle highest.
     for w, y0, h in ((hx * 2 - 0.2, wall_h + 0.12, 0.35), (3.0, wall_h + 0.47, 0.3), (1.6, wall_h + 0.77, 0.33)):
         m.box((0, y0 + h / 2, front - 0.35), (w, h, 0.3), cream2)
-        m.box((0, y0 + h - 0.03, front - 0.35), (w + 0.06, 0.06, 0.34), mint_dark)
+        m.box((0, y0 + h - 0.02, front - 0.35), (w + 0.06, 0.06, 0.34), mint_dark)
     # The roof membrane: a grey-green tar with seams (a pale one reads as a bare white slab
     # from the gym's door), a painted green cross on a white disc for the clinic, seen from above.
-    m.box((0, wall_h + 0.2, (front + back) / 2), (hx * 2 - 0.2, 0.1, front - back - 0.3), C("707a74"))
+    m.box((0, wall_h + 0.2, (front + back) / 2), (hx * 2 - 0.2, 0.1, front - back - 0.3), C("374f62"))
     for k in range(5):
-        m.box((-hx + 0.6 + k * 0.95, wall_h + 0.255, (front + back) / 2 - 0.1), (0.03, 0.012, front - back - 0.6), C("5c6660"))
-    m.cyl((-0.9, wall_h + 0.26, 0.9), 0.85, 0.02, cream2, seg=20)
-    m.box((-0.9, wall_h + 0.275, 0.9), (1.1, 0.02, 0.34), heart)
-    m.box((-0.9, wall_h + 0.275, 0.9), (0.34, 0.02, 1.1), heart)
+        m.box((-hx + 0.6 + k * 0.95, wall_h + 0.255, -0.74), (0.03, 0.012, 3.92), C("658395"))
+    m.cyl((-0.9, wall_h + 0.275, 0.72), 0.85, 0.02, cream2, seg=20)
+    m.box((-0.9, wall_h + 0.295, 0.72), (1.1, 0.02, 0.34), heart)
+    m.box((-0.9, wall_h + 0.295, 0.72), (0.34, 0.02, 1.1), heart)
     # The roof as the game's camera sees it from above: a cream coping round the edge, a mint roof hatch,
     # a skylight, a steel air box with its fan, and two vent pipes.
     roof_y = wall_h + 0.25
@@ -562,6 +633,13 @@ def medical() -> list:
     m.cyl((1.5, roof_y + 0.71, -2.1), 0.28, 0.03, C("5c636c"), seg=10)
     for x, z in ((-0.4, -2.3), (-1.6, -0.2)):
         m.cyl((x, roof_y + 0.25, z), 0.08, 0.5, C("8a929c"), seg=6)
+    # Roof fan, capped pipes and bronze skylight rim.
+    for j in range(5):
+        a = j * math.tau / 5
+        m.box((1.5 + 0.13 * math.sin(a), 5.188, -2.1 + 0.13 * math.cos(a)), (0.105, 0.024, 0.21), chrome, turn=a + 0.42)
+    for x, z in ((-0.4, -2.3), (-1.6, -0.2)):
+        m.cyl((x, 4.96, z), 0.135, 0.1, mint_dark, seg=6)
+    m.box((0.9, 4.64, -0.6), (1.37, 0.06, 1.07), BRASS)
     # Three chrome speed lines wrapping each rounded corner.
     for k in range(3):
         y = 1.6 + k * 0.22
@@ -585,9 +663,21 @@ def medical() -> list:
     for z in (-2.1, -0.6, 0.9):
         for sx in (-1, 1):
             side_window(m, sx * hx, 2.2, z, 0.8, 1.0, mint_dark, sx)
+    for sx in (-1, 1):
+        m.box((sx * 2.57, 3.38, -0.72), (0.046, 0.15, 4.34), mint_dark)
+        m.box((sx * 2.57, 1.45, -0.72), (0.055, 0.09, 4.34), mint)
+        for z in (-2.1, -0.6, 0.9):
+            m.box((sx * 2.627, 2.33, z), (0.023, 0.055, 0.82), mint_dark)
+        disc(m, sx * 1.6, 2.6, 2.205, 0.39, mint_dark, 18)
+        for j in range(3):
+            tile(m, sx * 1.6, 3.32 + j * 0.08, 2.235, 0.78 - j * 0.14, 0.036, BRASS)
     # The red band "Medical Center" across the front, under the parapet (red).
     for sx in (-1, 1):
         m.box((sx * 1.6, 3.4, front + 0.04), (1.5, 0.3, 0.08), EAST_RED)
+    # A narrow kick board and bands below the window sills.
+    for sx in (-1, 1):
+        m.box((sx * 2.57, 0.41, -0.71), (0.05, 0.24, 4.32), mint_dark)
+        m.box((sx * 1.55, 0.43, 2.17), (1.24, 0.15, 0.04), mint_dark)
     # The glass-block tower over the door, from the band up past the parapet (glows mint at night).
     tz0, tz1, tw = front, 2.95, 0.85
     holed_box(m, -tw - 0.1, tw + 0.1, 0.0, 2.8, tz0 - 0.9, tz1 - 0.04, cream2, (-0.55, 0.55, 2.32))
@@ -611,7 +701,12 @@ def medical() -> list:
     hp = [(x, y) for x, y in hp[1:]]
     outline = [(-x, y) for x, y in reversed(hp)] + [(x, y) for x, y in hp[1:]]
     outline = [(x * 1.5, y * 1.5) for x, y in outline]
-    m.box((0, 4.62, tz1 - 0.08), (1.3, 1.15, 0.04), C("e8f6f2"))
+    m.box((0, 4.62, tz1 - 0.08), (1.32, 1.23, 0.04), C("11334a"))
+    for sx in (-1, 1):
+        m.box((sx * 0.85, 4.3, 2.57), (0.11, 3.0, 0.7), mint_dark)
+        m.box((sx * 0.85, 4.3, 2.94), (0.045, 2.95, 0.05), BRASS)
+    for j in range(3):
+        m.box((0, 5.97 + j * 0.11, 2.45), (1.5 - j * 0.43, 0.12, 0.65), mint if j % 2 else mint_dark)
     m.prism_at(outline, 0.08, heart, (0, 4.75, tz1 - 0.02), glow=True)
     # A gentle ramp east of the door with a chrome rail.
     for i in range(6):
@@ -628,7 +723,7 @@ def medical() -> list:
     m.box((-1.75, 0.3, 2.55), (1.4, 0.4, 0.5), cream2)
     for k in range(4):
         m.ball((-2.25 + k * 0.33, 0.6, 2.55), 0.2, C("3f8a4a"), seg=8)
-    body_ob = m.mesh("Body")
+    body_ob = wash(m)
     dw = 1.06
     d = door_leaf("Door", dw, 2.28, C("e8f4f0"), glass=True)
     d.box((dw - 0.1, 1.0, 0.012), (0.04, 0.5, 0.02), chrome)

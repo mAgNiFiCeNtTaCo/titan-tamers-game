@@ -8,6 +8,7 @@ import random
 
 import mathutils as mu
 from bkit import C, Part, at
+from finish import panel, wash
 
 INK = C("1d1d22")
 CHALK = C("f4f1ea")
@@ -49,21 +50,23 @@ def tuft(colours: tuple, seed: int, n: int = 9, h: float = 0.5) -> list:
         a = k * 6.283 / n + rng.uniform(-0.3, 0.3)
         blade(m, math.cos(a) * 0.12, math.sin(a) * 0.12, rng.uniform(0.2, 0.75), rng.uniform(0, 6.28), h * rng.uniform(0.7, 1.25), 0.05,
               colours[k % len(colours)])
-    return body(m)
+    return [wash(m, strength=0.35)]
 
 
 def fern() -> list:
+    """Fold each leaf along the rib, with longer blades arching down at the tip."""
     m = Part()
-    for k in range(7):
-        a = k * 0.897
-        out = (math.cos(a) * 0.55, 0.3, math.sin(a) * 0.55)
-        mid = (math.cos(a) * 0.28, 0.38, math.sin(a) * 0.28)
-        if k % 2:  # every other frond is one straight leaf, to keep the triangles down
-            m.beam((0, 0.05, 0), (math.cos(a) * 0.42, 0.42, math.sin(a) * 0.42), 0.13, 0.02, C("3f7a34"))
-            continue
-        m.beam((0, 0.05, 0), mid, 0.16, 0.02, C("2f6630"))
-        m.beam(mid, out, 0.1, 0.02, C("5a9440"))
-    return body(m)
+    for k in range(9):
+        a = k * math.tau / 9
+        x, z = math.cos(a), math.sin(a)
+        length, h = (0.42, 0.45) if k % 2 else (0.55, 0.29)
+        tip = (x * length, h, z * length)
+        mid = (x * 0.27, 0.4, z * 0.27)
+        for side, tone in ((-0.105, "79ae36"), (0.105, "40873a")):
+            edge = (x * 0.27 - z * side, 0.34, z * 0.27 + x * side)
+            panel(m, [(0, 0.02, 0), mid, edge], C("236538"), (0, 1, 0))
+            panel(m, [mid, tip, edge], C(tone), (0, 1, 0))
+    return [wash(m)]
 
 
 def shrub(colours: tuple, seed: int) -> list:
@@ -76,7 +79,7 @@ def shrub(colours: tuple, seed: int) -> list:
     for k in range(5):
         a = rng.uniform(0, 6.28)
         m.nub((math.cos(a) * 0.6, rng.uniform(0.45, 0.85), math.sin(a) * 0.56), 0.09, colours[2])
-    return body(m)
+    return [wash(m, strength=0.3)]
 
 
 def reeds() -> list:
@@ -226,7 +229,8 @@ def storm_hut() -> list:
     porch on two posts with a lamp, a yellow door with a bolt, a shuttered window, a radar dish, a wind
     sock, a rain barrel and a lightning rod. 2.9 m wide, its door to +z."""
     m = Part()
-    wall, dark, trim = C("3f6f78"), C("335b64"), C("e2d3a4")
+    m.flat_type = True
+    wall, dark, trim = C("1d6172"), C("163e50"), C("efcf86")
     m.box((0, 0.12, 0), (2.7, 0.24, 2.3), ROCK)
     m.box((0, 1.2, -0.15), (2.5, 2.0, 1.8), wall)
     for k in range(6):
@@ -242,6 +246,12 @@ def storm_hut() -> list:
             m.beam((sx * 1.64, 2.18, z), (0.0, 3.06, z), 0.05, 0.05, C("7a3c22") if k % 2 else C("3f6f9a"))
     m.box((0, 3.04, 0.1), (0.2, 0.08, 2.8), C("7a3c22"))
     m.prism_at([(-1.2, 0.0), (1.2, 0.0), (0.0, 0.68)], 0.06, wall, (0, 2.2, 0.72))
+    for sx in (-1, 1):
+        m.beam((sx * 1.64, 2.14, 1.45), (0, 3.03, 1.45), 0.11, 0.12, trim)
+        m.box((sx * 1.25, 1.3, -0.2), (0.12, 0.98, 1.14), trim)
+        m.box((sx * 1.31, 1.3, -0.2), (0.04, 0.81, 0.98), GLASS, glow=True)
+        m.box((sx * 1.34, 1.3, -0.2), (0.045, 0.87, 0.065), dark)
+        m.box((sx * 1.34, 1.42, -0.2), (0.045, 0.07, 1), dark)
     # The porch.
     m.box((0, 0.15, 1.15), (2.6, 0.1, 0.8), WOOD)
     for sx in (-1, 1):
@@ -254,7 +264,7 @@ def storm_hut() -> list:
     m.box((0.85, 1.3, 0.82), (0.04, 0.4, 0.02), trim)
     m.box((0.85, 1.3, 0.82), (0.4, 0.04, 0.02), trim)
     m.cyl((-0.85, 1.95, 1.2), 0.08, 0.18, C("ffb43c"), seg=6, glow=True)
-    m.board((0, 2.5, 1.5), 1.9, 0.42, C("e8b03a"), "STORM WATCH", INK, 0.24, depth=0.05, frame=INK, tilt=0.5)
+    m.board((0, 2.5, 1.565), 1.9, 0.42, C("e8b03a"), "STORM WATCH", INK, 0.24, depth=0.05, frame=INK, tilt=0.19)
     # On the roof: the radar dish with its blue eye, the sock, the aerial.
     m.bar((-0.75, 2.55, -0.5), (-0.75, 3.35, -0.5), 0.05, STEEL, sides=5)
     dish = mu.Matrix.Rotation(-0.9, 4, "X")
@@ -270,7 +280,10 @@ def storm_hut() -> list:
     m.box((-1.0, 0.4, 1.05), (0.42, 0.4, 0.42), C("a8743f"))
     for x in (-0.55, -0.42):
         m.box((x, 0.32, 1.1), (0.1, 0.24, 0.12), EAST_RED)
-    return body(m)
+    m.box((0.29, 1.02, 0.82), (0.085, 0.13, 0.085), IRON)
+    m.box((0, 0.47, 0.809), (0.67, 0.23, 0.025), C("b24f26"))
+    m.bar((-0.75, 3.5, -0.4), (-0.75, 3.78, -0.05), 0.04, IRON, sides=5)
+    return [wash(m)]
 
 
 # ------------------------------------------------------------------ the car park
