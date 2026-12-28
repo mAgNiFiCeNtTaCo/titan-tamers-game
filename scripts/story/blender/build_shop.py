@@ -33,8 +33,8 @@ The building contract (shared by every building):
 
 Materials (at most six a model): "Palette" (colour from the vertex colours, like the town pieces:
 Godot's scripts/story/piece_import.gd turns that on), "Glow" (the same, shining a little), "Pack"
-(the Silver Crest pack picture, assets/pack/silver-crest.png) and, inside, "CardBack" (the card
-back, assets/pack/card-back.png, on every card frame until the game puts cards there). The GLBs
+(the Silver Crest pack picture, assets/pack/silver-crest.png, also used for the sign) and, inside,
+"CardBack" (assets/pack/card-back.png, on every frame until the game puts cards there). The GLBs
 point at those two pictures where they are (../../../pack/...): no copy is made. Round parts are
 smooth-shaded with enough sides that no facets show; boxes are flat.
 
@@ -104,8 +104,8 @@ CREAM_WALL = "f3e3bd"
 TIMBER = "7a4a2a"
 STONE = "c5c0b8"
 STONE_DARK = "a39d94"
-TEALS = ["2e7d74", "2a7269", "358a80"]
-MAROON = "7c2a30"
+TEALS = ["126466", "125662", "167570"]
+MAROON = "831437"
 GOLD = "e0b050"
 # The den's trims and kerbs: a deeper gold, so the toon light does not bloom on them.
 TRIM_GOLD = "c9973e"
@@ -115,14 +115,14 @@ HALL_DARK = "1a1412"
 WINDOW_LIGHT = "ffe2a0"
 DOOR_GROOVE = "5a1c22"
 KNOB = "ffd640"
-OPEN_BOARD = "8a2f55"
-OPEN_TEXT = "ffc4dc"
+OPEN_BOARD = "17374d"
+OPEN_TEXT = "fff2be"
 BARREL = "a8774a"
 HOOP = "6b4024"
 LEAVES = ["3f7a22", "528c29", "6aa232"]
 FLOWERS = ["f56bad", "f7f5e6", "ffd640"]
 PACK_SILVER = "c9d2de"
-DEN_FLOOR = ["6b4a3a", "5e4033", "775443"]
+DEN_FLOOR = ["714334", "65392d", "794b38"]
 DEN_UNDER = "2a1d17"
 DEN_WALL = "33264a"
 COUNTER_BODY = "335a6e"
@@ -349,7 +349,8 @@ class Model:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         self.add(bm, hex_code, smooth=None)
 
-    def picture(self, centre: tuple, w: float, h: float, depth: float, slot: int, back_hex: str) -> None:
+    def picture(self, centre: tuple, w: float, h: float, depth: float, slot: int, back_hex: str,
+                uv_span: tuple = (1.0, 1.0)) -> None:
         """A thin board whose south face shows the picture of `slot` (the rest `back_hex`)."""
         bm = bmesh.new()
         bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Diagonal((w, depth, h, 1.0)))
@@ -359,7 +360,7 @@ class Model:
             if f.normal.y < -0.9:
                 f.material_index = slot
                 for loop in f.loops:
-                    loop[uv].uv = (loop.vert.co.x / w + 0.5, loop.vert.co.z / h + 0.5)
+                    loop[uv].uv = (loop.vert.co.x / w * uv_span[0] + 0.5, loop.vert.co.z / h * uv_span[1] + 0.5)
         bmesh.ops.translate(bm, vec=at(*centre), verts=bm.verts)
         self.add(bm, back_hex)
 
@@ -375,6 +376,12 @@ class Model:
             bm.faces.new((low[i], low[j], high[j], high[i]))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         self.add(bm, hex_code)
+        mesh = self.parts[-1].data
+        paint = mesh.color_attributes["Color"].data
+        for loop in mesh.loops:
+            # A dark tuck under the next row, a light edge towards the eave.
+            shade = 1.11 if loop.vertex_index % 4 < 2 else 0.79
+            paint[loop.index].color = (*[v * shade for v in colour(hex_code)], 1)
 
     def words(self, text: str, centre: tuple, size: float, hex_code: str, depth: float,
               max_width: float = 0.0) -> None:
@@ -574,13 +581,13 @@ def shop_window(m: Model) -> None:
 
 def awning(m: Model) -> None:
     """Maroon and cream stripes sloping out over the window, a scalloped edge hanging from them."""
-    w, n = WINDOW_W + 0.4, 6
+    w, n = WINDOW_W + 0.52, 7
     top, drop, depth = 2.62, 0.24, 0.47
     tilt = math.atan2(drop, depth)
     length = math.hypot(drop, depth) + 0.04
     for i in range(n):
         cx = WINDOW_X - w / 2 + (i + 0.5) * w / n
-        hex_code = MAROON if i % 2 == 0 else CREAM
+        hex_code = "b31f39" if i % 2 == 0 else CREAM
         m.box((cx, top - drop / 2, WALL_FRONT + depth / 2), (w / n, 0.06, length), hex_code, tilt_x=tilt)
         r = w / n / 2
         outline = [(cx + r * math.cos(math.pi + math.pi * k / 16), top - drop - 0.01 + r * 0.55 * math.sin(math.pi + math.pi * k / 16))
@@ -595,6 +602,26 @@ def sign_board(m: Model, x: float, y: float, z: float, w: float, tall: float, te
     m.words(text, (x, y, z + 0.13), tall * 0.55, CREAM, 0.03, max_width=w - 0.2)
 
 
+def marquee(m: Model, y: float, z: float) -> None:
+    """Three jumbo cards above the shop name, all tilted towards the follow camera."""
+    start = len(m.parts)
+    sign_board(m, 0, y, z, 4.12, 0.94, "Benny's Cards")
+    for side in (-1, 1):
+        for dy in (-0.32, 0.32):
+            m.cylinder((side * 1.91, y + dy, z + 0.13), 0.06, 0.04, GOLD, sides=10, axis="south")
+    for i in (-1, 1, 0):
+        centre = at(i * 0.52, y + (0.73 if i else 0.87), z - 0.03 - 0.06 * abs(i))
+        m.box((0, 0, 0), (0.73, 1.03, 0.08), GOLD, bevel=0.03)
+        # The pack's crest alone, using the same surface as the window display.
+        m.picture((0, 0, 0.043), 0.64, 0.92, 0.02, PACK, CREAM, uv_span=(0.84, 0.57))
+        for ob in m.parts[-2:]:
+            ob.data.transform(Matrix.Translation(centre) @ Matrix.Rotation(i * 0.44, 4, "Y"))
+    pivot = at(0, y, z)
+    tilt = Matrix.Translation(pivot) @ Matrix.Rotation(-0.46, 4, "X") @ Matrix.Translation(-pivot)
+    for ob in m.parts[start:]:
+        ob.data.transform(tilt)
+
+
 def outside_body() -> bpy.types.Object:
     m = Model("ShopOutside")
     walls(m)
@@ -602,12 +629,16 @@ def outside_body() -> bpy.types.Object:
     shop_window(m)
     awning(m)
     # The roof sign: two struts hold it off the shingles.
-    sign_z = WALL_FRONT + 0.22
-    sign_y = 3.62
-    sign_board(m, 0.0, sign_y, sign_z, 3.5, 0.8, "Benny's Cards")
+    sign_z = WALL_FRONT + 0.04
+    sign_y = 3.74
+    marquee(m, sign_y, sign_z)
+    for x in (-3.08, 3.08):
+        m.box((x, 3.87, 1.13), (0.16, 0.16, 2.86), TIMBER, bevel=0.02, tilt_x=math.atan(ROOF_SLOPE))
+    for x in (-2.92, -1.6, 0, 1.6, 2.92):
+        m.box((x, RIDGE_Y + 0.1, 0), (0.18, 0.25, 0.35), GOLD, bevel=0.03)
     # Off the shingles' edges (a strut face on a tile's side would flicker).
     for x in (-1.1, 1.1):
-        m.span((x - 0.06, x + 0.06), (sign_y - 0.42, sign_y - 0.28), (0.9, sign_z + 0.02), TIMBER)
+        m.span((x - 0.06, x + 0.06), (sign_y - 0.42, sign_y - 0.28), (0.9, sign_z + 0.23), TIMBER)
     # Two barrels by the west wall with a Big Potion and a Potion on them.
     for z, kind in ((1.9, 1), (1.42, 0)):
         bx = -WALL_HX - 0.17
@@ -647,8 +678,8 @@ def door_leaf() -> bpy.types.Object:
         m.span((gx - 0.015, gx + 0.015), (0.12, rect + 0.3 - abs(i) * 0.12), (DOOR_THICK - 0.01, DOOR_THICK + 0.008), DOOR_GROOVE)
     m.ball((width - 0.16, 0.95, DOOR_THICK + 0.035), 0.05, KNOB, detail=16)
     # The OPEN sign hangs on the door: higher up, the eave hides the wall from the follow camera.
-    m.box((r, 1.32, DOOR_THICK + 0.012), (0.56, 0.26, 0.03), OPEN_BOARD, bevel=0.012)
-    m.words("OPEN", (r, 1.32, DOOR_THICK + 0.024), 0.17, OPEN_TEXT, 0.02, max_width=0.46)
+    m.box((r, 1.32, DOOR_THICK + 0.012), (0.72, 0.32, 0.03), OPEN_BOARD, bevel=0.012)
+    m.words("OPEN", (r, 1.32, DOOR_THICK + 0.024), 0.23, OPEN_TEXT, 0.02, max_width=0.61)
     ob = m.finish()
     ob.location = at(*door_hinge())
     return ob
@@ -682,6 +713,18 @@ def den_room(m: Model) -> None:
     m.span((-hx - 0.35, hx + 0.35), (ROOM_H - 0.07, ROOM_H + 0.07), (-hz - 0.36, -hz + 0.06), TRIM_GOLD)
     m.span((-hx + 0.005, hx - 0.005), (-0.01, 0.24), (-hz - 0.01, -hz + 0.08), TRIM_GOLD)
     m.span((-0.65, 0.65), (-0.015, 0.02), (hz - 0.75, hz - 0.15), MAT_RED)
+    # Framed wall panels and brass sconces, with the same teal as the counter.
+    for side in (-1, 1):
+        for s in (-2.47, -0.8, 0.87, 2.54):
+            m.box((side * 4.49, 1.55, s), (0.05, 2.55, 1.58), COUNTER_BODY)
+            m.box((side * 4.45, 1.62, s), (0.04, 2.1, 1.41), "203752")
+            m.box((side * 4.38, 2.35, s), (0.2, 0.48, 0.24), GOLD, bevel=0.035)
+            m.ball((side * 4.31, 2.35, s), 0.135, FLOOR_LIGHT, squash=(1, 1.24, 1), detail=10, slot=GLOW)
+        m.box((side * 2.7, 0.87, -3.41), (3.14, 0.095, 0.21), TRIM_GOLD, bevel=0.02)
+        for j in range(6):
+            x = side * (1.46 + 0.49 * j)
+            m.box((x, 0.54, -3.47), (0.46, 0.51, 0.11), COUNTER_BODY)
+            m.box((x, 0.6, -3.4), (0.16, 0.046, 0.05), GOLD)
 
 
 def card_wall(m: Model) -> list:
@@ -709,10 +752,15 @@ def counter(m: Model) -> None:
         m.span((sx - 0.15, sx + 0.15), (0.0, 0.96), (back + 0.01, z - 0.3), COUNTER_BODY)
         m.span((sx - 0.19, sx + 0.19), (0.95, 1.04), (back + 0.015, z - 0.36), COUNTER_TOP)
     for i in range(3):
-        m.box((-w / 2 + 0.45 + i * 0.65, 0.48, z + 0.38), (0.16, 0.8, 0.03), COUNTER_SLAT, tilt_x=0.0)
+        m.box((-w / 2 + 0.45 + i * 0.65, 0.48, z + 0.38), (0.16, 0.8, 0.03), COUNTER_SLAT)
+    for height in (0.12, 0.86):
+        m.box((0, height, z + 0.4), (2.18, 0.065, 0.04), GOLD)
     rx = -w / 2 + 0.5
     m.box((rx, 1.16, z), (0.55, 0.24, 0.42), REGISTER, bevel=0.04)
     m.box((rx, 1.38, z - 0.1), (0.34, 0.24, 0.07), SCREEN, bevel=0.015)
+    m.box((rx, 1.38, z - 0.06), (0.27, 0.16, 0.015), "72d6ce")
+    for i in range(5):
+        m.box((rx + (i - 2) * 0.086, 1.28, z + 0.07), (0.065, 0.04, 0.13), CREAM if i < 4 else GOLD)
     # A small stand of packs on the counter.
     m.box((0.55, 1.08, z + 0.05), (0.9, 0.06, 0.3), SHELF_SIDE, bevel=0.01)
     for i, dx in enumerate((-0.28, 0.0, 0.28)):
@@ -721,10 +769,22 @@ def counter(m: Model) -> None:
 
 def pack_table(m: Model) -> None:
     z = TABLE_Z
+    # A carpet and inlaid medallion tie the ring of floor lights to the display.
+    for j, (radius, fabric) in enumerate(((1.95, "18304a"), (1.83, GOLD), (1.77, "891931"), (1.53, "18304a"))):
+        m.cylinder((0, 0.003 * j, z), radius, 0.003, fabric, sides=40)
+    for i in range(10):
+        a = i * math.pi / 5
+        x, s = 1.65 * math.cos(a), z + 1.65 * math.sin(a)
+        m.box((x, 0.012, s), (0.126, 0.008, 0.126), CREAM)
+        m.parts[-1].data.transform(Matrix.Translation(at(x, 0, s)) @ Matrix.Rotation(math.pi / 4 - a, 4, "Z")
+                                   @ Matrix.Translation(at(-x, 0, -s)))
     m.cylinder((0.0, 0.0, z), 0.3, 0.44, TIMBER, sides=32)
     m.cylinder((0.0, 0.39, z), TABLE_R, 0.12, MAROON, sides=64)
     m.cylinder((0.0, 0.505, z), 1.0, 0.05, GOLD, sides=64)
-    pack(m, 0.0, 0.55, z - 0.05, 1.1)
+    m.cylinder((0, 0.552, z), 0.91, 0.02, "124950", sides=48)
+    for side in (-1, 1):
+        pack(m, side * 0.55, 0.57, z - 0.25, 0.72)
+    pack(m, 0.0, 0.57, z - 0.05, 1.1)
     for i in range(10):
         a = 2 * math.pi * i / 10
         m.ball((math.cos(a) * 1.35, 0.045, z + math.sin(a) * 1.35), 0.07, FLOOR_LIGHT, detail=16, slot=GLOW)
@@ -747,7 +807,10 @@ def cases(m: Model) -> list:
     """Three glass-topped cases along the east wall, two supplies on each. Returns their blocks."""
     blocks = []
     for k, z in enumerate((-0.6, 0.9, 2.2)):
-        m.box((3.7, 0.5, z), (0.8, 1.0, 1.1), TIMBER, bevel=0.03)
+        m.box((3.7, 0.5, z), (0.8, 1.0, 1.1), COUNTER_BODY, bevel=0.03)
+        for height in (0.13, 0.93):
+            m.box((3.7, height, z), (0.84, 0.09, 1.14), TRIM_GOLD, bevel=0.02)
+        m.box((3.7, 0.58, z + 0.56), (0.42, 0.17, 0.04), GOLD, bevel=0.012)
         m.box((3.7, 1.02, z), (0.72, 0.06, 1.0), CASE_GLASS, bevel=0.01)
         for i in range(2):
             supply(m, (2 * k + i) % 4, 3.52 + i * 0.36, 1.05, z, 0.85 if (2 * k + i) % 4 == 1 else 1.0)
@@ -928,7 +991,7 @@ def main() -> None:
         "blocks": [[round(v, 3) for v in b] for b in blocks],
         "spots": {"npc": list(NPC_SPOT), "counter": list(COUNTER_SPOT)},
     }
-    with open(os.path.join(stage, "building.json"), "w") as f:
+    with open(os.path.join(stage, "building.json"), "w", newline="\n") as f:
         f.write(json.dumps(info, indent=1) + "\n")
     for name in ("outside.glb", "inside.glb", "building.json"):
         shutil.copyfile(os.path.join(stage, name), os.path.join(a.out, name))

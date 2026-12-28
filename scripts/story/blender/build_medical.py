@@ -64,13 +64,15 @@ def C(h: str) -> tuple:
     return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 
 
-PINK = C("e8949e")      # soft panels
-DEEP = C("9c1c2c")      # trim, roof, bands
+PINK = C("df7588")      # soft panels
+DEEP = C("8e153c")      # trim, roof, bands
 WHITE = C("f6f4ec")
 HEART = C("d02838")
 SOFT = C("c8404e")      # the door, the red beds
 LEAF = C("8e1f2c")      # the heart's leaf, dark red
-GLASS = C("9bdcf0")     # the dome
+GLASS = C("2487a6")     # the dome
+BLUE = C("254a76")
+SKY_BLUE = C("5a99cb")
 FRAME = C("f4efe0")
 GOLD = C("e0b050")
 CREAM = C("f6e7bd")
@@ -89,7 +91,6 @@ HAIR = C("65442d")
 EYE = C("1e1614")
 POTIONS = (C("e1383f"), C("3873ce"), C("8a4fd0"))
 BOTTLE = C("d9f1f6")
-BED_WHITE = C("e6d6c8")    # the white beds, warm and a little dark (white blows out under the game's sun)
 WOOD = C("b07a48")
 WOOD_DARK = C("7a4a2a")
 SOIL = C("4a3020")
@@ -97,7 +98,7 @@ SKY = C("bfe3f2")
 SKY_PALE = C("dff1f8")
 # The inside's paint for a colour when a part names none (room_paint.PAINTS).
 PAINT_OF = {WALL: "plaster", WOOD: "wood", WOOD_DARK: "wood", CUSHION: "fabric", SOFT: "fabric",
-            BED_WHITE: "fabric", **{c: "floor" for c in FLOOR}}
+            SKY_BLUE: "fabric", **{c: "floor" for c in FLOOR}}
 
 # ---------------------------------------------------------------- the outside's sizes (Godot metres)
 FOOTPRINT = (6.6, 6.0)          # the contract's largest footprint (x by z); the band's back and the
@@ -208,7 +209,12 @@ class Kit:
         attr = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
         flat = []
         for poly in me.polygons:
-            flat += [*self.colours[poly.index], 1.0] * poly.loop_total
+            colour = self.colours[poly.index]
+            if colour == GLASS:
+                for index in poly.vertices:
+                    flat += [*glass_colour(self.verts[index]), 1.0]
+            else:
+                flat += [*colour, 1.0] * poly.loop_total
         attr.data.foreach_set("color", flat)
         me.color_attributes.active_color = attr
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
@@ -505,6 +511,15 @@ def kit_add_keep(kit: Kit, bm: bmesh.types.BMesh, colour: tuple, glow: bool = Fa
     kit.add(bm, colour, glow, paint=paint, recalc=False)
 
 
+def glass_colour(point: Vector) -> tuple:
+    """Paint sky reflected in curved glass, with a soft diagonal glint across the panes."""
+    x, y, z = point - at(0, DOME_UP, DOME_Z)
+    height = z / (DOME_R * DOME_SQUASH)
+    glint = math.exp(-((height - 0.65 - 0.09 * x) / 0.08) ** 2)
+    t = 0.49 * height + 0.32 * glint
+    return tuple(a + (b - a) * t for a, b in zip(GLASS, C("97daff")))
+
+
 def dome(kit: Kit) -> None:
     """The glass dome: a smooth half-ball, cut where the porch stands, with four white ribs."""
     bm = bmesh.new()
@@ -521,7 +536,7 @@ def dome(kit: Kit) -> None:
     # The ribs cross at the top: each a little thicker than the last, so their faces never coincide.
     for i in range(4):
         a = math.pi * i / 4
-        rib = 0.05 + 0.003 * i
+        rib = 0.066 + 0.003 * i
         pts = []
         for k in range(37):
             e = math.pi * k / 36
@@ -529,7 +544,7 @@ def dome(kit: Kit) -> None:
             pts.append(at(px * math.cos(a), DOME_UP + up, DOME_Z + px * math.sin(a)))
         run = []
         for p in pts:
-            if in_porch(p, -0.05):
+            if in_porch(p, 0.14):
                 if len(run) > 2:
                     kit.tube(run, rib, WHITE, sides=6)
                 run = []
@@ -548,7 +563,7 @@ def square_point(t: float) -> tuple:
 
 def porch(kit: Kit) -> None:
     """The white entrance block: solid each side of the doorway and over it, a dark hall behind the
-    door, an arch over the doorway with a white frame, and a red roof slab."""
+    door, an arch over the doorway with a blue frame, and a red roof slab."""
     depth = PORCH_FRONT - PORCH_BACK
     mid = (PORCH_FRONT + PORCH_BACK) / 2
     side_w = PORCH_X - DOOR_HALF
@@ -608,14 +623,19 @@ def porch(kit: Kit) -> None:
         if f.normal.dot(at(0, c.z, (hz0 + hz1) / 2) - c) < 0:
             f.normal_flip()
     kit_add_keep(kit, bm, HALL)
-    # The door frame: posts and an arch of white trim standing 4 cm proud.
+    # The door frame: posts and an arch of blue trim standing 4 cm proud.
     for s in (-1, 1):
-        kit.box((s * (DOOR_HALF + 0.06), DOOR_SPRING / 2, PORCH_FRONT + 0.02), (0.12, DOOR_SPRING, 0.04), FRAME, 0.01, segments=2)
-    kit.arch_band(DOOR_HALF, DOOR_HALF + 0.12, 0.04, FRAME, Matrix.Translation(at(0, DOOR_SPRING, PORCH_FRONT)))
+        kit.box((s * (DOOR_HALF + 0.06), DOOR_SPRING / 2, PORCH_FRONT + 0.02), (0.12, DOOR_SPRING, 0.04), BLUE, 0.01, segments=2)
+        # A pair of recessed lamps flanking the arch, within the trim's depth.
+        kit.box((s * 0.91, 1.58, 2.955), (0.24, 0.54, 0.035), DEEP, 0.012, segments=1)
+        kit.box((s * 0.91, 1.58, 2.976), (0.16, 0.4, 0.02), LAMP, 0.006, segments=1, glow=True)
+        kit.box((s * 0.9, 0.19, 2.96), (0.44, 0.32, 0.04), SKY_BLUE, 0.01, segments=1)
+        kit.box((s * 0.91, 1.87, 2.97), (0.32, 0.08, 0.04), GOLD, 0.01, segments=1)
+    kit.arch_band(DOOR_HALF, DOOR_HALF + 0.12, 0.04, BLUE, Matrix.Translation(at(0, DOOR_SPRING, PORCH_FRONT)))
     # The roof slab and the sign on it.
     kit.box((0, PORCH_TOP + 0.11, (PORCH_BACK + FOOTPRINT[1] / 2 - 0.02) / 2),
             (2 * PORCH_X + 0.3, 0.22, FOOTPRINT[1] / 2 - 0.02 - PORCH_BACK), DEEP, 0.08)
-    sign(kit, 0, PORCH_TOP + 0.49, PORCH_FRONT - 0.15, 2.3, "Medical Center", 0.46)  # its frame sunk 2 cm into the slab
+    sign(kit, 0, PORCH_TOP + 0.53, PORCH_FRONT - 0.15, 2.54, "Medical Center", 0.56)
 
 
 def door_leaf() -> bpy.types.Object:
@@ -658,9 +678,11 @@ def mark(kit: Kit) -> None:
     top = DOME_UP + DOME_R * DOME_SQUASH
     # Sunk far enough that its rim meets the curving glass (no sky under its edge).
     kit.cyl((0, top + 0.05, DOME_Z), 0.7, 0.3, DEEP, seg=48)
+    kit.cyl((0, top + 0.15, DOME_Z), 0.73, 0.08, GOLD, seg=48)
     centre = top + 0.23 + 0.72
     kit.cyl((0, top + 0.3, DOME_Z), 0.12, 0.2, DEEP, seg=24)
-    kit.disc((0, centre, DOME_Z), 0.72, 0.12, WHITE, seg=56)
+    kit.disc((0, centre, DOME_Z), 0.72, 0.08, DEEP, seg=56)
+    kit.disc((0, centre, DOME_Z), 0.64, 0.12, WHITE, seg=48)
     heart(kit, 0, centre - 0.02, DOME_Z + 0.055, 0.95)
     heart(kit, 0, centre - 0.02, DOME_Z - 0.055, 0.95, turn=math.pi)
 
@@ -731,10 +753,17 @@ def room(kit: Kit) -> None:
 
 
 def bed_panel(kit: Kit, x: float) -> None:
-    """The pink panel behind a bed: a raised panel in a white frame, our heart on a white disc, and
+    """The blue panel behind a bed: a raised panel in a white frame, our heart on a white disc, and
     the titan's chart on a clipboard."""
     back = -D / 2
-    kit.box((x, 1.55, back + 0.025), (1.7, 2.5, 0.04), PINK, 0.01, segments=2, paint="plaster")
+    kit.box((x, 1.55, back + 0.025), (1.7, 2.5, 0.04), SKY_BLUE, 0.01, segments=2, paint="plaster")
+    # A white pulse stitched across the bed panel.
+    for dx, dy, length, tilt in ((-0.53, 0, 0.51, 0), (-0.21, 0.09, 0.24, -0.93),
+                                 (-0.06, 0, 0.40, 1.14), (0.11, -0.09, 0.25, -0.84), (0.49, 0, 0.59, 0)):
+        stroke = Matrix.Translation(at(x + dx, 1.77 + dy, back + 0.05)) @ Matrix.Rotation(tilt, 4, "Y")
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Diagonal((length, 0.014, 0.055, 1)))
+        kit.add(bm, WHITE, m=stroke)
     for dy in (0.3, 2.8):
         kit.box((x, dy, back + 0.05), (1.78, 0.07, 0.04), FRAME, 0.015, segments=1, paint="wood")
     for dx in (-0.855, 0.855):
@@ -956,14 +985,15 @@ def plant(kit: Kit, x: float, south: float) -> None:
 
 
 def rug(kit: Kit, x: float, south: float) -> None:
-    """The round braided rug, stretched RUG_STRETCH along x: flat rings of red, white and pink and a
+    """The oval heart rug, stretched RUG_STRETCH along x: flat rings of red, cream and pink and a
     braid over each edge, a soft rope that rises and falls as it twists. Under 0.1 m (walked over)."""
-    rings = ((DEEP, 1.4), (CREAM, 1.4 * 0.76), (PINK, 1.4 * 0.52))
+    rings = ((DEEP, 1.4), (PINK, 1.26), (CREAM, 1.04))
     for i, (c, rr) in enumerate(rings):
         kit.lathe([(rr, 0.012), (rr, 0.024 + i * 0.004), (0.0, 0.024 + i * 0.004)], c, seg=48, paint="fabric",
                   stretch=RUG_STRETCH, m=Matrix.Translation(at(x, 0.0, south)))
-    for rr, c in ((1.37, DEEP), (1.4 * 0.76, CREAM), (1.4 * 0.52, PINK), (0.3, DEEP)):
-        n = 40 if rr > 0.5 else 20
+    heart(kit, x, 0.033, south, 1.26, thick=0.006, lying=True)
+    for rr, c in ((1.37, DEEP), (1.26, PINK), (1.04, CREAM)):
+        n = 36
         pts = [at(x + rr * RUG_STRETCH * math.cos(2 * math.pi * i / n), 0.034, south + rr * math.sin(2 * math.pi * i / n))
                for i in range(n)]
         kit.tube(pts, [0.024 + 0.006 * math.cos(math.pi * i / 2) for i in range(n)], c, sides=5, loop=True, paint="fabric")
@@ -1009,7 +1039,7 @@ def ward(kit: Kit, empties: list) -> None:
     for i, x in enumerate(BED_X):
         bed_panel(kit, x)
         wall_lamp(kit, x + 0.55)
-        nest(kit, x, BEDS_Z, SOFT if i % 2 == 0 else BED_WHITE)
+        nest(kit, x, BEDS_Z, SOFT if i % 2 == 0 else SKY_BLUE)
         empties.append(empty(f"TitanSpot{i + 1}", x, NEST_TOP, BEDS_Z))
     for x in SCREENS_X:
         screen(kit, x)

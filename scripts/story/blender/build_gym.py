@@ -362,12 +362,30 @@ def stadium(model: Model) -> None:
         bmesh.ops.reverse_faces(bm, faces=bm.faces)
     place(bm, m)
     _add_open(model, bm, PALE)
-    # The navy roof band, a grey ring and the dome.
+    # The navy roof band, bronze ring and alternating silk panels of the canopy.
     model.add(place(lathe(cylinder(BAND_R, 2.85, 3.2, bevel=0.06), seg=64), m), NAVY, "Accent")
-    model.add(place(lathe(cylinder(2.95, 3.19, 3.38, bevel=0.03), seg=64), m), STONE_DARK)
+    model.add(place(lathe(cylinder(2.95, 3.19, 3.38, bevel=0.03), seg=64), m), "a5652e")
+    for i in range(16):
+        if i == 4:  # Leave room for the badge above the porch.
+            continue
+        a = i * math.pi / 8
+        box(model, (3.23 * math.cos(a), 3.2, cz + 3.23 * math.sin(a)),
+            (0.25, 0.032, 0.25), GOLD, "Gold", bevel=0, turn=math.pi / 4 - a)
     dome = [(DOME_R * math.cos(e), DOME_BASE + DOME_H * math.sin(e)) for e in [math.pi / 2 * k / 12 for k in range(12)]]
     dome.append((0.0, DOME_BASE + DOME_H))
     model.add(place(lathe(dome, seg=64), m), NAVY, "Accent")
+    roof = model.parts[-1].data
+    roof.materials.append(material("Palette"))
+    paint = roof.color_attributes["Color"].data
+    for face in roof.polygons:
+        angle = math.atan2(-face.center.y - cz, face.center.x)
+        if round(8 * angle / math.pi) % 2:
+            face.material_index = 1
+            for loop in face.loop_indices:
+                point = roof.vertices[roof.loops[loop].vertex_index].co
+                h = (point.z - DOME_BASE) / DOME_H
+                tone = 0.56 + 0.55 * h
+                paint[loop].color = (*[v * tone for v in srgb("3151a5")], 1.0)
     # Gold ribs from the rim to a gold boss on top.
     for i in range(16):
         rib(model, 2 * math.pi * i / 16 + math.pi / 16, cz)
@@ -383,7 +401,7 @@ def stadium(model: Model) -> None:
             model.add(place(lathe(cylinder(0.03, 3.2, 4.65, bevel=0.01), seg=8), at_ground(x, s)), POLE)
             # Each flag flies away from the middle, so the arena stays the same width both sides of its door.
             fly = 0.62 if x > 0.0 else -0.62
-            flag = [(0.0, 4.62), (0.0, 4.2), (fly, 4.42)]
+            flag = [(0.0, 4.62), (0.0, 4.12), (fly, 4.04), (fly * 0.67, 4.32), (fly, 4.54)]
             prism(model, flag, s - 0.015, s + 0.015, RED if i % 2 else GOLD, x=x)
 
 
@@ -479,7 +497,22 @@ def porch(model: Model) -> None:
     box(model, (0.0, 2.62, pf + 0.01), (2.24, 0.6, 0.06), GOLD, "Gold", bevel=0.02)
     box(model, (0.0, 2.62, pf + 0.04), (2.08, 0.46, 0.04), NAVY, "Accent", bevel=0.01)
     text(model, "GYM", (0.0, 2.6, pf + 0.07), 0.42, 0.03, GOLD)
-    horned_t(model, 0.0, 3.5, pf - 0.12, 1.4)
+    for side in (-1, 1):
+        x = side * 1.13
+        box(model, (x, 1.22, pf + 0.015), (0.34, 2.17, 0.12), NAVY, "Accent")
+        for y in (0.24, 2.16):
+            box(model, (x, y, pf + 0.055), (0.42, 0.14, 0.15), GOLD, "Gold", bevel=0)
+        prism(model, [(x, 0.81), (x + 0.12, 1.18), (x, 1.55), (x - 0.12, 1.18)],
+              pf + 0.07, pf + 0.1, GOLD, "Gold")
+    # Tip the medallion towards the player. Keep its lower edge in the lintel.
+    start = len(model.parts)
+    model.add(place(lathe(cylinder(0.61, -0.055, 0.055), seg=32),
+                    Matrix.Translation(V(0, 3.51, pf - 0.16)) @ FACE_SOUTH), GOLD, "Gold")
+    horned_t(model, 0.0, 3.51, pf - 0.09, 1.49)
+    pivot = V(0, 3.51, pf - 0.16)
+    tilt = Matrix.Translation(pivot) @ Matrix.Rotation(-0.34, 4, "X") @ Matrix.Translation(-pivot)
+    for ob in model.parts[start:]:
+        ob.data.transform(tilt)
     for x in (-1.95, 1.95):
         # Hung on the round wall, facing out from the stadium's middle.
         turn = math.atan2(x, math.sqrt(WALL_R ** 2 - x ** 2))
@@ -593,13 +626,13 @@ BADGE_BOARD = (2.9, 2.0)
 I_NAVY = C(NAVY)                # parts in the type colour go on the Trim mesh (see trim_colour)
 I_GOLD = C("c4922e")          # deeper than the outside's gold: unlit by metal, it reads pale
 I_WALL = C("e6d6b4")
-I_FLOOR = (C("a8743f"), C("9a6838"), C("b5804a"))
+I_FLOOR = (C("805039"), C("754434"), C("905d42"))
 I_RED = C("96232f")          # the columns, the banner and the throne's cloth: tinted by the gym's third colour
 I_RED_SOFT = C("a82a36")
 I_WOOD = C("8a5a36")
 I_WOOD_DARK = C("5e3a22")
 I_TYPE = C("5f8a3e")          # on the Cloth mesh: tinted by the type's colour (nature's green as made)
-I_TYPE_DARK = (0.68, 0.68, 0.68)  # a deeper shade of it
+I_TYPE_DARK = (0.48, 0.48, 0.48)  # a deeper shade of it
 I_LINE = C("efe6cc")
 I_STONE = C("b9b2a6")
 I_STONE_DARK = C("7d776e")
@@ -739,7 +772,7 @@ def carpet(k: Kits) -> None:
     k.cloth.box((0.0, 0.009, mid), (CARPET_W - 0.5, 0.014, ln - 0.1), I_TYPE_DARK, 0.004, segments=1, paint="fabric")
     for side in (-1, 1):
         k.room.box((side * (CARPET_W / 2 - 0.16), 0.010, mid), (0.06, 0.013, ln - 0.06), I_GOLD, 0.003, segments=1, paint="fabric")
-    k.trim.lathe([(0.0, 0.01), (0.4, 0.01), (0.4, 0.02), (0.0, 0.02)], I_NAVY, seg=40, paint="fabric",
+    k.trim.lathe([(0.0, 0.01), (0.4, 0.01), (0.4, 0.02), (0.0, 0.02)], I_NAVY, seg=28, paint="fabric",
                  m=Matrix.Translation(AT(0.0, 0.0, D / 2 - 0.6)))
     k.mark(flat(0.0, 0.0195, D / 2 - 0.6), 0.54, 0.006)
 
@@ -757,11 +790,15 @@ def mat(k: Kits, s: float, r: float, number: str = "") -> None:
                   I_TYPE, seg=8, m=turn)
     low, high = MAT_TOP - 0.002, MAT_TOP + 0.004
     k.hall.lathe(band(r - 0.24, r - 0.19, low, high), I_LINE, seg=8, paint="plain", m=turn)
+    # Woven compass points lead the eye in to the number or emblem.
+    point = [(-0.14, 0.91), (0, 0.65), (0.14, 0.91)]
+    for i in range(4):
+        k.trim.prism(point, 0.004, I_NAVY, flat(0, MAT_TOP - 0.001, s, i * math.pi / 2), paint="fabric")
     here = Matrix.Translation(AT(0.0, 0.0, s))
     field = 0.52
     if not number:
         k.trim.lathe([(0.0, low), (field + 0.03, low), (field + 0.03, high), (0.0, high)], I_NAVY, seg=40, paint="fabric", m=here)
-        k.hall.lathe(band(field, field + 0.06, low, high + 0.003), I_GOLD, seg=40, paint="fabric", m=here)
+        k.hall.lathe(band(field, field + 0.06, low, high + 0.003), I_GOLD, seg=28, paint="fabric", m=here)
         k.mark(flat(0.0, high, s), 0.74, 0.005)
     else:
         k.cloth.lathe([(0.0, low), (field, low), (field, high - 0.002), (0.0, high - 0.002)], I_TYPE_DARK, seg=36, m=here)

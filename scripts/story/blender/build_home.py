@@ -175,6 +175,13 @@ class Kit:
         bmesh.ops.transform(bm, matrix=axes.to_4x4(), verts=bm.verts)
         bmesh.ops.translate(bm, vec=centre, verts=bm.verts)
         self.add(bm, colour)
+        # Fade from the sunlit lip into the shadow under the next course.
+        mesh = self.parts[-1].data
+        paint = mesh.color_attributes["Color"].data
+        for loop in mesh.loops:
+            delta = mesh.vertices[loop.vertex_index].co - centre
+            shade = 0.94 - 0.27 * delta.dot(axes.col[1]) / size[1]
+            paint[loop.index].color = (*[v * shade for v in colour], 1.0)
 
     def cyl(self, c: tuple, r: float, h: float, colour: tuple, r2: float | None = None, seg: int = 32,
             rot: tuple = (0.0, 0.0, 0.0), glow: bool = False, paint: str | None = None) -> None:
@@ -367,8 +374,8 @@ LEAVES = [C("3f7a22"), C("528c29"), C("6aa232")]
 FLOWERS = [C("f56bad"), C("f7f5e6"), C("ffd640")]
 NAVY = C("2b3566")
 LINEN = C("f7f3e8")
-WALL = C("d9e2ea")
-FLOOR = [C("6f7f9c"), C("7889a8"), C("65748f")]
+WALL = C("f1d4a1")
+FLOOR = [C("a06946"), C("ab7450"), C("975e43")]
 # The inside's paint for a colour when a part names none (PAINTS).
 PAINT_OF = {WOOD_DARK: "wood", WOOD: "wood", WOOD_MID: "wood", LINEN: "fabric", WALL: "plaster",
             **{c: "floor" for c in FLOOR}}
@@ -700,7 +707,9 @@ def roof_slope(k: Kit, eave_a: tuple, eave_b: tuple, ridge_b: tuple, ridge_a: tu
     tilt = Matrix.Rotation(-0.12, 3, "X")
     row = length / rows
     for i in range(rows):
-        count = max(1, round(width / 0.5))
+        # Keep three tiles across the dormer so it uses the same seeded colour
+        # choices and the bushes and room boards that follow stay in place.
+        count = 3 if width < 2.0 else round(width / 0.5)
         tw = width / count
         for j in range(count + (i % 2)):
             # A tile at a slope's end stops short of it by a little more on every other row, so the
@@ -718,10 +727,10 @@ def roof_slope(k: Kit, eave_a: tuple, eave_b: tuple, ridge_b: tuple, ridge_a: tu
 
 def window(k: Kit, x: float, up: float, south: float, w: float = 1.0, h: float = 0.95, shutters: tuple | None = None,
            flowers: bool = True) -> None:
-    k.box((x, up, south), (w + 0.16, h + 0.16, 0.1), CREAM)
+    k.box((x, up, south), (w + 0.16, h + 0.16, 0.1), WOOD_DARK)
     k.box((x, up, south + 0.04), (w, h, 0.06), C("ffe2a0"), glow=True)
-    k.box((x, up, south + 0.08), (0.06, h - 0.02, 0.05), CREAM, 0.01)
-    k.box((x, up, south + 0.083), (w - 0.02, 0.06, 0.056), CREAM, 0.01)
+    k.box((x, up, south + 0.08), (0.06, h - 0.02, 0.05), WOOD_MID, 0.01)
+    k.box((x, up, south + 0.083), (w - 0.02, 0.06, 0.056), WOOD_MID, 0.01)
     if shutters:
         for side in (-1, 1):
             k.box((x + side * (w / 2 + 0.27), up, south + 0.05), (0.34, h + 0.1, 0.07), shutters, 0.015)
@@ -736,10 +745,10 @@ def window(k: Kit, x: float, up: float, south: float, w: float = 1.0, h: float =
 
 
 def round_window(k: Kit, x: float, up: float, south: float, r: float) -> None:
-    k.disc((x, up, south), r + 0.1, CREAM, 0.1)
+    k.disc((x, up, south), r + 0.11, WOOD_DARK, 0.1)
     k.disc((x, up, south + 0.05), r, C("ffe2a0"), 0.06, glow=True)
-    k.box((x, up, south + 0.1), (0.06, r * 2, 0.04), CREAM, 0.01)
-    k.box((x, up, south + 0.103), (r * 2, 0.06, 0.046), CREAM, 0.01)
+    k.box((x, up, south + 0.1), (0.06, r * 2, 0.04), WOOD_MID, 0.01)
+    k.box((x, up, south + 0.103), (r * 2, 0.06, 0.046), WOOD_MID, 0.01)
 
 
 def door_hinge() -> tuple:
@@ -755,10 +764,12 @@ def door_leaf() -> bpy.types.Object:
     half = DOOR_W / 2 - DOOR_GAP
     floor, top = 0.0, DOOR_TOP - PLINTH_TOP - 0.005 - DOOR_GAP
     # Local axes: x from the hinge, z out of the house; the leaf from z 0 (inside face) to DOOR_THICK.
-    k.plate(arch_outline(half, half, floor, top), 0.0, DOOR_THICK, C("9a5a2e"))
+    k.plate(arch_outline(half, half, floor, top), 0.0, DOOR_THICK, C("176056"))
     for i in (-1, 0, 1):
         px = half + i * half * 2 / 3.4
-        k.box((px, (top - 0.1) * 0.46, DOOR_THICK + 0.008), (0.03, (top - 0.1) * 0.84, 0.02), C("6b3c1f"))
+        k.box((px, (top - 0.1) * 0.46, DOOR_THICK + 0.008), (0.03, (top - 0.1) * 0.84, 0.02), C("103641"))
+    for r, z, colour in ((0.23, 0.085, GOLD), (0.16, 0.105, C("ffe2a0"))):
+        k.disc((half, 1.38, z), r, colour, 0.024, seg=8)
     k.ball((half * 2 - 0.13, 0.9, DOOR_THICK + 0.04), 0.055, GOLD, sub=2)
     ob = k.finish()
     hx, hy, hz = door_hinge()
@@ -769,7 +780,7 @@ def door_leaf() -> bpy.types.Object:
 def outside() -> list:
     k = Kit("Cottage")
     # The reds are deep: under the warm sun and the grade lighter ones read orange.
-    reds = [C("d8432a", 0.86), C("c93a24", 0.86), C("e45230", 0.86), C("7a1e10")]
+    reds = [C("af2632"), C("982032"), C("bd3531"), C("611e2a")]
     plaster, stone = C("f3e3bd"), C("c5c0b8")
     # Stone base, a row of stones along its front (not behind the porch).
     k.box((0.0, PLINTH_TOP / 2, (WALL_FRONT + WALL_BACK) / 2), (2 * WALL_HX + 0.2, PLINTH_TOP, WALL_FRONT - WALL_BACK + 0.2), stone, 0.05)
@@ -818,7 +829,7 @@ def outside() -> list:
     k.box((DOOR_X + 0.85, 1.95, WALL_FRONT + 0.2), (0.2, 0.05, 0.2), C("3a3434"), 0.01)
     k.ball((DOOR_X + 0.85, 1.8, WALL_FRONT + 0.2), 0.13, C("ffd27a"), sub=2, glow=True)
     # Windows: the big one with shutters and flowers, the small one, one in each gable side, one at the back.
-    window(k, -1.35, 1.5, WALL_FRONT + 0.04, shutters=C("2e7d4f"))
+    window(k, -1.35, 1.5, WALL_FRONT + 0.04, shutters=C("176056"))
     window(k, 1.98, 1.6, WALL_FRONT + 0.04, w=0.5, h=0.75, flowers=False)
     for side in (-1, 1):
         x = side * (WALL_HX + 0.04)
@@ -851,19 +862,41 @@ def outside() -> list:
     roof_slope(k, (-ROOF_HX, roof_y(eave_back), eave_back), (ROOF_HX, roof_y(eave_back), eave_back),
                (ROOF_HX, RIDGE_Y, RIDGE_Z), (-ROOF_HX, RIDGE_Y, RIDGE_Z), reds, 9, trim=0.004)
     k.box((0.0, RIDGE_Y + 0.17, RIDGE_Z), (2 * ROOF_HX + 0.02, 0.2, 0.26), WOOD_DARK, 0.05)
+    for x in (-2.84, -1.4, 0.0, 1.4, 2.84):
+        k.box((x, RIDGE_Y + 0.17, RIDGE_Z), (0.14, 0.24, 0.3), C("dd9338"), 0.035)
+    for side in (-1, 1):
+        run = eave_front - RIDGE_Z
+        k.box((side * 2.85, (RIDGE_Y + roof_y(eave_front)) / 2 + 0.11, (RIDGE_Z + eave_front) / 2 + 0.16),
+              (0.16, 0.16, math.hypot(run, run * slope())), WOOD_DARK, 0.02, rot=(math.atan(slope()), 0, 0))
     # The dormer: a box standing on the front wall's top, its back sunk in the roof.
     dz0, dz1 = WALL_FRONT - 0.04, -0.6
     k.box((dmid, (FRONT_WALL_TOP + 4.0) / 2, (dz0 + dz1) / 2), (dormer_x1 - dormer_x0, 4.0 - FRONT_WALL_TOP, dz0 - dz1), plaster)
     k.plate([(dormer_x0 + 0.05, 4.0), (dormer_x1 - 0.05, 4.0), (dmid, dormer_ridge - 0.06)], dz0 - 0.5, dz0, plaster)
-    round_window(k, dmid, 3.42, dz0, 0.34)
+    # A projecting gable with a dark reveal and cream bargeboards.
+    k.box((dmid, 3.52, 1.09), (1.53, 1.02, 0.32), C("f7d38a"))
+    k.plate([(dmid - 0.77, 4.02), (dmid + 0.77, 4.02), (dmid, 4.59)], 0.94, 1.25, C("f7d38a"))
+    for side in (-1, 1):
+        k.box((dmid + side * 0.71, 3.57, 1.27), (0.12, 1.04, 0.13), WOOD_DARK)
+        for depth, thick, colour in ((1.25, 0.21, WOOD_DARK), (1.36, 0.09, CREAM)):
+            k.box((dmid + side * 0.5, 4.31, depth), (1.3, thick, 0.17),
+                  colour, 0.012, rot=(0, side * 0.635, 0))
+    round_window(k, dmid, 3.61, 1.26, 0.34)
+    k.box((dmid, 3.12, 1.35), (1.65, 0.14, 0.32), WOOD_DARK, 0.02)
+    for j in range(7):
+        x = dmid + (j - 3) * 0.2
+        k.ball((x, 3.22, 1.45), 0.135, LEAVES[j % 3], sub=1)
+        k.ball((x, 3.3, 1.53), 0.073, FLOWERS[j % 3], sub=1)
     for i, x0 in enumerate((dormer_x0 - 0.15, dormer_x1 + 0.15)):
-        roof_slope(k, (x0, 3.92, dz0 + 0.12), (x0, 3.92, dz1), (dmid, dormer_ridge, dz1), (dmid, dormer_ridge, dz0 + 0.12),
+        roof_slope(k, (x0, 3.92, 1.28), (x0, 3.92, dz1), (dmid, dormer_ridge, dz1), (dmid, dormer_ridge, 1.28),
                    reds, 4, trim=0.004 * i)
     # Chimney at the back right.
     cz = -1.25
     k.box((1.6, 4.4, cz), (0.6, 1.9, 0.6), C("b56a4c"), 0.04)
     k.box((1.6, 5.4, cz), (0.76, 0.18, 0.76), stone, 0.03)
     k.box((1.6, 5.5, cz), (0.4, 0.04, 0.4), C("2a2222"))
+    k.box((1.6, 5.29, cz), (0.7, 0.13, 0.7), WOOD_DARK, 0.02)
+    for j in range(3):
+        k.box((1.6, 4.93 + j * 0.11, cz + 0.3), (0.59, 0.018, 0.02), WOOD_DARK)
     # Porch deck and step in front of the door, bushes at the front corners.
     k.box((DOOR_X, PLINTH_TOP / 2, WALL_FRONT + 0.42), (1.9, PLINTH_TOP, 0.84), WOOD, 0.03)
     k.box((DOOR_X, 0.09, WALL_FRONT + 1.03), (2.1, 0.18, 0.38), WOOD, 0.02)
@@ -913,7 +946,13 @@ def room(k: Kit) -> None:
         k.box((side * (W / 4 + 0.55), 0.14, D / 2 + 0.1), (W / 2 - 1.1, 0.3, 0.24), trim, 0.04)
     k.box((0.0, H + 0.07, -D / 2 - 0.15), (W + 0.74, 0.15, 0.42), trim, 0.03)
     k.box((0.0, 0.12, -D / 2 + 0.04), (W - 0.02, 0.24, 0.08), trim)
-    k.box((0.0, 0.03, D / 2 - 0.35), (1.3, 0.04, 0.6), C("b2302c"), 0.02, seg=2, paint="fabric")
+    # Painted panelling behind the map and the collection.
+    for i in range(18):
+        k.box((-4.25 + i * 0.5, 0.52, -3.49), (0.49, 0.96, 0.025), C("367974"))
+    k.box((0, 1.02, -3.48), (W, 0.075, 0.06), WOOD_MID)
+    k.box((0.0, 0.03, D / 2 - 0.35), (1.3, 0.04, 0.6), C("176056"), 0.02, seg=2, paint="fabric")
+    for x in (-0.52, 0.52):
+        k.box((x, 0.05, D / 2 - 0.35), (0.055, 0.006, 0.55), LINEN)
 
 
 def board(k: Kit, x: float, half: float, up: float, side: float, middle: float, z0: float, z1: float,
@@ -1218,15 +1257,19 @@ def rug(k: Kit, x: float, south: float) -> None:
     between them a braid, a soft rope that rises and falls as it twists. It stays under 0.1 m (the
     tamer walks over it)."""
     stretch = 1.4
-    for i, (c, rr) in enumerate(((NAVY, 1.4), (C("e8eef5"), 1.4 * 0.78), (C("d8432a"), 1.4 * 0.56))):
+    for i, (c, rr) in enumerate(((NAVY, 1.4), (C("e8eef5"), 1.4 * 0.78), (C("b12636"), 1.4 * 0.56))):
         k.lathe(x, south, [(rr, 0.012), (rr, 0.026 + i * 0.004), (0.0, 0.026 + i * 0.004)], c, seg=64, sq=stretch,
                 paint="fabric")
     for rr, c in ((1.37, NAVY), (1.4 * 0.78, C("e8eef5")), (1.4 * 0.56, C("d8432a")), (0.35, C("d8432a"))):
-        n = 48 if rr > 0.5 else 24
+        n = 40 if rr > 0.5 else 24
         pts = [(x + rr * stretch * math.cos(2 * math.pi * i / n), 0.034, south + rr * math.sin(2 * math.pi * i / n))
                for i in range(n)]
         radii = [0.026 + 0.006 * math.cos(math.pi * i / 2) for i in range(n)]
         k.tube(pts, radii, c, sides=6, loop=True, paint="fabric")
+    for i in range(12):
+        a = i * math.pi / 6
+        k.box((x + 1.72 * math.cos(a), 0.029, south + 1.23 * math.sin(a)),
+              (0.115, 0.012, 0.115), GOLD, rot=(0, 0, math.pi / 4))
 
 
 def card_wall(k: Kit, x: float, up: float, south: float, count: int, step: float) -> list:
@@ -1257,11 +1300,16 @@ def badge_board(k: Kit, x: float, up: float, south: float) -> list:
 
 def wall_map(k: Kit, x: float, up: float, south: float) -> None:
     k.box((x, up, south), (2.1, 1.3, 0.06), WOOD_DARK, 0.02)
-    k.box((x, up, south + 0.035), (1.95, 1.15, 0.03), C("ecd9a8"))
+    k.box((x, up, south + 0.035), (1.95, 1.15, 0.03), C("5bb4ba"))
     face = south + 0.05
-    for i, (dx, du, r, c) in enumerate(((-0.5, 0.15, 0.3, "99c22e"), (0.3, -0.15, 0.36, "7cae26"),
-                                         (0.55, 0.28, 0.18, "c5c0b8"), (-0.3, -0.27, 0.2, "52b3d6"))):
-        k.disc((x + dx, up + du, face + 0.001 + i * 0.0025), r, C(c), 0.006, seg=24)
+    shore = [(-0.8, 0.06), (-0.64, -0.25), (-0.25, -0.18), (0.1, -0.43),
+             (0.54, -0.33), (0.8, 0.18), (0.48, 0.39), (0.02, 0.24), (-0.36, 0.44)]
+    for scale, depth, colour in ((1, 0, "ffdb8a"), (0.85, 0.008, "74a539")):
+        k.plate([(x + dx * scale, up + dy * scale) for dx, dy in shore],
+                face + depth, face + depth + 0.008, C(colour))
+    for dx in (-0.42, -0.21, 0.36):
+        k.plate([(x + dx - 0.12, up + 0.1), (x + dx + 0.12, up + 0.1),
+                 (x + dx, up + 0.32)], face + 0.017, face + 0.025, C("715145"))
     for i in range(9):
         k.ball((x - 0.7 + i * 0.16, up - 0.1 + 0.2 * math.sin(i * 0.9), face + 0.02), 0.028, C("b2302c"), sub=1)
 
@@ -1276,6 +1324,12 @@ def inside(blend_dir: str) -> list:
     brown = WOOD_DARK
     # The loft in the back left corner: a platform on two posts, the bed on it, a rail, a ladder.
     k.box((-2.9, 1.45, -2.3), (3.2, 0.2, 2.4), WOOD, 0.03)
+    # Pennants tucked under the loft's beam, inside the loft block.
+    for i in range(8):
+        x = -4.2 + 0.37 * i
+        y = 1.38
+        k.plate([(x - 0.16, y), (x, y - 0.32), (x + 0.16, y)], -1.15, -1.125,
+                (C("176056"), GOLD, C("b12636"))[i % 3], paint="fabric")
     for x, s in ((-4.35, -1.2), (-1.4, -1.2)):
         k.box((x, 0.72, s), (0.18, 1.45, 0.18), brown, 0.02)
     bed(k, -3.3, 1.55, -2.3, C("d8432a"))
