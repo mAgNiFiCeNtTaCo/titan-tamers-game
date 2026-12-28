@@ -8,8 +8,8 @@ The shared steps are in titan_kit.py, the parts it shares with six others in tit
 is docs/titan-bar.md.
 
 From a drawing and the card: a slim, silver-grey creature that flies. A round bean of a head with ONE big green eye
-and a green smile; a crest of green spikes fanning up and out from the top of its head. A thin neck and a
-narrow chest with green diamond marks down the front. Two green arms, a green ring at each wrist, and
+and a green smile; two forked, curling green fans and a swept crown. A short neck and a
+pearl chest with a single lime-centred diamond. Two green arms, a green ring at each wrist, and
 small grey three-fingered hands: its left one raised high, its right one low and out. No legs: below
 the waist its body runs on into a long serpent tail curving down and round in an S, green ovals with
 light green middles along it, ending in a green fin of spikes pointing up. Its crest tops out at 1.46 m,
@@ -26,7 +26,6 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
 from mathutils import Vector
 
@@ -35,166 +34,243 @@ import titan_kit as k  # noqa: E402  (found next to this script)
 import titans6_kit as t6  # noqa: E402
 
 TITAN_ID = "hackeen"
-PALETTE = {  # name: (linear colour, roughness, metallic, emission)
-    "M_White": ((0.85, 0.9, 0.85), 0.3, 0.0, 0.0),
-    "M_Iris": ((0.02, 0.45, 0.04), 0.2, 0.0, 0.05),
-    "M_Pupil": ((0.003, 0.03, 0.005), 0.2, 0.0, 0.0),
-    "M_Glint": ((1.0, 1.0, 1.0), 0.2, 0.0, 1.0),
-    "M_Dark": ((0.01, 0.015, 0.012), 0.6, 0.0, 0.0),
-    "M_Green": ((0.02, 0.42, 0.04), 0.45, 0.0, 0.0),  # crest, fin, wrist rings, smile
-    "M_Grey": ((0.4, 0.42, 0.43), 0.35, 0.3, 0.0),  # the hands
+PALETTE = {  # linear colour, roughness, metallic, emission
+    "M_Iris": ((0.001, 0.37, 0.225), 0.4, 0.0, 0.0),
+    "M_Pupil": ((0.001, 0.063, 0.065), 0.5, 0.0, 0.0),
+    "M_Dark": ((0.001, 0.004, 0.008), 0.8, 0.0, 0.0),
+    "M_Green": ((0.0001, 0.135, 0.03), 0.64, 0.0, 0.02),
+    "M_Painted": ((1.0, 1.0, 1.0), 0.65, 0.0, 0.0),
+    "M_Jade": ((0.001, 0.28, 0.046), 0.44, 0.0, 0.18),
+    "M_Grey": ((0.32, 0.28, 0.26), 0.6, 0.0, 0.0),
 }
-SILVER = Vector((0.15, 0.17, 0.2))
-SILVER_TOP = Vector((0.32, 0.34, 0.37))
-SILVER_LOW = Vector((0.08, 0.085, 0.09))
-GREEN = (0.02, 0.4, 0.04)
-GREEN_LIGHT = (0.18, 0.72, 0.16)
+PEARL = Vector((0.38, 0.327, 0.287))
+SILVER = Vector((0.165, 0.146, 0.14))
+SHADOW = Vector((0.065, 0.054, 0.061))
+GREEN = (0.0001, 0.145, 0.031)
+LIME = (0.11, 0.56, 0.048)
 
-HEAD = Vector((0.0, -0.01, 1.12))
-HEAD_HALF = (0.12, 0.1, 0.1)
-SHOULDER = (0.1, 0.0, 0.93)
-ARM_L = [SHOULDER, (0.24, -0.02, 0.86), (0.33, -0.05, 0.99), (0.36, -0.06, 1.08)]  # its left arm, raised (+X)
-ARM_R = [(-0.1, 0.0, 0.93), (-0.24, -0.02, 0.8), (-0.36, -0.05, 0.72), (-0.42, -0.06, 0.76)]  # its right arm, low and out
-TAIL = [((0, 0.0, 0.7), 0.075), ((0.01, 0.03, 0.56), 0.085), ((0.06, 0.07, 0.42), 0.09), ((0.17, 0.1, 0.31), 0.088),
-        ((0.31, 0.1, 0.27), 0.082), ((0.45, 0.09, 0.31), 0.074), ((0.55, 0.07, 0.42), 0.064), ((0.59, 0.05, 0.56), 0.052),
-        ((0.59, 0.04, 0.66), 0.04)]
-TRI_BUDGET_BODY = 6000
-VOXEL = 0.007
+HEAD = Vector((0, -0.065, 1.10))
+ARM_L = [(0.061, 0, 0.866), (0.237, -0.035, 0.705), (0.392, -0.092, 0.867), (0.455, -0.11, 0.965)]
+ARM_R = [(-0.145, 0, 0.82), (-0.333, -0.036, 0.546), (-0.429, -0.103, 0.661), (-0.481, -0.12, 0.77)]
+# Two bends in the picture plane. The return also dives behind the first bend,
+# so the two runs can pass close together in front view without fusing.
+TAIL = [((-0.062, 0, 0.70), 0.09), ((0.002, 0.03, 0.535), 0.091),
+        ((0.198, 0.067, 0.458), 0.087), ((0.413, 0.04, 0.543), 0.088),
+        ((0.628, -0.014, 0.62), 0.099), ((0.65, 0.05, 0.441), 0.094),
+        ((0.559, 0.186, 0.275), 0.083), ((0.802, 0.251, 0.411), 0.064),
+        ((0.867, 0.238, 0.699), 0.046)]
+TRI_BUDGET_BODY = 14200
+VOXEL = 0.005
 RELAX = 14
 
 
-def sx(p, s: int) -> Vector:
-    return k.mirror(p, s)
-
-
 # ---- 1. the soft body ------------------------------------------------------------------------
+def tail_curve() -> list:
+    """Round the turns through the eight tail bones, keeping the twists even in profile."""
+    points = [Vector(p) for p, _ in TAIL]
+    tangents = [(points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]) * 0.5 for i in range(len(points))]
+    tangents[4] = Vector((0.165, -0.012, -0.084))
+    tangents[6] = Vector((-0.01, 0.18, -0.003))
+    tangents[8] = Vector((-0.01, -0.075, 0.225))
+    curve = []
+    for i, (a, b) in enumerate(zip(points, points[1:])):
+        for j in range(6):
+            t = j / 6
+            p = a.lerp(b, t * t * (3 - 2 * t)) + tangents[i] * (t * (1 - t)**2) - tangents[i + 1] * (t * t * (1 - t))
+            curve.append((tuple(p), (1 - t) * TAIL[i][1] + t * TAIL[i + 1][1]))
+    return curve + [TAIL[-1]]
+
+
 def body_blobs() -> list:
-    blobs: list = k.labelled("Head", [(tuple(HEAD), HEAD_HALF)])
-    blobs += k.labelled("Neck", k.path_chain([((0, 0.0, 1.03), 0.04), ((0, 0.0, 0.97), 0.045)], steps=2))
-    blobs += k.labelled("Chest", [((0, 0.0, 0.88), (0.1, 0.07, 0.09))])
-    blobs += k.labelled("Body", k.path_chain([((0, 0.0, 0.8), 0.07), ((0, 0.0, 0.72), 0.072)], steps=2))
-    blobs += k.labelled("Tail", k.path_chain(TAIL, steps=3))
-    for name, arm in (("Left arm", ARM_L), ("Right arm", ARM_R)):
-        blobs += k.labelled(name, k.chain(arm[0], arm[1], 0.035, 0.03, 4), "Arms")
-        blobs += k.labelled(name, k.chain(arm[1], arm[2], 0.03, 0.028, 4), "Arms")
-        blobs += k.labelled(f"{name[:-4]} hand", [(tuple(Vector(arm[2]).lerp(Vector(arm[3]), 0.5)), (0.035, 0.022, 0.035))], "Hands")
+    blobs = k.labelled("Head", [(tuple(HEAD), (0.182, 0.135, 0.146))])
+    blobs += k.labelled("Neck", k.chain((-0.015, -0.04, 0.995), (-0.04, 0, 0.898), 0.068, 0.073, 3))
+    blobs += k.labelled("Chest", [((-0.045, 0, 0.837), (0.134, 0.101, 0.138)),
+                                  ((-0.06, 0, 0.753), (0.102, 0.092, 0.113))])
+    blobs += k.labelled("Tail", [(p, (r, r, r)) for p, r in tail_curve()])
+    for name, arm in (("Left", ARM_L), ("Right", ARM_R)):
+        a, b, wrist, end = map(Vector, arm)
+        blobs += k.labelled(name + " shoulder", [(tuple(a), (0.056, 0.068, 0.102), (0, 25, 0))], "Shoulders")
+        blobs += k.labelled(name + " arm", k.chain(a, b, 0.033, 0.034, 10), "Arms")
+        blobs += k.labelled(name + " arm", k.chain(b, wrist, 0.033, 0.026, 7)[1:], "Arms")
+        blobs += k.labelled(name + " hand", k.chain(wrist, wrist.lerp(end, 0.61), 0.028, 0.035, 3)[1:], "Hands")
     return blobs
 
 
 # ---- 2. paint --------------------------------------------------------------------------------
-def tail_marks() -> list:
-    """Centres of the green ovals: along the tail on its front and top, and on the outer side of the curve."""
-    out = []
-    for i in range(1, len(TAIL) - 1):
-        (a, ra), (b, _) = TAIL[i], TAIL[i + 1]
-        p = Vector(a).lerp(Vector(b), 0.5)
-        along = (Vector(b) - Vector(a)).normalized()
-        out.append((p + Vector((0, -1, 0.3)).normalized() * ra, ra * 0.5, along))
-    return out
-
-
-MARKS = tail_marks()
-DIAMONDS = [((0.0, -0.07, 0.9), 0.032, 0.06), ((0.0, -0.065, 0.765), 0.026, 0.05)]
-
-
 def base_colour(co: Vector, n: Vector) -> tuple:
-    c = SILVER.lerp(SILVER_TOP, k.smoothstep(0.1, 0.9, n.z) * 0.5)
-    return tuple(c.lerp(SILVER_LOW, k.smoothstep(-0.2, -0.8, n.z) * 0.5))
+    # A pearl reflection across the face and the upper arc of each coil.
+    light = -0.39 * n.x - 0.60 * n.y + 0.68 * n.z
+    silver = SHADOW.lerp(SILVER, k.smoothstep(-0.65, 0.42, light))
+    return tuple(silver.lerp(PEARL, k.smoothstep(0.46, 0.99, light)))
 
 
 def masks(co: Vector, n: Vector) -> tuple:
-    """R: the green arms (from the shoulder out); G: the green marks (tail ovals, chest diamonds);
-    B: their light green middles."""
-    arm = k.smoothstep(0.12, 0.14, abs(co.x)) * k.smoothstep(0.6, 0.66, co.z) * k.smoothstep(0.24, 0.2, co.y + 0.2) \
-        * k.smoothstep(0.98, 0.94, co.z)
-    hand = 0.0
-    for armp in (ARM_L, ARM_R):
-        hand = max(hand, k.smoothstep(0.05, 0.035, (co - Vector(armp[2]).lerp(Vector(armp[3]), 0.5)).length))
-    arm *= 1.0 - hand
-    mark, middle = 0.0, 0.0
-    for c, r, along in MARKS:
-        rel = co - c
-        a = rel.dot(along)
-        d = math.sqrt((a / 1.35) ** 2 + (rel - along * a).length_squared) / r  # an oval, long along the tail
-        mark = max(mark, k.smoothstep(1.05, 0.95, d))
-        middle = max(middle, k.smoothstep(0.65, 0.55, d))
-    for (x, y, z), w, h in DIAMONDS:
-        if co.y < -0.02:
-            d = abs(co.x - x) / w + abs(co.z - z) / h
-            mark = max(mark, k.smoothstep(1.05, 0.95, d))
-            middle = max(middle, k.smoothstep(0.6, 0.5, d))
-    return (arm, mark * (1.0 - arm), middle * (1.0 - arm))
+    # Measure along the arms so the silver stops at the wrist on either side.
+    a, b, wrist, end = map(Vector, ARM_L if co.x > 0 else ARM_R)
+    ab = b - a
+    nearest = a.lerp(b, max(0, min(1, (co - a).dot(ab) / ab.length_squared)))
+    fore = wrist - b
+    lower = b.lerp(wrist, max(0, min(1, (co - b).dot(fore) / fore.length_squared)))
+    arm = k.smoothstep(0.082, 0.043, min((co - nearest).length, (co - lower).length))
+    arm *= k.smoothstep(0.046, 0.10, (co - a).dot(ab.normalized()))
+    if (co - lower).length < (co - nearest).length:
+        arm *= k.smoothstep(0.027, -0.022, (co - wrist).dot((end - wrist).normalized()))
+    return arm, k.smoothstep(0.1, 0.95, -0.79 * n.y + 0.6 * n.z), k.smoothstep(-0.02, -0.08, co.y)
+
+
+# Centre, half-width, half-length and tilt of each lime window, in the front plane.
+SPOTS = [(-0.108, 0.704, 0.035, 0.084, 5), (0.012, 0.66, 0.031, 0.071, 6),
+         (0.015, 0.51, 0.041, 0.075, 36), (0.219, 0.473, 0.046, 0.08, -47),
+         (0.521, 0.632, 0.052, 0.104, -42), (0.659, 0.499, 0.042, 0.09, -26),
+         (0.578, 0.329, 0.04, 0.084, -40), (0.86, 0.58, 0.028, 0.078, -4)]
 
 
 def shade(sh: k.Shader) -> None:
-    sh.region(0, GREEN, width=0.15)
-    sh.region(1, GREEN, width=0.15)
-    sh.region(2, GREEN_LIGHT, width=0.15)
-    sh.noise(1.0, size=0.04, amount=0.12, stretch=(1.0, 1.0, 0.4))  # brushed silver
-    sh.noise(1.0, size=0.15, amount=0.06)
+    arm = sh.edge(0)
+    sh.tint(arm, (0.0001, 0.067, 0.017))
+    sh.tint(sh.math("MULTIPLY", arm, sh.masks[1]), (0.0001, 0.194, 0.037))
+    # Evaluate the diamond and ovals at bake resolution. A vertex mask loses
+    # their thin bright centres as the tail tapers.
+    x = sh.math("ABSOLUTE", sh.math("ADD", sh.comp(0), 0.045))
+    z = sh.math("ABSOLUTE", sh.math("SUBTRACT", sh.comp(2), 0.863))
+    d = sh.math("ADD", sh.math("DIVIDE", x, 0.056), sh.math("DIVIDE", z, 0.096))
+    rim = sh.math("MULTIPLY", sh.masks[2], sh.ramp(d, 1.06, 0.97))
+    centre = sh.math("MULTIPLY", sh.masks[2], sh.ramp(d, 0.61, 0.54))
+    for cx, cz, w, h, angle in SPOTS:
+        for side in (-1, 1):
+            outer = sh.oval((cx, 0, cz), (0, side, 0), (w, h), turn=-angle * side, soft=0.14)
+            inner = sh.oval((cx, 0, cz), (0, side, 0), (w * 0.58, h * 0.58), turn=-angle * side, soft=0.11)
+            rim = sh.math("MAXIMUM", rim, outer)
+            centre = sh.math("MAXIMUM", centre, inner)
+    sh.tint(rim, GREEN)
+    sh.tint(centre, LIME)
+    sh.add_height(rim, 0.00035)
+    sh.add_height(centre, 0.00048)
+    sh.add_glow(centre, (0.14, 0.58, 0.047))
+    sh.noise(1.0, size=0.105, amount=0.10)
+    sh.noise(1.0, size=0.027, amount=0.15, stretch=(1.0, 1.0, 0.41), depth=0.00039)
 
 
 # ---- 3. hard parts ---------------------------------------------------------------------------
+def plume(root, control, tip, width, mat, label):
+    """A quadratic sweep, with a dark edge and a stripe of reflected lime along the curve."""
+    root, control, tip = map(Vector, (root, control, tip))
+    start = 2 * (control - root)
+    steps, sides = 13, 14
+    bm = t6.hair_lock(root, start, start.length, width, thin=0.56, curl=tip - root - start,
+                      steps=steps, sides=sides, flat=Vector((0, 1, 0)), fullness=0.64)
+    colours = {}
+    base, flare = (0.34, 0.47) if label == "Tail fin" else (0.75, 0.34)
+    for i, v in enumerate(bm.verts):
+        t = (i // sides) / steps
+        across = math.cos(math.tau * (i % sides) / sides)
+        # Hide the cut end inside its socket and let the fin widen above the stalk.
+        axis = root + start * t + (tip - root - start) * t**2
+        v.co = axis.lerp(v.co, base + (1 - base) * k.smoothstep(0, flare, t))
+        lit = k.smoothstep(1, 0.37, abs(across)) * k.smoothstep(-0.08, 0.38, t)
+        c = Vector((0.001, 0.208, 0.116)).lerp(Vector((0.001, 0.434, 0.21)), lit)
+        shine = k.smoothstep(0.32, 0, abs(across + 0.24)) * math.sin(math.pi * t)**2
+        colours[v] = tuple(c.lerp(Vector((0.146, 0.905, 0.101)), shine))
+    return k.part(label, bm, mat, smooth=True, colours=colours, label=label)
 
 
-def build_parts(body, mats: dict) -> dict:
-    bvh = k.body_bvh(body)
-    parts: dict = {"head": [], "hand.L": [], "hand.R": [], "forearm.L": [], "forearm.R": [], "tail.8": []}
-    parts["head"] += t6.eye(bvh, HEAD, Vector((0.15, -1.0, 0.33)), mats, 1, size=(0.058, 0.064), sink=0.014, sides=18,
-                            white="M_White", iris_share=0.8, lid_width=0.003, label="Eye")
-    smile = [Vector((x, -1.0, -0.78 + 0.55 * x * x)) for x in (-0.7, -0.45, -0.2, 0.05, 0.3, 0.55)]
-    parts["head"].append(t6.line_on(bvh, HEAD, smile, 0.0065, mats["M_Green"], "Smile", "Mouth"))
-    # the crest: green spikes fanning up and out from the top of the head, two big ones out to the sides
-    crest, guard = [], t6.ClashGuard()
-    spikes = [(-1.0, 0.45, 0.28, 0.12), (-0.55, 0.85, 0.22, 0.1), (-0.2, 1.0, 0.27, 0.1), (0.15, 1.0, 0.25, 0.1),
-              (0.5, 0.85, 0.22, 0.1), (1.0, 0.45, 0.3, 0.12)]
-    for i, (x, z, ln, w) in enumerate(spikes):
-        d = Vector((x * 0.85, 0.1, z))
-        root, nrm = k.surface(bvh, HEAD, d)
-        grow = Vector((x, 0.05, z + 0.25)).normalized()
-        for tries in range(10):  # re-roll a spike whose root would lie level with another's (z-fighting)
-            bm = t6.hair_lock(root - nrm * (0.014 + 0.003 * ((i + tries) % 4)), grow, ln, w, thin=0.35, droop=0.0,
-                              curl=Vector((0.05 * x, 0, 0)), steps=6, sides=6, fullness=0.45,
-                              flat=Vector((0.15 * x + 0.12 * tries, 1, 0.1 * (i % 2) - 0.08 * tries)))
-            if guard.accept(bm):
-                crest.append(bm)
-                break
-            bm.free()
-        else:
-            print(f"crest: dropped spike {i}, it kept clashing with another")
-    parts["head"].append(k.part("Crest", t6.join_bms(crest), mats["M_Green"], smooth=True, label="Crest"))
-    # green rings at the wrists, small grey three-fingered hands
-    for name, arm in (("L", ARM_L), ("R", ARM_R)):
-        wrist, tip = Vector(arm[2]), Vector(arm[3])
-        d = (tip - wrist).normalized()
-        across = d.cross(Vector((0, -1, 0))).normalized()
-        if across.length < 0.5:
-            across = Vector((1, 0, 0))
-        up = across.cross(d).normalized()
-        ring = [wrist - d * 0.005 + (across * math.cos(2 * math.pi * i / 10) + up * math.sin(2 * math.pi * i / 10)) * 0.034
-                for i in range(10)]
-        parts[f"forearm.{name}"].append(k.part(f"Ring{name}", k.tube(ring, 0.011, 7, closed=True), mats["M_Green"], smooth=True,
-                                               label="Wrist rings"))
-        palm = wrist.lerp(tip, 0.55)
-        fingers = []
-        for j in range(3):
-            fd = (d + across * (0.45 * (j - 1))).normalized()
-            fingers.append(t6.hair_lock(palm + fd * 0.01 + across * (0.012 * (j - 1)) - up * 0.002 * j, fd, 0.07, 0.022, thin=0.8,
-                                        droop=0.0, steps=4, sides=6, fullness=0.8))
-        parts[f"hand.{name}"].append(k.part(f"Fingers{name}", t6.join_bms(fingers), mats["M_Grey"], smooth=True, label="Fingers"))
-    # the tail fin: green spikes fanning up from the tip
-    tip, rtip = Vector(TAIL[-1][0]), TAIL[-1][1]
-    fin = []
-    for j, (ang, ln) in enumerate(((-30, 0.28), (0, 0.36), (28, 0.3))):
-        a = math.radians(ang)
-        d = Vector((math.sin(a), 0.0, math.cos(a)))
-        fin.append(t6.hair_lock(tip - Vector((0, 0, 0.03 + 0.004 * j)), d, ln, 0.11, thin=0.3, droop=0.0, steps=6, sides=6,
-                                fullness=0.45, flat=Vector((0.25 * (j - 1), 1, 0))))  # each turned its own way (z-fighting)
-    parts["tail.8"].append(k.part("Fin", t6.join_bms(fin), mats["M_Green"], smooth=True, label="Tail fin"))
+def face(bvh, mats):
+    eye = k.cartoon_eye(bvh, HEAD, (0.36, -1, 0.25), mats, 1, size=(0.061, 0.063), lid_width=0.004)
+    # Deep jade under the lid, a pool of turquoise below the pupil.
+    iris = eye[0].data
+    pigment = iris.color_attributes[k.PART_PAINT].data
+    for v in iris.vertices:
+        c = Vector(pigment[v.index].color[:3])
+        if c.y > 0.05:
+            lift = k.smoothstep(1.164, 1.096, v.co.z)
+            pigment[v.index].color = (0.001, c.y * (0.34 + 0.60 * lift), c.y * (0.22 + 0.30 * lift), 1)
+    # An asymmetric arc wrapping the cheek, with both corners rounded.
+    line, radii = [], []
+    for j in range(25):
+        t = (j - 12) / 12
+        x = 0.019 + 0.105 * t
+        z = 1.033 + 0.047 * t * t - 0.009 * t
+        p, _ = k.surface(bvh, (x, HEAD.y, z), (0, -1, 0))
+        line.append(p)
+        radii.append(0.0105 if abs(t) < 1 else 0.005)
+    return eye + [k.part("Smile", k.tube(line, radii, 9), mats["M_Green"], smooth=True, label="Smile",
+                         facing=Vector((0, -1, 0)))]
+
+
+def hand(arm, mats):
+    wrist, tip = map(Vector, arm[2:])
+    d = (tip - wrist).normalized()
+    across = d.cross(Vector((0, -1, 0))).normalized()
+    front = (across.cross(d).normalized() + d * 0.39).normalized()
+    palm = wrist.lerp(tip, 0.54)
+    fingers = []
+    for j in (-1, 0, 1):
+        finger = (d + across * (0.32 * j)).normalized()
+        base = palm + across * (0.02 * j)
+        length = 0.127 - 0.018 * abs(j)
+        pts = [base + finger * (length * t) + front * (0.009 * t * t) for t in (0, 0.36, 0.87, 0.95, 1)]
+        fingers.append(k.tube(pts, [0.018, 0.015, 0.013, 0.011, 0.005], 10))
+    parts = [k.part("Fingers", t6.join_bms(fingers), mats["M_Grey"], smooth=True, label="Fingers")]
+    # Round bracelet with a recessed dark bezel and a green centre facing out.
+    rot = k.frame_to(front, Vector()).to_3x3()
+    for offset, half, material in [(0, (0.05, 0.054, 0.046), "M_Green"),
+                                   (0.042, (0.025, 0.031, 0.012), "M_Dark"),
+                                   (0.052, (0.016, 0.022, 0.009), "M_Jade")]:
+        bm = k.ellipsoid(wrist + front * offset, Vector(half), (18, 10), rot)
+        parts.append(k.part("Cuff", bm, mats[material], smooth=True, label="Wrist rings"))
     return parts
 
 
+def build_parts(body, mats: dict) -> dict:
+    head = face(k.body_bvh(body), mats)
+    for s in (-1, 1):
+        # The two long side plumes each curl back on themselves, with a shorter
+        # fork in front. Offset their roots in depth so they overlap cleanly.
+        tip = (0.362, 0.087, 1.35) if s > 0 else (-0.311, 0.087, 1.463)
+        fork = (0.419 * s, 0, 1.264 if s > 0 else 1.382)
+        head.append(plume((0.122 * s, -0.018, 1.096), (0.343 * s, 0.04, 1.038), tip, 0.158, mats["M_Painted"], "Crest"))
+        head.append(plume((0.137 * s, -0.052, 1.086), (0.335 * s, -0.04, 1.074), fork, 0.112, mats["M_Painted"], "Crest"))
+    for root, control, tip, width in [
+        ((-0.071, -0.021, 1.173), (-0.13, -0.022, 1.28), (-0.142, 0.07, 1.392), 0.122),
+        ((-0.027, -0.052, 1.202), (-0.025, -0.03, 1.341), (0.058, 0.037, 1.466), 0.135),
+        ((0.024, 0.016, 1.19), (0.038, 0.06, 1.315), (0.111, 0.103, 1.393), 0.116),
+        ((0.082, -0.019, 1.177), (0.123, -0.03, 1.361), (0.234, 0.036, 1.455), 0.144)]:
+        head.append(plume(root, control, tip, width, mats["M_Painted"], "Crest"))
+    fin = []
+    for root, control, tip, width in [
+        ((0.866, 0.241, 0.66), (0.869, 0.196, 0.93), (0.836, 0.282, 1.24), 0.129),
+        ((0.853, 0.226, 0.691), (0.824, 0.148, 0.97), (0.696, 0.206, 1.12), 0.119),
+        ((0.88, 0.246, 0.686), (0.93, 0.225, 0.91), (0.908, 0.315, 1.15), 0.108)]:
+        fin.append(plume(root, control, tip, width, mats["M_Painted"], "Tail fin"))
+    # Raised silver shoulders frame the single diamond.
+    shoulders = []
+    for x, z in [(0.065, 0.858), (-0.157, 0.84)]:
+        axis = Vector((0.42, 0, 1))
+        shell = k.ellipsoid(Vector((x, -0.026, z)), Vector((0.059, 0.079, 0.115)), (20, 12),
+                            k.frame_to(axis, Vector()).to_3x3())
+        low, high = Vector((0.24, 0.22, 0.244)), Vector((0.64, 0.607, 0.57))
+        paint = {v: tuple(low.lerp(high, k.smoothstep(z - 0.12, z + 0.085, v.co.z))) for v in shell.verts}
+        shoulders.append(k.part("Mantle", shell, mats["M_Painted"], smooth=True, colours=paint, label="Mantle"))
+    return {"chest": shoulders, "head": head, "hand.L": hand(ARM_L, mats), "hand.R": hand(ARM_R, mats), "tail.8": fin}
+
+
 # ---- 4. skeleton -----------------------------------------------------------------------------
+def anchor_torso(body) -> None:
+    """Keep the chest diamond clear of the arm swing and the smile on the moving cheek."""
+    groups = body.vertex_groups
+    for v in body.data.vertices:
+        x, _, z = v.co
+        if z < 0.67 or abs(x) > 0.21:
+            continue
+        neck = k.smoothstep(0.937, 1.005, z)
+        shoulder = k.smoothstep(0.093, 0.185, abs(x + 0.045))
+        hold = k.smoothstep(0.67, 0.793, z) * (1 - shoulder * (1 - neck))
+        for g in v.groups:
+            g.weight *= 1 - hold
+        groups["chest"].add([v.index], hold * (1 - neck), "ADD")
+        groups["head"].add([v.index], hold * neck, "ADD")
+
+
 def bone_specs() -> list:
     specs = [("root", (0, 0, 0), (0, 0.25, 0), None),
              ("body", (0, 0.0, 0.7), (0, 0.0, 0.84), "root"),  # the float bone: the whole figure rides it
@@ -301,11 +377,14 @@ def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = k.materials(PALETTE)
     body = k.soft_body("Hackeen", body_blobs(), VOXEL, TRI_BUDGET_BODY, sole=False, relax=RELAX)
+    k.iron_folds(body)
     k.paint_fields(body, base_colour, masks)
-    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.35, ao=0.45, top=0.1)
+    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.63, ao=0.46, top=0.08, rich=0.55, keep_paint=True)
+    k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size, strength=0.13)
     parts = build_parts(body, mats)
     rig = k.build_rig("Hackeen", bone_specs())
     k.skin_body(body, rig)
+    anchor_torso(body)
     k.attach_parts(body, parts)
     k.build_clips(rig, idle_pose, k.sampled(attack_pose, ATTACK_FRAMES), idle_frames=IDLE_FRAMES, idle_step=1,
                   extra={"hit": k.sampled(hit_pose, HIT_FRAMES), "walk": k.sampled(walk_pose, WALK_FRAMES, loop=True)})
