@@ -28,6 +28,84 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hearth_kit import *  # noqa: E402,F401,F403
 from hearth_kit import Model, args, at, export, bounds, GLOW, GLASS, PALETTE  # noqa: E402
 
+# Keep the paint local to Hearthfield. The Summit builders also use the plain kit.
+class HearthModel(Model):
+    """Paint broad gradients on the existing corners, without extra material slots."""
+
+    def add(self, bm, hex_code, slot=PALETTE, smooth=False):
+        super().add(bm, hex_code, slot, smooth)
+        if hex_code == HALL or (slot == GLOW and hex_code != WINDOW):
+            return
+        mesh = self.parts[-1].data
+        heights = [v.co.z for v in mesh.vertices]
+        lo = min(heights)
+        scale = max(0.18, max(heights) - lo)
+        rgb = colour(hex_code)
+        values = []
+        for loop in mesh.loops:
+            x, y, z = mesh.vertices[loop.vertex_index].co
+            t = (z - lo) / scale
+            if hex_code == WINDOW:
+                # Reflected blue sky above a deep blue sill.
+                shade = (0.065 + 0.18*t, 0.16 + 0.35*t, 0.28 + 0.38*t)
+            else:
+                wash = 0.045 * math.sin(2.7*x + 1.9*y + 0.8*z) + 0.03 * math.cos(5.1*y - 1.7*x)
+                light = 0.78 + 0.28*t + wash
+                shade = (rgb[0]*light, rgb[1]*light, rgb[2]*(light + 0.08*(1-t)))
+            values.extend((*shade, 1.0))
+        mesh.color_attributes["Color"].data.foreach_set("color", values)
+
+    def paint(self, faces, tint, normal=(0, 0, 1)):
+        """One-sided colour patches on a solid backing. Coordinates and normal in game axes."""
+        if not faces:
+            return
+        bm = bmesh.new()
+        for points in faces:
+            face = bm.faces.new([bm.verts.new(at(*p)) for p in points])
+            face.normal_update()
+            if face.normal.dot(at(*normal)) < 0:
+                face.normal_flip()
+        self.add(bm, tint)
+
+    def courses(self, x, z, low, high, rows, cols, palette, along="x"):
+        """Stagger the courses on a single slope, from the eave to the ridge.
+        The narrow gaps reveal the darker roof underneath."""
+        tiles = [[] for _ in palette]
+        run, rise = (x, z) if along == "x" else (z, x)
+
+        def corner(u, v):
+            a = run[0] + (run[1] - run[0])*u/cols
+            b = rise[0] + (rise[1] - rise[0])*v/rows
+            h = low + (high - low)*v/rows + 0.009
+            return (a, h, b) if along == "x" else (b, h, a)
+
+        for r in range(rows):
+            offset = (r % 2)*0.5 if rows > 1 else 0
+            for i in range(cols + (r % 2)):
+                a, b = max(i-offset, 0)+0.014, min(i+1-offset, cols)-0.014
+                v, w = r+0.065, r+0.994
+                tiles[(i*7 + r*3 + i*r) % len(tiles)].append(
+                    [corner(a, v), corner(b, v), corner(b, w), corner(a, w)])
+        for faces, tint in zip(tiles, palette):
+            self.paint(faces, tint, (0, 1, 0))
+
+    def brickwork(self, x, y, z):
+        """Broken courses of warm highlights on the brick face, between the openings."""
+        rng = random.Random(42)
+        groups = {tint: [] for tint in ("ab422f", "ca6441", "93302b")}
+        for j in range(int((y[1]-y[0])/0.16)):
+            bottom = y[0]+j*0.16
+            for i in range(int((x[1]-x[0])/0.37)):
+                left = x[0]+(i+0.5*(j%2))*0.37
+                if left+0.35 > x[1] or rng.random() > 0.48:
+                    continue
+                groups[rng.choice(list(groups))].append([
+                    (left, bottom, z), (left+0.35, bottom, z),
+                    (left+0.35, bottom+0.13, z), (left, bottom+0.13, z)])
+        for tint, faces in groups.items():
+            self.paint(faces, tint)
+
+
 # Each building's contract, from its building.json and its Door mesh (TownLayout.house_shape):
 # footprint (x, height, z), the door's middle x, the door wall's z, the doorway's half width, the hall's
 # depth behind the door wall.
@@ -81,7 +159,7 @@ def span_round_hall(m: Model, c: dict, x: tuple, y: tuple, z: tuple, hex_code: s
 def door_model(c: dict, build) -> bpy.types.Object:
     """A door leaf `2 * half` wide along +x from its hinge: `build(m, w)` draws it in hinge space
     (x 0..w, up from the sill, z 0..DOOR_THICK forward)."""
-    m = Model("Door")
+    m = HearthModel("Door")
     w = 2 * c["half"]
     build(m, w)
     ob = m.finish()
@@ -140,7 +218,7 @@ def side_window(m: Model, z: tuple, y: tuple, x: float, trim: str, face: float, 
 # ================================================================ Depot Store (the shop)
 def depot_store() -> list:
     c = CONTRACT["depot-store"]
-    m = Model("DepotStore", seed=11)
+    m = HearthModel("DepotStore", seed=11)
     hx, back, front = 3.1, -2.15, 2.05
     d0, d1 = c["door_x"] - c["half"], c["door_x"] + c["half"]   # 0.97 .. 2.03
     shop_back = 1.2          # the shopfront stands from here to the front
@@ -160,8 +238,22 @@ def depot_store() -> list:
         if any(abs(bx - wx) < 0.48 for wx in (-2.0, 0.0, 2.0)) and 3.25 < by < 4.6:
             continue
         m.span((bx - 0.11, bx + 0.11), (by - 0.035, by + 0.035), (front, front + 0.006), m.rng.choice([BRICK_DARK, BRICK_LIGHT]))
+    # The long side walls, the corner piers and the brass lines above the awning.
+    for side in (-1, 1):
+        m.turned(90*side, (0, 0, 0), lambda: m.brickwork((-1.17, 1.17), (0.16, 4.65), hx+0.006))
+        for z in (-1.85, 0.98):
+            m.box((side*(hx+0.025), 2.34, z), (0.08, 4.68, 0.23), BRICK_DARK)
+        m.box((side*hx, 3.16, -0.05), (0.12, 0.12, 4.18), LIMESTONE)
+        for y in (2.56, 3.06):
+            m.box((side*1.48, y, front+0.06), (2.94, 0.035, 0.04), BRASS)
+        for x in (0.98, 2.98):
+            m.box((side*x, 3.89, front), (0.17, 1.32, 0.11), BRICK_DARK)
+            m.box((side*x, 4.48, front+0.035), (0.25, 0.12, 0.12), LIMESTONE)
+    for wx in (-2, 0, 2):
+        for side in (-1, 1):
+            m.box((wx+side*0.39, 3.72, front+0.02), (0.06, 0.68, 0.04), LIMESTONE)
     # ---- the parapet: a low brick wall round the flat roof, a stepped middle, a limestone cap
-    m.span((-hx + 0.2, hx - 0.2), (u_top, u_top + 0.02), (back + 0.2, front - 0.2), "6b6560")
+    m.span((-hx + 0.2, hx - 0.2), (u_top, u_top + 0.02), (back + 0.2, front - 0.2), "464456")
     for (xs, zs) in (((-hx, hx), (front - 0.2, front)), ((-hx, hx), (back, back + 0.2)),
                      ((-hx, -hx + 0.2), (back + 0.2, front - 0.2)), ((hx - 0.2, hx), (back + 0.2, front - 0.2))):
         m.span(xs, (u_top, p_top), zs, BRICK)
@@ -169,7 +261,7 @@ def depot_store() -> list:
     m.span((-1.1, 1.1), (p_top, 5.78), (front - 0.2, front), BRICK)
     m.span((-1.16, 1.16), (5.78, 5.9), (front - 0.24, front + 0.04), LIMESTONE)
     m.span((-0.5, 0.5), (5.16, 5.62), (front, front + 0.04), LIMESTONE)
-    m.words("1901", (0.0, 5.39, front + 0.04), 0.26, "8e7d62", 0.02, max_width=0.8)
+    m.words("1901", (0.0, 5.39, front + 0.04), 0.37, "744329", 0.02, max_width=0.8)
     # A corbel band of brick dentils under the parapet, and a limestone string course over the shop.
     for i in range(24):
         x = -hx + 0.13 + i * (2 * hx - 0.26) / 23
@@ -189,7 +281,7 @@ def depot_store() -> list:
     m.span((-hx - 0.05, hx + 0.05), (g_top, g_top + 0.12), (front - 0.02, front + 0.12), LIMESTONE)
     m.span((-hx, hx), (2.52, g_top), (front - 0.07, front + 0.04), GREEN)
     m.span((-hx + 0.25, hx - 0.25), (2.6, 3.02), (front + 0.04, front + 0.05), GREEN_DARK)
-    m.words("Depot Store", (0.0, 2.81, front + 0.05), 0.34, GOLD, 0.025, max_width=4.6)
+    m.words("Depot Store", (0.0, 2.81, front + 0.05), 0.49, "ffdc72", 0.025, max_width=4.6)
     # the front wall between the shopfront's parts (its face at shop_back + a little)
     m.span((-hx, d0 - 0.21), (0.0, 2.52), (shop_back, front - 0.25), BRICK_DARK)
     m.span((d1 + 0.21, hx), (0.0, 2.52), (shop_back, front - 0.25), BRICK_DARK)
@@ -211,6 +303,9 @@ def depot_store() -> list:
             m.span((mx - 0.012, mx + 0.012), (2.04, 2.42), (front - 0.21, front - 0.19), GREEN)
         if not items:
             return
+        for px in (x0 + 0.53, x1 - 0.45):
+            m.paint([[(px-0.26, 0.93, front-0.2), (px-0.11, 0.93, front-0.2),
+                      (px+0.26, 1.27, front-0.2), (px+0.11, 1.27, front-0.2)]], "7ca0ab")
         # Jars of sweets and a model train on the window's sill.
         sweets = [REDBUD, "ffd640", "7fc6e8", "f28c3c", "9be07a"]
         for k in range(5):
@@ -226,7 +321,7 @@ def depot_store() -> list:
             m.span((cx_, cx_ + 0.34), (0.63, 0.78), (front - 0.15, front - 0.09), col)
             m.span((cx_ - 0.01, cx_ + 0.35), (0.78, 0.8), (front - 0.155, front - 0.085), WHITE)
         # "Balls, Snacks, Cards" painted on the glass.
-        m.words("Balls, Snacks, Cards", ((x0 + x1) / 2, 1.78, front - 0.21), 0.15, GOLD, 0.006, max_width=x1 - x0 - 0.3)
+        m.words("Balls, Snacks, Cards", ((x0 + x1) / 2, 1.42, front - 0.21), 0.225, GOLD, 0.012, max_width=x1 - x0 - 0.3)
 
     display(-hx + 0.17, d0 - 0.21, True)
     display(d1 + 0.21, hx - 0.17, False)
@@ -251,10 +346,12 @@ def depot_store() -> list:
             sx1 = x0 + (x1 - x0) * (k + 1) / stripes
             col = GREEN if k % 2 == 0 else "f3ead2"
             m.span((sx0, sx1), (-0.02, 0.0), (0.0, 1.0), col)
-            m.span((sx0, sx1), (-0.22, 0.0), (1.0, 1.02), col)
+            mid = (sx0 + sx1) / 2
+            m.plate([(sx0, 0), (sx1, 0), (sx1, -0.14), (mid+0.12, -0.23),
+                     (mid, -0.26), (mid-0.12, -0.23), (sx0, -0.14)], 1.0, 1.02, col)
         for ax in (x0 + 0.05, x1 - 0.05):
             m.span((ax - 0.015, ax + 0.015), (-0.02, 0.0), (0.0, 1.0), IRON)
-    m.tilted(18.0, (0.0, 2.48, front), lambda: m.moved((0.0, 2.48, front), awning))
+    m.tilted(-18.0, (0.0, 2.48, front), lambda: m.moved((0.0, 2.48, front), awning))
     # Two gooseneck lamps over the sign band.
     for lx in (-1.6, 1.6):
         m.rod((lx, 3.18, front + 0.08), (lx, 3.32, front + 0.3), 0.018, IRON)
@@ -270,10 +367,18 @@ def depot_store() -> list:
         z = back + 0.5 + k * 0.75
         m.span((-hx + 0.22, hx - 0.22), (u_top + 0.02, u_top + 0.028), (z - 0.02, z + 0.02), "57524d")
     m.span((-1.9, -1.2), (u_top, u_top + 0.22), (-1.2, -0.5), "8a8580")
-    m.span((-1.95, -1.15), (u_top + 0.22, u_top + 0.26), (-1.25, -0.45), "6b6560")
+    m.span((-1.95, -1.15), (u_top + 0.22, u_top + 0.26), (-1.25, -0.45), "464456")
     for (vx_, vz_) in ((0.6, -1.4), (-0.4, 0.9)):
         m.cylinder((vx_, u_top, vz_), 0.07, 0.4, "9a9590", sides=6)
-        m.cylinder((vx_, u_top + 0.4, vz_), 0.12, 0.08, "6b6560", top=0.02, sides=6)
+        m.cylinder((vx_, u_top + 0.4, vz_), 0.12, 0.08, "464456", top=0.02, sides=6)
+    # A glazed roof light with a copper curb, visible from the street.
+    m.box((0.25, 4.81, -0.32), (2.55, 0.19, 1.3), GREEN_DARK)
+    m.box((0.25, 4.91, -0.32), (2.6, 0.08, 1.34), BRASS)
+    for i in range(5):
+        x = -0.73+i*0.49
+        m.box((x, 4.96, -0.32), (0.44, 0.06, 1.18), "38768a")
+        m.paint([[(x-0.22, 4.997, 0.15), (x+0.22, 4.997, -0.42),
+                  (x+0.22, 4.997, -0.68), (x-0.22, 4.997, -0.11)]], "76b6bb", (0, 1, 0))
     # A chimney stack on the roof at the back.
     m.span((1.9, 2.5), (u_top, 5.55), (back + 0.2, back + 0.75), BRICK)
     m.span((1.85, 2.55), (5.55, 5.63), (back + 0.15, back + 0.8), LIMESTONE)
@@ -283,7 +388,8 @@ def depot_store() -> list:
         d.span((0.0, w), (0.0, DOOR_TALL), (0.0, DOOR_THICK), GREEN)
         d.span((0.09, w - 0.09), (0.85, DOOR_TALL - 0.1), (DOOR_THICK, DOOR_THICK + 0.01), WINDOW, GLOW)
         d.span((0.09, w - 0.09), (0.1, 0.75), (DOOR_THICK, DOOR_THICK + 0.012), GREEN_DARK)
-        d.words("OPEN", (w / 2, 1.55, DOOR_THICK + 0.01), 0.14, RED, 0.008, max_width=w - 0.3)
+        d.box((w/2, 1.49, DOOR_THICK+0.017), (0.63, 0.25, 0.014), RED_DARK)
+        d.words("OPEN", (w / 2, 1.49, DOOR_THICK + 0.024), 0.21, WHITE, 0.008, max_width=w - 0.3)
         d.span((w - 0.16, w - 0.1), (0.85, 1.15), (DOOR_THICK + 0.01, DOOR_THICK + 0.04), BRASS)
     return [body, door_model(c, leaf)]
 
@@ -291,7 +397,7 @@ def depot_store() -> list:
 # ================================================================ the Greenhouse (the gym)
 def greenhouse() -> list:
     c = CONTRACT["greenhouse"]
-    m = Model("Greenhouse", seed=12)
+    m = HearthModel("Greenhouse", seed=12)
     hx, back, front = 3.92, -3.82, 1.2         # the long glass hall
     base, eave, ridge = 0.8, 2.95, 4.15
     vx = 1.2                                     # the domed porch: x -vx..vx, from front to the door wall
@@ -304,6 +410,19 @@ def greenhouse() -> list:
     for i in range(18):
         bx, bz = -hx + 0.25 + (i % 9) * 0.92, back + 0.1 + (i // 9) * (front - back - 0.2)
         m.span((bx - 0.12, bx + 0.12), (0.25 + 0.2 * (i % 2), 0.32 + 0.2 * (i % 2)), (bz - 0.004, bz + 0.004), BRICK_DARK)
+    GLASS_GREEN = "63cbb2"
+    VERDIGRIS = "167d75"
+    VERDIGRIS_DARK = "19504b"
+    for side in (-1, 1):
+        m.box((side*2.59, eave, front), (2.74, 0.16, 0.16), GREEN_DARK)
+        m.box((side*2.59, eave+0.09, front), (2.74, 0.05, 0.18), BRASS)
+        m.box((side*hx, eave, (front+back)/2), (0.14, 0.16, front-back), GREEN_DARK)
+        for i in range(3):
+            x = side*(1.55+i*0.88)
+            m.ball((x, eave, front+0.12), 0.11, ("ef6484", GOLD, "f5586a")[i], detail=5)
+        m.box((side*1.11, 1.9, wall), (0.12, 2.15, 0.12), GREEN_DARK)
+    m.box((0, eave, wall+0.02), (2.55, 0.14, 0.13), GREEN_DARK)
+    m.box((0, eave+0.08, wall+0.02), (2.6, 0.04, 0.14), GOLD)
     # ---- glass walls and the white iron frame
     gb = base + 0.06
     m.span((-hx + 0.05, hx - 0.05), (gb, eave), (front - 0.07, front - 0.05), GLASS_GREEN, GLASS)
@@ -328,7 +447,7 @@ def greenhouse() -> list:
     m.roof((-hx, hx), (back - 0.08, front + 0.08), eave, ridge, 0.02, GLASS_GREEN, along="x", slot=GLASS)
     for px in posts_x:
         for e in (back - 0.08, front + 0.08):
-            m.rod((px, eave + 0.03, e), (px, ridge + 0.03, mid), 0.03, WHITE, sides=4)
+            m.rod((px, eave + 0.03, e), (px, ridge + 0.03, mid), 0.052, GREEN_DARK, sides=4)
     for gx in (-hx + 0.06, hx - 0.06):
         m.side_plate([(back + 0.07, eave), (front - 0.07, eave), (mid, ridge - 0.04)], gx - 0.01, gx + 0.01, GLASS_GREEN, GLASS)
         m.rod((gx, eave, back + 0.07), (gx, ridge, mid), 0.035, WHITE, sides=4)
@@ -352,7 +471,7 @@ def greenhouse() -> list:
     m.span((dz1 + 0.1, vx), (0.0, base), (front, wall - 0.04), BRICK)
     m.span((dz0 - 0.1, dz1 + 0.1), (0.0, base), (front, c["wall"] - c["hall"] - 0.04), BRICK)
     span_round_hall(m, c, (-vx - 0.04, vx + 0.04), (base, base + 0.06), (front, wall), LIMESTONE)
-    frost = "c6e3d0"
+    frost = "68b79e"
     for sx in ((-vx, -vx + 0.05), (vx - 0.05, vx)):
         m.span(sx, (base + 0.06, eave), (front, wall - 0.05), frost)
     m.span((-vx, dz0 - 0.1), (base + 0.06, eave), (wall - 0.08, wall - 0.04), frost)
@@ -375,11 +494,11 @@ def greenhouse() -> list:
         m.ball((lx_, 2.42, lz_), 0.08, WINDOW, detail=6, slot=GLOW)
     # The arch over the door with its two signs.
     m.span((-0.95, 0.95), (2.18, 2.5), (wall, wall + 0.05), GREEN)
-    m.words("Garden Gym", (0.0, 2.34, wall + 0.05), 0.2, GOLD, 0.02, max_width=1.7)
+    m.words("Garden Gym", (0.0, 2.34, wall + 0.05), 0.285, GOLD, 0.02, max_width=1.7)
     m.span((-0.6, 0.6), (2.53, 2.72), (wall, wall + 0.04), WHITE)
     m.words("Leader: Hazel", (0.0, 2.625, wall + 0.04), 0.11, GREEN, 0.012, max_width=1.1)
     dome_z = (front + wall) / 2 - 0.05
-    m.cylinder((0.0, eave + 0.05, dome_z), vx - 0.05, 0.22, WHITE, sides=16)
+    m.cylinder((0.0, eave + 0.05, dome_z), vx - 0.05, 0.22, VERDIGRIS_DARK, sides=16)
     m.dome((0.0, eave + 0.27, dome_z), vx - 0.08, GLASS_GREEN, rings=4, sides=16, slot=GLASS)
     for k in range(8):
         a = 2 * math.pi * k / 8
@@ -389,10 +508,10 @@ def greenhouse() -> list:
             p = (math.cos(a) * math.cos(b) * (vx - 0.06), eave + 0.27 + math.sin(b) * (vx - 0.06),
                  dome_z + math.sin(a) * math.cos(b) * (vx - 0.06))
             if prev is not None:
-                m.rod(prev, p, 0.022, WHITE, sides=4)
+                m.rod(prev, p, 0.043, GREEN_DARK, sides=4)
             prev = p
     top = eave + 0.27 + vx - 0.08
-    m.cylinder((0.0, top - 0.02, dome_z), 0.12, 0.12, VERDIGRIS, sides=8)
+    m.cylinder((0.0, top - 0.02, dome_z), 0.17, 0.16, GOLD, sides=8)
     m.cylinder((0.0, top + 0.1, dome_z), 0.02, 0.55, IRON, sides=5)
     # The leaf-shaped weathervane.
     m.plate([(-0.25, top + 0.48), (-0.1, top + 0.56), (0.12, top + 0.58), (0.3, top + 0.52), (0.12, top + 0.44), (-0.1, top + 0.44)],
@@ -416,14 +535,22 @@ def greenhouse() -> list:
         for k in range(3):
             m.ball((px + 0.12 * k - 0.12, soil + 0.75 + 0.1 * (k % 2), pz), 0.06, col, detail=6, smooth=False)
     # Vines climbing the front posts and along the eave.
+    for side in (-1, 1):
+        # Painted leaves climbing the trellis and framing the glass entrance.
+        for k in range(9):
+            y = 1.08+0.18*k
+            x = side*1.97
+            dx = side*(1 if k%2 else -1)
+            m.plate([(x, y), (x+0.12*dx, y+0.17), (x+0.36*dx, y+0.21), (x+0.21*dx, y+0.03)],
+                    front+0.023, front+0.045, LEAF_LIGHT if k%3 == 1 else LEAF)
     for px in posts_x[::2]:
         for k in range(6):
             y = gb + 0.15 + k * (eave - gb - 0.2) / 5
-            m.ball((px + 0.06 * math.sin(k * 2.1), y, front + 0.0), 0.075, LEAF if k % 2 else LEAF_DARK, detail=5,
+            m.ball((px*0.982 + 0.04 * math.sin(k * 2.1), y, front + 0.0), 0.115, LEAF if k % 2 else LEAF_DARK, detail=5,
                    squash=(1.2, 0.8, 0.6), smooth=False)
     for k in range(14):
         x = -hx + 0.3 + k * (2 * hx - 0.6) / 13
-        m.ball((x, eave + 0.02, front - 0.01), 0.08, LEAF_LIGHT if k % 3 else LEAF, detail=5, squash=(1.4, 0.7, 0.7), smooth=False)
+        m.ball((x, eave + 0.02, front - 0.01), 0.145, LEAF_LIGHT if k % 3 else LEAF, detail=5, squash=(1.4, 0.7, 0.7), smooth=False)
     # Ivy growing out through one cracked pane (the east front pane).
     cx, cy = 2.85, 1.45
     for (a, b) in (((-0.18, 0.22), (0.0, 0.0)), ((0.0, 0.0), (0.2, 0.15)), ((0.0, 0.0), (0.05, -0.25))):
@@ -437,7 +564,7 @@ def greenhouse() -> list:
             m.cylinder((px, k * 0.17, pz), 0.17 - 0.012 * k, 0.16, TERRACOTTA, top=0.2 - 0.012 * k, sides=10)
         m.cylinder((px, n * 0.17 - 0.03, pz), 0.17, 0.02, EARTH_DARK, sides=10)
         for s in range(4):
-            m.ball((px + 0.07 * math.cos(s * 1.6), n * 0.17 + 0.03, pz + 0.07 * math.sin(s * 1.6)), 0.04, LEAF_LIGHT,
+            m.ball((px + 0.07 * math.cos(s * 1.6), n * 0.17 + 0.03, pz + 0.07 * math.sin(s * 1.6)), 0.09, LEAF_LIGHT,
                    detail=5, squash=(1.0, 0.5, 1.0), smooth=False)
     m.cylinder((-2.35, 0.0, 3.25), 0.13, 0.26, VERDIGRIS, sides=10)
     m.rod((-2.25, 0.18, 3.25), (-2.0, 0.3, 3.25), 0.02, VERDIGRIS, sides=5)
@@ -446,8 +573,8 @@ def greenhouse() -> list:
 
     def leaf(d: Model, w: float) -> None:
         d.span((0.0, w), (0.0, DOOR_TALL), (0.0, DOOR_THICK), WHITE)
-        d.span((0.08, w / 2 - 0.03), (0.35, DOOR_TALL - 0.1), (DOOR_THICK, DOOR_THICK + 0.01), "a9cdb8")
-        d.span((w / 2 + 0.03, w - 0.08), (0.35, DOOR_TALL - 0.1), (DOOR_THICK, DOOR_THICK + 0.01), "a9cdb8")
+        d.span((0.08, w / 2 - 0.03), (0.35, DOOR_TALL - 0.1), (DOOR_THICK, DOOR_THICK + 0.01), "449888")
+        d.span((w / 2 + 0.03, w - 0.08), (0.35, DOOR_TALL - 0.1), (DOOR_THICK, DOOR_THICK + 0.01), "449888")
         d.span((0.08, w - 0.08), (0.08, 0.3), (DOOR_THICK, DOOR_THICK + 0.012), GREEN)
         for hxx in (w / 2 - 0.1, w / 2 + 0.1):
             d.span((hxx - 0.015, hxx + 0.015), (0.9, 1.2), (DOOR_THICK + 0.01, DOOR_THICK + 0.04), BRASS)
@@ -459,7 +586,9 @@ def greenhouse() -> list:
 # ================================================================ the Porch House (the inn: home)
 def porch_house() -> list:
     c = CONTRACT["porch-house"]
-    m = Model("PorchHouse", seed=13)
+    m = HearthModel("PorchHouse", seed=13)
+    SLATE, SLATE_DARK = "27364f", "182a48"
+    BUTTER, BUTTER_DARK = "f8bb45", "d78a32"
     hx, back, front = 2.6, -2.15, c["wall"]          # the house's walls; the porch runs to 2.2
     porch_front, porch_top = 2.2, 0.12
     wall_top, ridge = 3.8, 5.5
@@ -518,19 +647,23 @@ def porch_house() -> list:
     m.span((-0.28, 0.28), (4.308, 4.332), (gz + 0.04, gz + 0.06), WHITE)
     # The roof: slate, its ridge running north-south, the gable at the front.
     over = 0.25
-    m.roof((-hx - over, hx + over), (back - 0.2, front + 0.25), wall_top - over * (ridge - wall_top) / hx, ridge + 0.02, 0.1,
+    m.roof((-hx - over, hx + over), (back - 0.1, front + 0.25), wall_top - over * (ridge - wall_top) / hx, ridge + 0.02, 0.1,
            SLATE, along="z")
-    for k in range(6):
-        f = (k + 1) / 7
-        for side in (-1, 1):
-            x0, y0 = side * (hx + over), wall_top - over * (ridge - wall_top) / hx
-            px, py = x0 + (0.0 - x0) * f, y0 + (ridge + 0.02 - y0) * f
-            m.rod((px, py + 0.105, back - 0.2), (px, py + 0.105, front + 0.25), 0.012, SLATE_DARK, sides=3)
-    m.span((-0.06, 0.06), (ridge + 0.05, ridge + 0.13), (back - 0.22, front + 0.27), SLATE_DARK)
+    m.span((-0.06, 0.06), (ridge + 0.05, ridge + 0.13), (back - 0.12, front + 0.27), SLATE_DARK)
     for side in (-1, 1):
         m.rod((side * (hx + over), wall_top - over * (ridge - wall_top) / hx - 0.02, front + 0.28), (0.0, ridge, front + 0.28), 0.05,
               WHITE, sides=4)
     m.ball((0.0, ridge + 0.05, front + 0.3), 0.08, WHITE, detail=6)
+    tiles = ("415378", "394e71", "415877", "364969", "485d80")
+    for side in (-1, 1):
+        m.courses((side*(hx+over), 0), (back-0.1, front+0.25),
+                  wall_top-over*(ridge-wall_top)/hx+0.1, ridge+0.12, 7, 8, tiles, "z")
+    m.courses((-2.8, 2.8), (2.38, 1.01), 2.71, 2.93, 4, 13, tiles)
+    m.box((0, 2.635, 2.36), (5.6, 0.105, 0.06), WHITE)
+    for side in (-1, 1):
+        x = side*2.55
+        m.plate([(x, 2.48), (x-side*0.45, 2.48), (x, 2.05)], 2.03, 2.13, GREEN)
+    m.disc((0, 4.32, gz+0.026), 0.42, 0.01, GREEN_DARK, sides=16)
     # ---- the brick chimney on the west
     m.span((-2.95, -2.6), (0.0, 6.05), (-1.0, -0.35), BRICK)
     m.span((-2.99, -2.56), (6.05, 6.15), (-1.04, -0.31), BRICK_DARK)
@@ -557,7 +690,7 @@ def porch_house() -> list:
                  (hx + 0.1, 2.83, front + 0.012), (-hx - 0.1, 2.83, front + 0.012)], 0.01, "e8e0cf")
     # The porch sign on the beam, over the steps.
     m.span((c["door_x"] - 0.62, c["door_x"] + 0.62), (beam_y + 0.0, beam_y + 0.2), (porch_front - 0.02, porch_front + 0.01), GREEN)
-    m.words("Porch House", (c["door_x"], beam_y + 0.1, porch_front + 0.01), 0.12, BUTTER, 0.012, max_width=1.1)
+    m.words("Porch House", (c["door_x"], beam_y + 0.1, porch_front + 0.01), 0.18, BUTTER, 0.012, max_width=1.1)
     m.span((c["door_x"] - 0.48, c["door_x"] + 0.48), (beam_y - 0.24, beam_y - 0.06), (porch_front - 0.1, porch_front - 0.08), WHITE)
     m.words("Home sweet home", (c["door_x"], beam_y - 0.15, porch_front - 0.08), 0.08, GREEN, 0.008, max_width=0.86)
     for hx_ in (c["door_x"] - 0.42, c["door_x"] + 0.42):
@@ -622,14 +755,16 @@ def porch_house() -> list:
 # ================================================================ Mountain Clinic (medical)
 def mountain_clinic() -> list:
     c = CONTRACT["mountain-clinic"]
-    m = Model("MountainClinic", seed=14)
+    m = HearthModel("MountainClinic", seed=14)
     hx, back, front = 2.6, -2.9, 2.0
     eave, ridge = 3.0, 4.5
     bx = 1.1                                    # the entrance bay: x -bx..bx out to the door wall
     wall = c["wall"]
     d0, d1 = c["door_x"] - c["half"], c["door_x"] + c["half"]
     hall_back = wall - c["hall"]
-    clap = "f2eee4"
+    clap = "b4d2d1"
+    VERDIGRIS, VERDIGRIS_DARK = "148c8b", "16495f"
+    BLUE = "2359a4"
     # ---- a limestone plinth and the clapboard walls
     span_round_hall(m, c, (-hx - 0.04, hx + 0.04), (0.0, 0.25), (back - 0.04, front + 0.04), LIMESTONE)
     m.span((-hx, hx), (0.25, eave), (back, front), WHITE)
@@ -648,19 +783,19 @@ def mountain_clinic() -> list:
     hall(m, c, top=DOOR_TALL + 0.08)
     m.span((-bx - 0.06, bx + 0.06), (eave, eave + 0.16), (front - 0.05, wall + 0.06), VERDIGRIS_DARK)
     m.span((-bx, bx), (2.5, 2.98), (wall, wall + 0.03), BLUE)
-    m.words("Clinic", (0.0, 2.74, wall + 0.03), 0.3, WHITE, 0.02, max_width=1.6)
+    m.words("Clinic", (0.0, 2.74, wall + 0.03), 0.45, WHITE, 0.02, max_width=1.6)
     # The round sign: a white heart with a green leaf on a blue disc.
     sy, sz = eave + 0.75, wall - 0.12
     m.span((-0.06, 0.06), (eave + 0.16, sy - 0.4), (sz - 0.06, sz), IRON)
-    m.disc((0.0, sy, sz), 0.6, 0.06, WHITE, sides=20)
-    m.disc((0.0, sy, sz + 0.04), 0.52, 0.04, BLUE, sides=20)
-    m.heart((0.0, sy - 0.02), 0.5, sz + 0.08, sz + 0.1, WHITE)
+    m.disc((0.0, sy, sz), 0.7, 0.06, WHITE, sides=20)
+    m.disc((0.0, sy, sz + 0.04), 0.62, 0.04, BLUE, sides=20)
+    m.heart((0.0, sy - 0.02), 0.7, sz + 0.08, sz + 0.1, WHITE)
     m.plate([(0.05, sy + 0.18), (0.18, sy + 0.38), (0.3, sy + 0.42), (0.26, sy + 0.28), (0.14, sy + 0.18)], sz + 0.1, sz + 0.12, LEAF_LIGHT)
     # ---- the standing-seam verdigris roof (ridge east-west), its seams, the gable ends
     for gx in (-hx, hx):
         m.side_plate([(back, eave), (front, eave), ((back + front) / 2, ridge - 0.02)], gx - 0.0 if gx < 0 else gx - 0.04,
                      gx + 0.04 if gx < 0 else gx, WHITE)
-    over = 0.2
+    over = 0.1
     mid = (back + front) / 2
     slope = (ridge - eave) / ((front - back) / 2)
     m.roof((-hx - over, hx + over), (back - over, front + over), eave - over * slope, ridge + 0.02, 0.06, VERDIGRIS, along="x")
@@ -672,6 +807,24 @@ def mountain_clinic() -> list:
     for e in (back - over, front + over):
         m.span((-hx - over, hx + over), (eave - over * slope - 0.06, eave - over * slope + 0.02),
                (e - 0.03 if e > 0 else e - 0.0, e + 0.0 if e > 0 else e + 0.03), WHITE)
+    for e in (back-over, front+over):
+        m.courses((-2.55, 2.55), (e, mid), eave-over*slope+0.06, ridge+0.08,
+                  1, 14, ("239995", "23908d", "30a7a1", "1f9391", "249d9c"))
+    for side in (-1, 1):
+        x = side*(hx+over-0.04)
+        for e in (back-over, front+over):
+            m.rod((x, eave-over*slope, e), (x, ridge+0.025, mid), 0.08, WHITE, sides=4)
+        m.box((side*2.53, 1.55, front+0.028), (0.12, 2.64, 0.07), BLUE)
+        m.box((side*1.85, 2.34, front+0.045), (1.48, 0.12, 0.12), VERDIGRIS_DARK)
+        m.box((side*1.85, 0.84, front+0.045), (1.48, 0.1, 0.12), VERDIGRIS_DARK)
+        m.box((side*1.02, 1.31, wall-0.01), (0.13, 2.2, 0.08), BLUE)
+    m.box((0, 2.36, wall+1.216), (3.12, 0.09, 0.008), BLUE)
+    m.box((0, 4.58, mid), (0.9, 0.13, 0.9), VERDIGRIS_DARK)
+    for side in (-1, 1):
+        # Horizontal boards at the gables, below the cupola.
+        for i in range(6):
+            half = 2.1-0.34*i
+            m.box((side*(hx+0.01), 3.14+0.21*i, mid), (0.04, 0.038, 2*half), clap)
     # ---- the small square cupola with a lit lantern on the ridge
     cz = mid
     m.span((-0.38, 0.38), (ridge - 0.2, ridge + 0.55), (cz - 0.38, cz + 0.38), WHITE)
@@ -679,9 +832,9 @@ def mountain_clinic() -> list:
         for k in range(4):
             y = ridge + 0.05 + k * 0.11
             if side[1]:
-                m.span((-0.26, 0.26), (y, y + 0.04), (cz + side[1] * 0.38, cz + side[1] * 0.4), "c9d6d4")
+                m.span((-0.26, 0.26), (y, y + 0.04), (cz + side[1] * 0.38, cz + side[1] * 0.4), "456b7e")
             else:
-                m.span((side[0] * 0.38, side[0] * 0.4) if side[0] > 0 else (-0.4, -0.38), (y, y + 0.04), (cz - 0.26, cz + 0.26), "c9d6d4")
+                m.span((side[0] * 0.38, side[0] * 0.4) if side[0] > 0 else (-0.4, -0.38), (y, y + 0.04), (cz - 0.26, cz + 0.26), "456b7e")
     m.span((-0.46, 0.46), (ridge + 0.55, ridge + 0.62), (cz - 0.46, cz + 0.46), WHITE)
     m.cylinder((0.0, ridge + 0.62, cz), 0.6, 0.45, VERDIGRIS, top=0.02, sides=4, smooth=False)
     m.span((-0.08, 0.08), (ridge + 1.0, ridge + 1.2), (cz - 0.08, cz + 0.08), WINDOW, GLOW)
@@ -766,4 +919,5 @@ def main() -> None:
         raise SystemExit("build_hearth_buildings: " + "; ".join(failed))
 
 
-main()
+if __name__ == "__main__":
+    main()

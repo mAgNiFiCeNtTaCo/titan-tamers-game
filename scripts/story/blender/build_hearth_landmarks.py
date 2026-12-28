@@ -22,11 +22,13 @@ import os
 import sys
 
 import bpy
+import bmesh
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hearth_kit import *  # noqa: E402,F401,F403
 from hearth_kit import Model, args, at, export, GLOW  # noqa: E402
+from build_hearth_buildings import HearthModel  # noqa: E402
 
 RAIL_TOP = 0.45          # HearthTown.RAIL_TOP: the other half's rails
 RAIL_GAUGE = 1.0
@@ -49,7 +51,7 @@ def part(m: Model, name: str, foot: tuple) -> bpy.types.Object:
 
 # ================================================================ the depot
 def depot() -> list:
-    m = Model("Depot", seed=21)
+    m = HearthModel("Depot", seed=21)
     px0, px1, pz0, pz1 = -4.5, 4.5, -1.25, 1.25
     # The platform: a limestone edge, old planks, a painted yellow line along the rail side.
     m.span((px0, px1), (-0.3, PLATFORM_TOP - 0.06), (pz0, pz1), LIMESTONE_DARK)
@@ -81,19 +83,31 @@ def depot() -> list:
         m.span((bx - 0.01, bx + 0.01), (1.05, 1.95), (oz1 + 0.01, oz1 + 0.03), IRON)
     m.cylinder((tx + 0.38, 1.05, oz1 + 0.12), 0.06, 0.05, BRASS, top=0.03, sides=8)
     m.ball((tx + 0.38, 1.12, oz1 + 0.12), 0.015, BRASS, detail=6)
-    m.sign("Tickets", (tx, 2.18, oz1), 0.7, 0.2, GREEN, BUTTER)
+    m.sign("Tickets", (tx, 2.18, oz1), 1.08, 0.34, GREEN_DARK, BUTTER)
     # The door on the town side and a bench-height timetable board by the ticket window.
     m.span((-2.2, -1.4), (PLATFORM_TOP, 2.3), (oz0 - 0.005, oz0 + 0.03), GREEN)
-    m.sign("Trains soon!", (-0.9 + 1.25, 1.45, oz1), 0.5, 0.36, "1f2a33", WHITE, edge=GREEN, depth=0.03)
+    m.sign("Trains soon!", (-0.76, 0.745, oz1+0.01), 0.83, 0.28, "1f2a33", WHITE, edge=GREEN, depth=0.03)
     # The roof: slate, its ridge east-west, a cross gable over the ticket window, green brackets.
     m.roof((ox0 - 0.35, ox1 + 0.35), (oz0 - 0.4, oz1 + 0.4), top - 0.05, 3.95, 0.08, SLATE, along="x")
-    m.gable((tx - 0.9, tx + 0.9), top, 3.75, (oz1 - 0.1, oz1 + 0.02), BRICK)
+    m.gable((tx - 0.9, tx + 0.9), top, 3.75, (oz1 - 0.1, 1.46), BRICK)
     m.roof((tx - 1.05, tx + 1.05), (oz1 - 0.6, oz1 + 0.35), top - 0.08, 3.8, 0.07, SLATE_DARK, along="z")
-    m.sign("Hearthfield", (tx, 3.17, oz1 + 0.02), 1.3, 0.3, GREEN, BUTTER, edge=WHITE, depth=0.04)
+    m.sign("Hearthfield", (tx, 3.04, 1.485), 1.58, 0.39, GREEN_DARK, BUTTER, edge=WHITE, depth=0.04)
     for bx in (ox0 + 0.1, ox1 - 0.1, tx - 0.75, tx + 0.75):
         m.plate([(bx - 0.05, top - 0.05), (bx + 0.05, top - 0.05), (bx + 0.05, top - 0.45)], oz1, oz1 + 0.35, GREEN)
     m.span((-0.9, -0.4), (3.2, 4.4), (-0.55, -0.05), BRICK)
     m.span((-0.95, -0.35), (4.4, 4.48), (-0.6, 0.0), LIMESTONE)
+    m.brickwork((ox0, ox1), (0.61, 2.76), oz1+0.003)
+    for x in (ox0+0.09, ox1-0.09):
+        for i in range(6):
+            m.box((x, 0.78+0.35*i, oz1), (0.21 if i%2 else 0.23, 0.17, 0.08), LIMESTONE)
+    for e in (-1.55, 1.55):
+        m.courses((-3.85, 0.85), (e, 0), 2.93, 4.03, 5, 11,
+                  ("394e6f", "41597c", "354563", "455778", "354c67"))
+        m.box((-1.5, 2.86, e*0.98), (4.7, 0.1, 0.06), WHITE)
+    m.box((-1.5, 4.04, 0), (4.7, 0.09, 0.15), "243950")
+    for side in (-1, 1):
+        m.rod((tx+side*1.03, 2.88, 1.466), (tx, 3.87, 1.466), 0.047, WHITE, sides=4)
+    m.disc((tx, 3.56, 1.46), 0.12, 0.04, BRASS, sides=10)
     # The long canopy east and west of the office: green standing-seam roof on green iron posts with
     # curly brackets, a sawtooth valance, a station clock hanging under it.
     cy = 3.0
@@ -136,7 +150,7 @@ def depot() -> list:
 
 # ================================================================ the caboose
 def caboose() -> list:
-    m = Model("Caboose", seed=22)
+    m = HearthModel("Caboose", seed=22)
     L, W = 4.4, 2.3
     deck = RAIL_TOP + 0.6
     # Two trucks on the rails: wheels, side frames, axle boxes.
@@ -154,7 +168,8 @@ def caboose() -> list:
     for side in (-1, 1):
         ex = side * (L / 2 + 0.3)
         m.span((ex - 0.25, ex + 0.25), (deck, deck + 0.04), (-W / 2 + 0.05, W / 2 - 0.05), WOOD_DARK)
-        m.span((side * (L / 2 + 0.55) - 0.03, side * (L / 2 + 0.55) + 0.03), (deck, deck + 0.95), (-W / 2 + 0.05, W / 2 - 0.05), "1c1e20")
+        # Open rail above a steel kickboard.
+        m.box((side*2.75, deck+0.12, 0), (0.06, 0.24, W-0.1), IRON)
         m.span((side * (L / 2 + 0.55) - 0.04, side * (L / 2 + 0.55) + 0.04), (deck + 0.9, deck + 0.96), (-W / 2, W / 2), "f2c83a")
         for k in range(5):
             z = -W / 2 + 0.25 + k * (W - 0.5) / 4
@@ -200,8 +215,25 @@ def caboose() -> list:
         ex = side * L / 2
         m.span((ex - 0.01, ex + 0.01) if side < 0 else (ex - 0.01, ex + 0.01), (deck, deck + 1.85), (-0.38, 0.38), RED_DARK)
         m.span((ex + side * 0.005 - 0.012, ex + side * 0.005 + 0.012), (deck + 1.0, deck + 1.6), (-0.25, 0.25), WINDOW, GLOW)
+    # Cream frames with dark transoms. A gold winged wheel on each side.
+    for side in (-1, 1):
+        z = side*1.18
+        for x in (-1.3, 1.3):
+            for edge in (-0.31, 0.31):
+                m.box((x+edge, deck+1.28, z), (0.06, 0.72, 0.056), LIMESTONE)
+            m.box((x, deck+1.64, z), (0.7, 0.09, 0.08), LIMESTONE)
+            m.box((x, deck+1.4, z), (0.56, 0.04, 0.04), RED_DARK)
+        for y, w in ((1.32, 1.36), (1.21, 1.1), (1.1, 0.84)):
+            m.box((0, deck+y, z), (w, 0.068, 0.03), GOLD)
+        m.disc((0, deck+1.21, z-0.04), 0.29, 0.08, GOLD, sides=12)
+        m.disc((0, deck+1.21, z-0.048), 0.212, 0.096, GREEN_DARK, sides=12)
+        m.disc((0, deck+1.21, z-0.053), 0.105, 0.106, BRASS, sides=8)
+        m.box((0, top+0.01, side*1.23), (5.6, 0.08, 0.075), BRASS)
+        m.box((0, top+0.37, side*1.11), (1.55, 0.075, 0.07), LIMESTONE)
+        for x in (-2.48, -1.96, -1.44, -0.92, 0.92, 1.44, 1.96, 2.48):
+            m.rod((x, top+0.05, side*1.25), (x, top+0.27, 0), 0.025, "9a3e34", sides=4)
     # The roof, its walkway, ladders at the ends, the lookout cupola with lit windows.
-    m.roof((-L / 2 - 0.6, L / 2 + 0.6), (-W / 2 - 0.12, W / 2 + 0.12), top, top + 0.22, 0.05, "6b2a22", along="x")
+    m.roof((-L / 2 - 0.6, L / 2 + 0.6), (-W / 2 - 0.12, W / 2 + 0.12), top, top + 0.22, 0.05, "622533", along="x")
     m.span((-L / 2 - 0.5, L / 2 + 0.5), (top + 0.27, top + 0.3), (-0.18, 0.18), WOOD_DARK)
     cx0, cx1 = -0.75, 0.75
     m.span((cx0, cx1), (top + 0.2, top + 0.95), (-W / 2 + 0.05, W / 2 - 0.05), RED)
@@ -211,7 +243,11 @@ def caboose() -> list:
             m.span((wx - 0.22, wx + 0.22), (top + 0.42, top + 0.82), (z - 0.012, z + 0.012), WINDOW, GLOW)
     for side in (-1, 1):
         m.span((side * 0.75 - 0.01, side * 0.75 + 0.01), (top + 0.42, top + 0.82), (-0.55, 0.55), WINDOW, GLOW)
-    m.roof((cx0 - 0.15, cx1 + 0.15), (-W / 2 - 0.05, W / 2 + 0.05), top + 0.95, top + 1.12, 0.05, "6b2a22", along="x")
+    m.roof((cx0 - 0.15, cx1 + 0.15), (-W / 2 - 0.05, W / 2 + 0.05), top + 0.95, top + 1.12, 0.05, "622533", along="x")
+    for side in (-1, 1):
+        m.box((0, top+0.97, side*1.17), (1.8, 0.08, 0.055), "ffc653")
+        for x in (-0.61, 0, 0.61):
+            m.rod((x, top+1, side*1.18), (x, top+1.17, 0), 0.026, "a7503c", sides=4)
     m.cylinder((0.3, top + 1.1, -0.3), 0.07, 0.3, "1c1e20", sides=6)
     m.cylinder((0.3, top + 1.4, -0.3), 0.12, 0.07, "1c1e20", top=0.04, sides=6)
     for side in (-1, 1):
@@ -225,7 +261,7 @@ def caboose() -> list:
 
 # ================================================================ the clock tower
 def clock_tower() -> list:
-    m = Model("ClockTower", seed=23)
+    m = HearthModel("ClockTower", seed=23)
     h = 1.1
     base_top, clock_top, cornice_top, belfry_top = 5.0, 6.6, 6.85, 8.25
     m.span((-h - 0.08, h + 0.08), (0.0, 0.45), (-h - 0.08, h + 0.08), LIMESTONE_DARK)
@@ -248,7 +284,7 @@ def clock_tower() -> list:
         for (face, piv) in ((0.0, (0, 0, 0)), (90.0, (0, 0, 0)), (-90.0, (0, 0, 0)), (180.0, (0, 0, 0))):
             m.turned(face, piv, lambda y=y: m.arched_pane(0.0, y, 0.24, y + 0.9, h - 0.02, h + 0.004, WINDOW, GLOW, sides=4))
     # The clock stage: limestone, a blue-and-gold clock face on all four sides (lit at night).
-    m.span((-h - 0.05, h + 0.05), (base_top, clock_top), (-h - 0.05, h + 0.05), LIMESTONE)
+    m.span((-h - 0.05, h + 0.05), (base_top, clock_top), (-h - 0.05, h + 0.05), "183953")
     for face in (0.0, 90.0, 180.0, 270.0):
         m.turned(face, (0.0, 0.0, 0.0), lambda: (
             m.disc((0.0, 5.8, h + 0.05), 0.68, 0.05, GOLD, sides=20),
@@ -275,16 +311,37 @@ def clock_tower() -> list:
     m.cylinder((0.0, cornice_top + 0.75, 0.0), 0.36, 0.55, BRASS, top=0.18, sides=12)
     m.ball((0.0, cornice_top + 0.73, 0.0), 0.07, BRASS, detail=6)
     m.cylinder((0.0, belfry_top + 0.12, 0.0), 0.95, 0.12, VERDIGRIS_DARK, sides=16)
-    m.dome((0.0, belfry_top + 0.24, 0.0), 0.88, VERDIGRIS, rings=4, sides=16, squash=1.05)
+    m.dome((0.0, belfry_top + 0.24, 0.0), 0.88, "15857d", rings=4, sides=16, squash=1.05)
     m.cylinder((0.0, belfry_top + 1.1, 0.0), 0.08, 0.2, GOLD, sides=8)
     m.ball((0.0, belfry_top + 1.35, 0.0), 0.08, GOLD, detail=8)
+    m.cylinder((0, 7.54, 0), 0.45, 0.12, "df8d21", top=0.34, sides=12)
+    for face in (0, 90, 180, 270):
+        m.turned(face, (0, 0, 0), lambda: (
+            m.brickwork((-0.86, -0.15), (2.75, 4.9), h+0.004),
+            m.brickwork((0.18, 0.88), (2.75, 4.9), h+0.004)))
+    # Gilded cornices and curved copper ribs on the cap.
+    for y in (5.04, 6.55, 8.36):
+        m.box((0, y, 0), (2.34, 0.07, 2.34), BRASS)
+    def rib(a, t):
+        b = math.pi*t/8
+        return (0.894*math.cos(a)*math.cos(b), belfry_top+0.24+0.94*math.sin(b),
+                0.894*math.sin(a)*math.cos(b))
+
+    for k in range(8):
+        a = k*math.pi/4
+        for i in range(4):
+            m.rod(rib(a, i), rib(a, i+1), 0.026, "225c63", sides=3)
+    for side in (-1, 1):
+        m.box((0.51*side, 1.08, h), (0.13, 1.27, 0.11), LIMESTONE)
+        m.box((0, 1.1+0.38*side, h+0.025), (0.86, 0.055, 0.028), BRASS)
+    m.disc((0, 1.1, h+0.01), 0.135, 0.05, GOLD, sides=8)
     m.cylinder((0.0, belfry_top + 1.4, 0.0), 0.015, 0.25, GOLD, sides=4)
     body = m.finish()
     # The hands: one hour and one minute hand per face, each an object whose origin is its face's middle.
     hands = []
     for i, face in enumerate((0.0, 90.0, 180.0, 270.0)):
-        for kind, length, width, depth in (("HourHand", 0.3, 0.05, 0.16), ("MinuteHand", 0.44, 0.035, 0.175)):
-            hm = Model("%s%d" % (kind, i))
+        for kind, length, width, depth in (("HourHand", 0.3, 0.085, 0.16), ("MinuteHand", 0.44, 0.055, 0.175)):
+            hm = HearthModel("%s%d" % (kind, i))
             hm.plate([(-width / 2, -0.06), (width / 2, -0.06), (width / 2 * 0.6, length), (0.0, length + 0.04), (-width / 2 * 0.6, length)],
                      h + depth - 0.01, h + depth, NAVY)
             hm.cylinder((0.0, 0.0, h + depth - 0.01), 0.04, 0.012, GOLD, sides=8, axis="south")
@@ -298,7 +355,7 @@ def clock_tower() -> list:
 
 # ================================================================ the mural wall
 def mural_wall() -> list:
-    m = Model("MuralWall", seed=24)
+    m = HearthModel("MuralWall", seed=24)
     L, H, T = 10.0, 2.4, 0.5
     f = T / 2
     m.span((-L / 2, L / 2), (0.0, H), (-T / 2, T / 2), BRICK)
@@ -313,12 +370,28 @@ def mural_wall() -> list:
     # The mural, painted on the town side: a sky, blue mountains, the red caboose on its rails, a
     # cloud deer leaping, three friendly titans, the sun, and the painters' handprints.
     z = f
-    m.span((-L / 2 + 0.2, L / 2 - 0.2), (0.3, H - 0.1), (z, z + 0.004), "9fd2ec")
+    m.span((-L / 2 + 0.2, L / 2 - 0.2), (0.3, H - 0.1), (z, z + 0.004), "58b6ea")
     m.span((-L / 2 + 0.2, L / 2 - 0.2), (0.3, 0.75), (z + 0.004, z + 0.008), "7cbf4a")
     for (cx, w, top, col) in ((-3.6, 3.2, 2.05, "4d6fb5"), (-1.2, 3.6, 2.2, "3d5ea3"), (1.8, 3.4, 1.95, "5a7fc0"), (3.9, 2.4, 1.75, "4d6fb5")):
         m.plate([(max(cx - w / 2, -L / 2 + 0.2), 0.75), (min(cx + w / 2, L / 2 - 0.2), 0.75), (cx, top)], z + 0.008, z + 0.012, col)
         m.plate([(cx - 0.25, top - 0.22), (cx + 0.25, top - 0.22), (cx, top)], z + 0.012, z + 0.016, WHITE)
     m.disc((3.6, 1.95, z + 0.008), 0.28, 0.006, "ffd640", sides=14)
+    # Twin ranges, a pine line and the sun's short painted rays.
+    for cx, w, top in ((-3.6, 3.2, 2.05), (-1.2, 3.6, 2.2), (1.8, 3.4, 1.95), (3.9, 2.4, 1.75)):
+        m.paint([[(cx, top-0.23, z+0.014), (min(4.78, cx+w/2-0.04), 0.76, z+0.014),
+                  (cx-0.28, 0.76, z+0.014)]], "344982")
+    for k in range(15):
+        x = -4.62 + k*0.65
+        m.paint([[(x-0.16, 0.69, z+0.015), (x+0.16, 0.69, z+0.015),
+                  (x, 1.12-0.08*(k%3), z+0.015)]], "14705d")
+    for k in range(7):
+        a = (k-3)*math.pi/6
+        m.paint([[(3.6+r*math.sin(t), 1.95-r*math.cos(t), z+0.018)
+                  for r, t in ((0.32, a-0.11), (0.32, a+0.11), (0.45, a))]], GOLD)
+    for y in (0.26, 2.34):
+        m.box((0, y, 0.265), (9.85, 0.065, 0.04), GOLD)
+    for x in (-4.88, 4.88):
+        m.box((x, 1.3, 0.265), (0.08, 2.12, 0.04), GOLD)
     # The caboose on its rails.
     cx, cy = -2.6, 0.62
     m.span((cx - 1.1, cx + 1.1), (cy - 0.04, cy), (z + 0.016, z + 0.02), "333638")
@@ -342,7 +415,7 @@ def mural_wall() -> list:
         m.plate([(a[0] - 0.015, a[1]), (a[0] + 0.015, a[1]), (b[0] + 0.01, b[1]), (b[0] - 0.01, b[1])], z + 0.016, z + 0.02, "6b4a2a")
     for k, (lift, reach) in enumerate(((0.75, -0.2), (0.6, 0.05), (0.45, 0.25))):
         m.plate([(dx - 0.1, dy + 0.15), (dx + 0.15, dy + 0.15), (dx + reach + 0.1, dy + lift), (dx + reach - 0.35, dy + lift - 0.05)],
-                z + 0.02 + 0.002 * k, z + 0.024 + 0.002 * k, ["fffbea", "f4ecd6", "e8dcc4"][k])
+                z + 0.02 + 0.002 * k, z + 0.024 + 0.002 * k, ["fff3ab", "ffcb3d", "ed8a23"][k])
     # Three friendly titans (our own round shapes): a leafy green one, a blue drop, an ember-orange one.
     for (tx, col, ear) in ((2.3, "6fbf3a", "3f7a22"), (3.15, "4aa6e0", "2a6fa8"), (4.0, "f28c3c", "c4552a")):
         m.disc((tx, 0.95, z + 0.016), 0.3, 0.006, col, sides=12)
@@ -365,7 +438,7 @@ def mural_wall() -> list:
 
 # ================================================================ Garden Park: footbridge and culvert
 def footbridge() -> list:
-    m = Model("Footbridge", seed=25)
+    m = HearthModel("Footbridge", seed=25)
     half_w, half_l = 0.8, 1.7
     # The deck: limestone slabs, level with the lawn at the ends and a hand higher in the middle.
     n = 8
@@ -374,7 +447,7 @@ def footbridge() -> list:
         z1 = z0 + 2 * half_l / n
         lift = lambda z: 0.08 * (1.0 - (z / half_l) ** 2)  # noqa: E731
         m.quad_slab([(-half_w, lift(z0) - 0.04, z0), (half_w, lift(z0) - 0.04, z0), (half_w, lift(z1) - 0.04, z1 - 0.01),
-                     (-half_w, lift(z1) - 0.04, z1 - 0.01)], 0.045, LIMESTONE if k % 2 else "ddd0b6")
+                     (-half_w, lift(z1) - 0.04, z1 - 0.01)], 0.045, "d4b789" if k % 2 else "c5a782")
     # The stone arch underneath (in the creek's dip) and its spandrels.
     for side in (-1, 1):
         x0, x1 = side * half_w - 0.02, side * half_w + side * 0.02
@@ -388,25 +461,45 @@ def footbridge() -> list:
             z0 = -half_l + k * 2 * half_l / 5
             z1 = z0 + 2 * half_l / 5 - 0.02
             top = 0.55 + 0.08 * (1.0 - (((z0 + z1) / 2) / half_l) ** 2)
-            m.span((x - 0.15, x + 0.15), (-0.45, top), (z0, z1), LIMESTONE_DARK if k % 2 else LIMESTONE)
+            m.span((x - 0.15, x + 0.15), (-0.45, top), (z0, z1), "7a8189" if k % 2 else "92949c")
             m.span((x - 0.18, x + 0.18), (top, top + 0.08), (z0 - 0.01, z1 + 0.01), LIMESTONE)
         for e in (-half_l - 0.12, half_l + 0.12):
             m.span((x - 0.18, x + 0.18), (0.0, 0.8), (e - 0.12, e + 0.12), LIMESTONE)
-            m.ball((x, 0.86, e), 0.12, LIMESTONE_DARK, detail=8)
+            m.box((x, 0.72, e), (0.36, 0.09, 0.24), VERDIGRIS_DARK)
+            m.ball((x, 0.86, e), 0.12, BRASS, detail=8)
+        for k in range(5):
+            z = (k-2)*0.68-0.01
+            y = 0.55+0.08*(1-(z/half_l)**2)
+            m.box((x, y-0.04, z), (0.34, 0.08, 0.66), "285565")
+            m.paint([[(x+dx, y+0.084, z+dz) for dx, dz in
+                      ((-0.06, -0.32), (0.06, -0.32), (0.06, 0.32), (-0.06, 0.32))]],
+                    VERDIGRIS_DARK, (0, 1, 0))
+            m.paint([[(x, y+0.089, z+0.15), (x+0.089, y+0.089, z),
+                      (x, y+0.089, z-0.15), (x-0.089, y+0.089, z)]],
+                    BRASS, (0, 1, 0))
     return [m.finish()]
 
 
 def culvert() -> list:
-    m = Model("Culvert", seed=26)
+    m = HearthModel("Culvert", seed=26)
     # A low stone face across the hedge with an arch where the creek comes in.
     w, h = 2.6, 1.15
+    LIMESTONE_DARK = "797686"
     m.span((-w / 2, -0.85), (-0.45, h), (-0.25, 0.25), LIMESTONE_DARK)
     m.span((0.85, w / 2), (-0.45, h), (-0.25, 0.25), LIMESTONE_DARK)
-    m.span((-0.85, 0.85), (0.4, h), (-0.25, 0.25), LIMESTONE_DARK)
+    m.span((-0.85, 0.85), (-0.45, h), (-0.25, 0.25), LIMESTONE_DARK)
     m.arch(0.0, 0.0, 0.62, 0.85, 0.25, 0.3, LIMESTONE, sides=7)
-    m.plate([(-0.1, 0.92), (0.1, 0.92), (0.07, 0.62), (-0.07, 0.62)], 0.3, 0.34, LIMESTONE)
-    m.span((-0.62, 0.62), (-0.45, 0.6), (-0.3, -0.25), HALL)
-    m.span((-w / 2 - 0.05, w / 2 + 0.05), (h, h + 0.1), (-0.3, 0.3), LIMESTONE)
+    m.plate([(-0.1, 0.92), (0.1, 0.92), (0.07, 0.62), (-0.07, 0.62)], 0.3, 0.34, BRASS)
+    m.arched_pane(0, -0.45, 1.25, 0, 0.23, 0.256, "24243b", sides=7)
+    for side in (-1, 1):
+        m.box((side*0.74, -0.22, 0.266), (0.23, 0.46, 0.065), LIMESTONE)
+    for k in range(5):
+        x = (k-2)*0.536
+        m.paint([[(x-0.254, 1.256, -0.28), (x+0.254, 1.256, -0.28),
+                  (x+0.254, 1.256, 0.28), (x-0.254, 1.256, 0.28)]],
+                "32676a" if k%2 else "48988c", (0, 1, 0))
+    m.box((0, 1.09, 0), (2.64, 0.1, 0.54), "304960")
+    m.span((-w / 2 - 0.05, w / 2 + 0.05), (h, h + 0.1), (-0.3, 0.3), "22414b")
     for k in range(6):
         x = -w / 2 + 0.2 + k * (w - 0.4) / 5
         if abs(x) < 0.9:
@@ -417,7 +510,7 @@ def culvert() -> list:
 
 # ================================================================ the deer arch (the gate)
 def deer_arch() -> list:
-    frame = Model("frame-part", seed=27)
+    frame = HearthModel("frame-part", seed=27)
     for side in (-1, 1):
         x = side * POST_X
         frame.span((x - 0.36, x + 0.36), (0.0, 0.25), (-0.32, 0.32), LIMESTONE_DARK)
@@ -445,9 +538,9 @@ def deer_arch() -> list:
     for side in (-1, 1):
         frame.cylinder((side * 1.25, top - 0.31, -0.06), 0.13, 0.12, GREEN_DARK, sides=10, axis="south")
     frame.span((-1.2, 1.2), (top - 0.47, top - 0.15), (0.04, 0.05), "e8e0c0")
-    frame.words("Whisper Meadow", (0.0, top - 0.31, 0.05), 0.2, GREEN_DARK, 0.01, max_width=2.2)
+    frame.words("Whisper Meadow", (0.0, top - 0.31, 0.05), 0.26, GREEN_DARK, 0.01, max_width=2.2)
     frame.span((-1.2, 1.2), (top - 0.47, top - 0.15), (-0.05, -0.04), "e8e0c0")
-    frame.words("Whisper Meadow", (0.0, top - 0.31, -0.05), 0.2, GREEN_DARK, 0.01, max_width=2.2, turn=180.0)
+    frame.words("Whisper Meadow", (0.0, top - 0.31, -0.05), 0.26, GREEN_DARK, 0.01, max_width=2.2, turn=180.0)
     # The deer (flat wrought iron, both sides painted), mid-leap on the arch, wings swept up.
     dy = top + 0.1
     iron = GREEN_DARK
@@ -470,11 +563,24 @@ def deer_arch() -> list:
         frame.rod((-0.3, top - 0.12, 0.0), (-0.3, dy + 0.2, 0.0), 0.025, iron, sides=4)
         frame.rod((0.15, top - 0.12, 0.0), (0.15, dy + 0.2, 0.0), 0.025, iron, sides=4)
     frame.scaled(DEER_SCALE, (0.0, top - 0.12, 0.0), draw_deer)
+    # Seat the scroll on the lantern piers. The lower braces leave the moving leaves clear.
+    for side in (-1, 1):
+        x = side*POST_X
+        frame.rod((x, 2.72, 0), (side*1.37, 3.45, 0), 0.09, GREEN_DARK, sides=6)
+        frame.rod((side*1.68, 2.85, 0), (side*1.08, 3.72, 0), 0.045, BRASS, sides=5)
+        frame.box((x, 1.49, 0.28), (0.39, 0.85, 0.04), GREEN_DARK)
+        frame.plate([(x-0.15, 1.5), (x, 1.84), (x+0.15, 1.5), (x, 1.16)], 0.3, 0.32, GOLD)
+        for y in (0.23, 2.84):
+            frame.box((x, y, 0), (0.68, 0.12, 0.62), GREEN_DARK)
+        for y in (0.99, 1.99):
+            frame.box((x, y, 0), (0.66, 0.075, 0.61), BRASS)
+    for y in (top-0.49, top-0.13):
+        frame.box((0, y, 0), (2.41, 0.042, 0.12), BRASS)
     frame_ob = frame.finish()
     # The two iron doors (each built round its hinge, moving with its bone).
     doors = []
     for side in (-1, 1):
-        d = Model("door-part-%d" % side)
+        d = HearthModel("door-part-%d" % side)
         hx = side * HINGE_X
         w = HINGE_X - 0.02
         for y in (0.25, 1.05, 1.95):
@@ -485,10 +591,11 @@ def deer_arch() -> list:
             d.span((x - 0.018, x + 0.018), (0.1, topy), (-0.018, 0.018), GREEN)
             d.cylinder((x, topy, 0.0), 0.035, 0.08, GOLD, top=0.0, sides=4, smooth=False)
         d.span((hx - 0.04, hx + 0.04), (0.08, 2.15), (-0.04, 0.04), GREEN_DARK)
-        d.ring((hx - side * w / 2, 1.5, 0.0), 0.22, 0.02, GREEN, sides=10, tube_sides=3)
+        d.ring((hx - side * w / 2, 1.5, 0.0), 0.25, 0.034, GOLD, sides=10, tube_sides=3)
         for k in range(6):
             a = 2 * math.pi * k / 6
-            d.rod((hx - side * w / 2, 1.5, 0.0), (hx - side * w / 2 + 0.2 * math.cos(a), 1.5 + 0.2 * math.sin(a), 0.0), 0.012, GREEN, sides=3)
+            d.rod((hx - side * w / 2, 1.5, 0.0), (hx - side * w / 2 + 0.2 * math.cos(a), 1.5 + 0.2 * math.sin(a), 0.0), 0.019, BRASS, sides=3)
+        d.disc((hx-side*w/2, 1.5, -0.05), 0.085, 0.1, GOLD, sides=8)
         doors.append(d.finish())
     return skin_join("deer-arch", frame_ob, doors[0], doors[1])
 
@@ -542,34 +649,47 @@ def export_skinned(obs: list, path: str, blend: str) -> int:
 def dock() -> list:
     """From the path's side (x +1.5) west over the water to x -1.5. The middle's ground is 0.45 m below
     the shore end's; the deck stands level a little above the shore (local 0.5)."""
-    m = Model("Dock", seed=31)
+    m = HearthModel("Dock", seed=31)
     deck = 0.5
-    grey = ["9a8f80", "a89c8a", "8c8172"]
+    grey = ["b07b4a", "c48f59", "ad7147", "cf9355", "b98353"]
     for k in range(13):
         x = -1.5 + k * 3.0 / 13
-        m.span((x + 0.01, x + 3.0 / 13 - 0.01), (deck - 0.05, deck), (-0.7, 0.7), grey[k % 3])
+        m.span((x + 0.01, x + 3.0 / 13 - 0.01), (deck - 0.05, deck), (-0.7, 0.7), grey[k % len(grey)])
+        grain = []
+        for i in range(3):
+            xx = x+0.05+i*0.06
+            z = m.rng.uniform(-0.52, 0.08)
+            grain.append([(xx, 0.504, z), (xx+0.013, 0.504, z+0.24), (xx-0.004, 0.504, z+0.5)])
+        m.paint(grain, "a06944", (0, 1, 0))
     for z in (-0.62, 0.62):
         m.span((-1.5, 1.6), (deck - 0.2, deck - 0.05), (z - 0.06, z + 0.06), WOOD_DARK)
         for x in (-1.4, -0.3, 0.8):
             m.cylinder((x, -1.2, z), 0.08, deck + 1.2 + (0.35 if x < -1 else 0.0), WOOD_DARK, sides=8)
     # The life ring on its post, and the sign.
     m.cylinder((-1.4, deck, 0.75), 0.06, 1.1, WOOD, sides=6)
-    m.ring((-1.4, deck + 0.8, 0.83), 0.2, 0.06, WHITE, sides=12, tube_sides=4)
-    for k in range(4):
-        a = math.pi / 4 + k * math.pi / 2
-        m.span((-1.4 + 0.2 * math.cos(a) - 0.04, -1.4 + 0.2 * math.cos(a) + 0.04), (deck + 0.8 + 0.2 * math.sin(a) - 0.04, deck + 0.8 + 0.2 * math.sin(a) + 0.04),
-               (0.83 - 0.07, 0.83 + 0.07), RED)
+    # Four coral bands follow the curve of the life ring.
+    for k in range(8):
+        m.arch(-1.4, deck+0.8, 0.145, 0.26, 0.762, 0.898, RED if k%2 else WHITE,
+               sides=3, start=(k-0.5)*math.pi/4, end=(k+0.5)*math.pi/4)
     m.cylinder((1.35, -1.0, 0.85), 0.05, 2.3, WOOD, sides=6)
-    m.sign("Lake", (1.35, 1.2, 0.9), 0.7, 0.24, WOOD, WHITE, depth=0.04)
+    m.sign("Lake", (1.35, 1.2, 0.9), 0.7, 0.24, GREEN_DARK, WHITE, depth=0.04)
     m.sign("No fish? Try again!", (1.35, 0.92, 0.9), 0.75, 0.2, "1f2a33", WHITE, edge=WOOD, depth=0.03)
     # A coil of rope and a bait bucket at the end.
     m.ring((-0.9, deck + 0.03, -0.35), 0.14, 0.035, "c9a87a", sides=10, tube_sides=3, axis="up")
-    m.cylinder((-1.05, deck, 0.3), 0.1, 0.18, "5fa0c8", top=0.12, sides=8)
+    m.cylinder((-1.05, deck, 0.3), 0.11, 0.18, "1673a7", top=0.14, sides=8)
+    m.cylinder((-1.05, 0.68, 0.3), 0.145, 0.026, LIMESTONE, sides=8)
+    m.cylinder((-1.05, 0.706, 0.3), 0.116, 0.005, "214059", sides=8)
+    m.arch(-1.05, 0.665, 0.135, 0.15, 0.28, 0.32, IRON, sides=6)
+    for z in (-0.62, 0.62):
+        m.cylinder((-1.4, 0.72, z), 0.09, 0.08, BRASS, sides=8)
+        for x in (-0.3, 0.8):
+            m.paint([[(x + 0.067*math.cos(i*math.pi/3), deck+0.009, z + 0.067*math.sin(i*math.pi/3))
+                      for i in range(6)]], IRON, (0, 1, 0))
     return [m.finish()]
 
 
 def picnic_shelter() -> list:
-    m = Model("PicnicShelter", seed=32)
+    m = HearthModel("PicnicShelter", seed=32)
     hx, hz, eave, ridge = 2.0, 1.5, 2.45, 3.2
     m.span((-hx - 0.1, hx + 0.1), (-0.4, 0.06), (-hz - 0.1, hz + 0.1), "b7b0a2")
     for (cx, cz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
@@ -588,6 +708,18 @@ def picnic_shelter() -> list:
         for e in (-hz - 0.3, hz + 0.3):
             m.rod((x, eave + 0.0, e), (x, ridge + 0.05, 0.0), 0.014, GREEN_DARK, sides=3)
     m.span((-hx - 0.3, hx + 0.3), (ridge + 0.03, ridge + 0.1), (-0.05, 0.05), GREEN_DARK)
+    for side in (-1, 1):
+        m.box((0, 2.4, side*1.76), (4.6, 0.1, 0.08), LIMESTONE)
+        m.courses((-2.2, 2.2), (side*1.8, 0), 2.45, 3.25, 1, 8,
+                  ("116450", "237761", "1d7054", "20785b", "166958"))
+        for x in (-1.85, 1.85):
+            m.box((x, 0.24, side*1.35), (0.28, 0.36, 0.28), LIMESTONE)
+            m.box((x, 0.46, side*1.35), (0.29, 0.085, 0.29), GREEN_DARK)
+        # Bright canvas pennants tucked under the fascia.
+        for i in range(11):
+            x = (i-5)*0.39
+            m.plate([(x-0.18, 2.36), (x+0.18, 2.36), (x, 2.09)],
+                    side*1.77-0.012, side*1.77+0.012, (BUTTER, "e34337", WHITE)[i%3])
     # Two picnic tables under it.
     for tx in (-0.9, 0.9):
         m.span((tx - 0.8, tx + 0.8), (0.72, 0.77), (-0.38, 0.38), WOOD)
@@ -601,23 +733,25 @@ def picnic_shelter() -> list:
     m.span((-1.4, -0.4), (0.77, 0.78), (-0.3, 0.3), "e05a5a")
     for k in range(4):
         m.span((-1.4 + k * 0.25 + 0.06, -1.4 + k * 0.25 + 0.12), (0.78, 0.785), (-0.3, 0.3), WHITE)
+    for z in (-0.22, 0, 0.22):
+        m.box((-0.9, 0.787, z), (1, 0.004, 0.065), "ffada4")
     m.span((-1.0, -0.7), (0.78, 0.95), (-0.12, 0.12), "c9a35e")
     m.arch(-0.85, 0.95, 0.13, 0.15, -0.015, 0.015, "a0783e", sides=5)
     m.span((1.9, 2.0), (0.06, 1.1), (0.4, 0.5), WOOD)
-    m.sign("No fish? Try again!", (1.95, 1.0, 0.5), 0.62, 0.42, "1f2a33", WHITE, edge=WOOD, depth=0.03)
+    m.sign("Picnic", (1.95, 1.0, 0.5), 0.62, 0.42, "1f2a33", WHITE, edge=WOOD, depth=0.03)
     return [m.finish()]
 
 
 def deer_lookout() -> list:
     """A wooden platform 2 m up on four legs, a rail round it, a ladder up its front (south; it is turned
     to face west over the meadow)."""
-    m = Model("DeerLookout", seed=33)
+    m = HearthModel("DeerLookout", seed=33)
     hw, top = 0.95, 2.0
     for (cx, cz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
         m.span((cx * hw - 0.08, cx * hw + 0.08), (-1.0, top + 1.0), (cz * hw - 0.08, cz * hw + 0.08), WOOD_DARK)
     for (a, b) in (((-hw, 0.0, -hw), (hw, top - 0.2, -hw)), ((hw, 0.0, hw), (-hw, top - 0.2, hw)),
                    ((-hw, 0.0, hw), (-hw, top - 0.2, -hw)), ((hw, 0.0, -hw), (hw, top - 0.2, hw))):
-        m.rod(a, b, 0.035, WOOD, sides=4)
+        m.rod(a, b, 0.055, WOOD, sides=4)
     for k in range(8):
         x = -hw - 0.05 + k * (2 * hw + 0.1) / 8
         m.span((x + 0.01, x + (2 * hw + 0.1) / 8 - 0.01), (top - 0.08, top), (-hw - 0.05, hw + 0.05), "a07a52" if k % 2 else "8a6642")
@@ -625,7 +759,7 @@ def deer_lookout() -> list:
         for (xs, zs) in (((-hw, hw), (-hw - 0.05, -hw + 0.02)), ((-hw - 0.05, -hw + 0.02), (-hw, hw)), ((hw - 0.02, hw + 0.05), (-hw, hw)),
                          ((-hw, -0.35), (hw - 0.02, hw + 0.05)), ((0.35, hw), (hw - 0.02, hw + 0.05))):
             m.span(xs, (y, y + 0.06), zs, WOOD)
-    m.sign("Quiet! Deer about", (-0.65, top + 0.72, hw + 0.05), 0.55, 0.2, GREEN, WHITE, depth=0.03)
+    m.sign("Quiet! Deer about", (-0.65, top + 0.72, hw + 0.05), 0.62, 0.29, GREEN_DARK, WHITE, depth=0.03)
     # The ladder up the front, through the gap in the rail.
     for x in (-0.25, 0.25):
         m.rod((x, -0.6, hw + 0.75), (x, top + 0.9, hw + 0.05), 0.035, WOOD, sides=4)
@@ -639,7 +773,16 @@ def deer_lookout() -> list:
     m.cylinder((-0.2, top + 1.01, -hw), 0.04, 0.12, IRON, sides=6, axis="south")
     for (cx, cz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
         m.span((cx * hw - 0.04, cx * hw + 0.04), (top + 1.0, top + 1.9), (cz * hw - 0.04, cz * hw + 0.04), WOOD_DARK)
-    m.roof((-hw - 0.25, hw + 0.25), (-hw - 0.25, hw + 0.25), top + 1.85, top + 2.35, 0.05, "6b5a44", along="x")
+    m.roof((-hw - 0.25, hw + 0.25), (-hw - 0.25, hw + 0.25), top + 1.85, top + 2.35, 0.05, "60322a", along="x")
+    for side in (-1, 1):
+        m.courses((-1.2, 1.2), (side*1.2, 0), 3.9, 4.4, 4, 6,
+                  ("bb5731", "a94626", "a34229", "c16534", "ac492c"))
+        m.box((0, 3.84, side*1.16), (2.4, 0.095, 0.08), LIMESTONE)
+        m.box((side*0.96, 1.89, 0), (0.14, 0.18, 2.05), GREEN_DARK)
+        m.box((0, 1.89, side*0.96), (2, 0.17, 0.14), GREEN_DARK)
+        for z in (-hw, hw):
+            m.box((side*hw, 2.96, z), (0.18, 0.14, 0.18), BRASS)
+    m.box((0, 4.38, 0), (2.4, 0.04, 0.1), WOOD_DARK)
     return [m.finish()]
 
 
@@ -647,9 +790,10 @@ def fossil_dig() -> list:
     """The dig against the fossil bank (the cliff's front is 3.5 m north of the middle): a plank-walled
     pit with a string grid over a whole mastodon skeleton, its finds flagged, and separate parts each on its own ground: the sieve
     table, the bones on a tarp, the white tent, and the mastodon's skull and tusks in the bank."""
-    m = Model("FossilDig", seed=34)
+    m = HearthModel("FossilDig", seed=34)
     hx, hz = 2.5, 2.0
     wall_top, floor = 0.55, 0.28
+    EARTH, EARTH_DARK = "724030", "4c2d2a"
     # The plank walls (reaching down into the slope), the earth floor inside, a ladder.
     for (xs, zs) in (((-hx, hx), (-hz - 0.08, -hz)), ((-hx, hx), (hz, hz + 0.08)), ((-hx - 0.08, -hx), (-hz, hz)), ((hx, hx + 0.08), (-hz, hz))):
         m.span(xs, (-0.9, wall_top), zs, WOOD)
@@ -663,7 +807,13 @@ def fossil_dig() -> list:
             if (i + j) % 2:
                 continue
             x0, z0 = -hx + i * 1.0, -hz + j * 1.0
-            m.span((x0 + 0.05, x0 + 0.95), (floor, floor + 0.01), (z0 + 0.05, z0 + 0.95), EARTH_DARK if (i * j) % 3 else "8f6b47")
+            m.span((x0 + 0.05, x0 + 0.95), (floor, floor + 0.01), (z0 + 0.05, z0 + 0.95), EARTH_DARK if (i * j) % 3 else "935332")
+    # Scattered shale chips at the edges of the dig.
+    for i in range(42):
+        x = m.rng.uniform(-2.35, 2.35)
+        z = m.rng.choice((-1, 1))*m.rng.uniform(1.47, 1.88)
+        m.ball((x, floor+0.01, z), m.rng.uniform(0.035, 0.115), ("bc8150", "58372c", "d7a260")[i%3],
+               squash=(1.3, 0.6, 1), detail=4, smooth=False)
     # The white string grid on little pegs.
     for i in range(1, 5):
         x = -hx + i * 1.0
@@ -706,8 +856,8 @@ def fossil_dig() -> list:
     for s_ in range(4):
         m.ball((2.1 + 0.09 * s_, f0, -0.62 + 0.16 * s_), 0.06, BONE, detail=5, smooth=False)
     for k, (fx, fz) in enumerate(((-1.0, -0.4), (0.7, 0.3), (1.8, -0.8), (-0.3, 1.5), (-2.0, 1.0))):
-        m.rod((fx, floor, fz), (fx, floor + 0.4, fz), 0.008, IRON, sides=3)
-        m.plate([(fx, floor + 0.4), (fx + 0.12, floor + 0.35), (fx, floor + 0.3)], fz - 0.004, fz + 0.004, RED if k % 2 else "ffd640")
+        m.rod((fx, floor, fz), (fx, floor + 0.65, fz), 0.017, IRON, sides=3)
+        m.plate([(fx, floor + 0.65), (fx + 0.28, floor + 0.59), (fx, floor + 0.44)], fz - 0.004, fz + 0.004, RED if k % 2 else "ffd640")
     # A ladder leaning in at the south-west corner, and a bucket.
     for x in (-hx + 0.25, -hx + 0.6):
         m.rod((x, floor, -hz + 0.9), (x, wall_top + 0.6, hz + 0.25), 0.03, WOOD, sides=4)
@@ -722,7 +872,7 @@ def fossil_dig() -> list:
     body = m.finish()
     parts = [body]
     # The sieve table with brushes and buckets (its foot at local (-2.8, 2.7)).
-    s = Model("PartSieve")
+    s = HearthModel("PartSieve")
     sx, sz = -2.8, 2.7
     s.span((sx - 0.6, sx + 0.6), (0.72, 0.78), (sz - 0.3, sz + 0.3), WOOD)
     for (cx, cz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
@@ -736,7 +886,7 @@ def fossil_dig() -> list:
         s.cylinder((sx - 0.45 + k * 0.55, -0.3, sz + 0.5), 0.15, 0.6, "5fa0c8" if k else "f2c83a", top=0.18, sides=8)
     parts.append(part(s, "PartSieve", (sx, 0.0, sz)))
     # The bones laid out on a blue tarp (local (-1.4, 2.5)).
-    t = Model("PartTarp")
+    t = HearthModel("PartTarp")
     tx, tz = -1.4, 2.6
     t.span((tx - 0.75, tx + 0.75), (-0.05, 0.02), (tz - 0.45, tz + 0.45), "3f6fb0")
     for (bx, bz, l, a) in ((-0.4, -0.2, 0.5, 10), (0.1, 0.1, 0.35, -40), (0.45, -0.15, 0.3, 80), (-0.2, 0.25, 0.4, 0)):
@@ -749,7 +899,7 @@ def fossil_dig() -> list:
     t.ball((tx + 0.5, 0.1, tz + 0.25), 0.12, BONE, squash=(1.3, 0.8, 1.0), detail=8, smooth=False)
     parts.append(part(t, "PartTarp", (tx, 0.0, tz)))
     # The white tent with blue stripes, open at its front (local (4.4, 1.0)).
-    w = Model("PartTent")
+    w = HearthModel("PartTent")
     ex, ez = 4.4, 1.0
     for k in range(6):
         x0 = ex - 1.25 + k * 2.5 / 6
@@ -766,9 +916,18 @@ def fossil_dig() -> list:
     w.span((ex - 0.9, ex - 0.4), (0.72, 0.9), (ez - 0.8, ez - 0.5), "f2e6c8")
     w.cylinder((ex + 0.6, 0.0, ez - 0.7), 0.25, 0.5, "c4724a", sides=8)
     w.span((ex - 1.25, ex - 0.4), (1.3, 1.32), (ez + 1.2, ez + 1.25), CANVAS)
+    for i in range(6):
+        x = ex-1.25 + (i+0.5)*2.5/6
+        w.plate([(x-0.208, 1.32), (x+0.208, 1.32), (x+0.208, 1.21), (x, 1.14), (x-0.208, 1.21)],
+                ez+1.235, ez+1.255, CANVAS if i%2 == 0 else BLUE)
+    w.box((ex, 2.42, ez), (2.5, 0.065, 0.1), "1d4360")
+    for side in (-1, 1):
+        x = ex+side*1.215
+        w.box((x, 0.74, ez+1.22), (0.08, 1.14, 0.08), WOOD_DARK)
+        w.box((x, 1.29, ez), (0.08, 0.08, 2.5), WOOD_DARK)
     parts.append(part(w, "PartTent", (ex, 0.0, ez)))
     # The mastodon skull and tusks, half out of the layered bank (the cliff's front at local z -3.5).
-    k = Model("PartMastodon")
+    k = HearthModel("PartMastodon")
     mx, mz = 1.0, -3.4
     # A mastodon's skull: a high domed crown, a broad face, the trunk's root, two long curved tusks
     # (friendly: no dark eye holes), half out of the rock.
@@ -800,7 +959,7 @@ def train() -> list:
     engine with a brass dome and a cowcatcher, its tender heaped with coal, two butter-yellow coaches
     with lit windows and a red caboose. Heads east (+x); the engine's nose is at x = 0, the origin
     on the ground under it."""
-    m = Model("Train", seed=61)
+    m = HearthModel("Train", seed=61)
     black, dark = "1c1e20", "2b2f33"
 
     def wheels(xs: tuple, r: float) -> None:
@@ -840,6 +999,16 @@ def train() -> list:
         z = side * 0.62
         m.span((-3.9, -1.5), (RAIL_TOP + 0.38, RAIL_TOP + 0.46), (z - 0.03, z + 0.03), "c8ccd0")
         m.span((-1.5, -0.8), (RAIL_TOP + 0.3, RAIL_TOP + 0.62), (z - 0.14, z + 0.14), dark)
+    # Contrasting collars, cab skylight and running boards seen over the hedge.
+    m.cylinder((-0.65, 2.78, 0), 0.19, 0.085, BRASS, sides=10)
+    m.cylinder((-0.65, 3.2, 0), 0.25, 0.012, black, sides=10)
+    m.box((-3.975, 3.21, 0), (1.05, 0.11, 0.76), BRASS)
+    m.box((-3.975, 3.27, 0), (0.92, 0.04, 0.64), "274554")
+    for side in (-1, 1):
+        m.box((-1.95, 1.22, side*0.7), (3.2, 0.12, 0.22), RED)
+        m.box((-2.05, 1.92, side*0.67), (2.46, 0.052, 0.052), BRASS)
+        m.box((-3.98, 2.9, side*1.08), (1.75, 0.1, 0.075), GOLD)
+        m.box((-20.45, 1.43, side*1.005), (2.94, 0.115, 0.035), GOLD)
     # The tender.
     m.span((-7.0, -5.0), (0.95, 1.1), (-0.8, 0.8), black)
     m.span((-6.95, -5.05), (1.1, 2.0), (-0.9, 0.9), GREEN)
@@ -852,11 +1021,21 @@ def train() -> list:
         x0 = x1 - 5.2
         m.span((x0, x1), (0.95, 1.1), (-0.85, 0.85), black)
         m.span((x0 + 0.1, x1 - 0.1), (1.1, 1.75), (-1.0, 1.0), GREEN_DARK)
-        m.span((x0 + 0.1, x1 - 0.1), (1.75, 2.75), (-1.0, 1.0), BUTTER)
+        m.span((x0 + 0.1, x1 - 0.1), (1.75, 2.75), (-1.0, 1.0), "ffcc55")
         m.span((x0 + 0.08, x1 - 0.08), (1.72, 1.8), (-1.02, 1.02), WHITE)
         for k in range(7):
             wx = x0 + 0.55 + k * 0.685
-            m.span((wx - 0.22, wx + 0.22), (1.95, 2.5), (-1.012, 1.012), "ffcf80", GLOW)
+            m.span((wx - 0.22, wx + 0.22), (1.95, 2.5), (-1.012, 1.012), "e5963a", GLOW)
+            for side in (-1, 1):
+                z = 1.006*side
+                frame = []
+                for edge in (-0.245, 0.245):
+                    x = wx+edge
+                    frame.append([(x-0.025, 1.9, z), (x+0.025, 1.9, z), (x+0.025, 2.55, z), (x-0.025, 2.55, z)])
+                for y in (1.925, 2.525):
+                    frame.append([(wx-0.22, y-0.025, z), (wx+0.22, y-0.025, z),
+                                  (wx+0.22, y+0.025, z), (wx-0.22, y+0.025, z)])
+                m.paint(frame, GREEN_DARK, (0, 0, side))
         # The roof is what the game's steep camera sees most: green with gold edges, a cream raised middle
         # with lit panes along it, and brass vents.
         m.roof((x0 - 0.05, x1 + 0.05), (-1.15, 1.15), 2.75, 3.0, 0.07, GREEN, along="x")
@@ -874,7 +1053,7 @@ def train() -> list:
     m.span((-22.2, -18.7), (0.95, 1.1), (-0.85, 0.85), black)
     m.span((-21.9, -19.0), (1.1, 2.6), (-1.0, 1.0), RED)
     for wx in (-21.2, -19.7):
-        m.span((wx - 0.25, wx + 0.25), (1.75, 2.25), (-1.012, 1.012), "ffcf80", GLOW)
+        m.span((wx - 0.25, wx + 0.25), (1.75, 2.25), (-1.012, 1.012), "e5963a", GLOW)
     m.roof((-22.25, -18.65), (-1.15, 1.15), 2.6, 2.82, 0.07, RED_DARK, along="x")
     m.span((-20.95, -19.95), (2.7, 3.3), (-0.8, 0.8), RED)
     m.span((-20.97, -19.93), (2.95, 3.2), (-0.6, 0.6), "ffcf80", GLOW)
@@ -889,22 +1068,25 @@ def train() -> list:
 def cloud_deer() -> list:
     """The park's statue: a bronze deer leaping off a limestone rock, its wings spread wide and gold,
     over a round bed of flowers. 3.4 m to the wing tips; the rock's foot reaches below the origin."""
-    m = Model("CloudDeer", seed=62)
-    bronze, high = "8c6a3e", "a9854f"
+    m = HearthModel("CloudDeer", seed=62)
+    bronze, high = "854123", "cc7934"
     m.cylinder((0.0, -0.6, 0.0), 1.15, 0.72, LIMESTONE_DARK, sides=14)
     m.cylinder((0.0, 0.1, 0.0), 1.02, 0.06, EARTH_DARK, sides=14)
     for k in range(14):
         a = 2 * math.pi * k / 14
         m.ball((0.84 * math.cos(a), 0.2, 0.84 * math.sin(a)), 0.16, LEAF if k % 2 else LEAF_LIGHT, squash=(1.0, 0.7, 1.0), detail=5, smooth=False)
         m.ball((0.88 * math.cos(a + 0.2), 0.32, 0.88 * math.sin(a + 0.2)), 0.07, [REDBUD, GOLD, BLOSSOM, "7a4fa8"][k % 4], detail=5, smooth=False)
-    m.cylinder((0.0, 0.1, 0.0), 0.62, 0.75, LIMESTONE, top=0.5, sides=8, smooth=False)
+    m.cylinder((0.0, 0.1, 0.0), 0.62, 0.75, "395663", top=0.5, sides=8, smooth=False)
+    m.cylinder((0, 0.72, 0), 0.56, 0.1, BRASS, sides=8, smooth=False)
+    m.cylinder((0, 0.82, 0), 0.58, 0.055, LIMESTONE, sides=8, smooth=False)
     m.span((-0.36, 0.36), (0.35, 0.62), (0.5, 0.6), BRASS)
     # The deer, body rising to the east (+x): hind legs on the rock, front legs tucked.
-    body = [(-0.45, 1.5), (-0.1, 1.65), (0.28, 1.85)]
-    for (x, y), r in zip(body, (0.25, 0.25, 0.27)):
-        m.ball((x, y, 0.0), r, bronze, squash=(1.25, 1.0, 0.85), detail=10)
+    m.tilted(26, (-0.08, 1.68, 0),
+             lambda: m.ball((-0.08, 1.68, 0), 0.29, bronze, squash=(2.32, 1, 0.86), detail=12), axis="z")
+    m.ball((0.34, 1.86, 0), 0.255, bronze, detail=8)
     m.rod((0.4, 1.95, 0.0), (0.72, 2.45, 0.0), 0.13, bronze, sides=8)
-    m.ball((0.78, 2.52, 0.0), 0.15, bronze, squash=(1.2, 0.95, 0.85), detail=8)
+    m.ball((0.78, 2.52, 0.0), 0.184, bronze, squash=(1.2, 0.95, 0.85), detail=10)
+    m.ball((1.061, 2.43, 0), 0.066, "382333", detail=6)
     m.rod((0.82, 2.5, 0.0), (1.08, 2.42, 0.0), 0.075, high, sides=6)
     for side in (-1, 1):
         z = side * 0.13
@@ -915,13 +1097,41 @@ def cloud_deer() -> list:
         m.rod((0.72, 2.62, side * 0.06), (0.6, 2.95, side * 0.22), 0.03, GOLD, sides=5)
         m.rod((0.6, 2.95, side * 0.22), (0.74, 3.22, side * 0.3), 0.022, GOLD, sides=4)
         m.rod((0.63, 2.86, side * 0.18), (0.86, 2.98, side * 0.26), 0.02, GOLD, sides=4)
+        m.tilted(-35, (0.59, 2.635, z), lambda: m.ball(
+            (0.59, 2.635, z), 0.084, high, squash=(1.83, 0.94, 0.67), detail=6), axis="z")
+        m.ball((0.775, 1.62, z), 0.067, bronze, detail=6)
+        m.ball((-0.706, 1.1, z), 0.085, bronze, detail=6)
+        m.ball((0.86, 2.55, 0.138*side), 0.046, "271729", detail=6)
+        m.ball((0.88, 2.57, 0.171*side), 0.015, WHITE, detail=4)
+        m.ball((-0.46, 1.45, z), 0.176, bronze, squash=(1, 1.24, 0.8), detail=7)
+        m.ball((0.62, 1.34, z), 0.065, "392739", detail=5)
         # The wings: five long feathers each, fanned up and back.
         for k in range(5):
             f = k / 4.0
-            root = (0.2 - 0.12 * k, 1.95, side * 0.14)
-            tip = (0.1 - 1.15 * f, 3.3 - 1.0 * f, side * (0.95 + 0.35 * math.sin(math.pi * f)))
-            m.rod(root, tip, 0.095 - 0.008 * k, GOLD if k % 2 == 0 else BRASS, sides=4)
-    m.rod((-0.68, 1.6, 0.0), (-0.88, 1.8, 0.0), 0.07, high, sides=5)
+            root = at(0.24-0.116*k, 1.87-0.06*k, side*0.1)
+            tip = at(0.17-1.22*f, 3.32-0.9*f, side*(1.13+0.17*math.sin(math.pi*f)-0.22*f))
+            # Three cross sections taper to a swept tip. Smooth the sides as one gilded feather.
+            axis = (tip-root).normalized()
+            broad = axis.cross(at(0, 1, -side)).normalized()
+            thin = axis.cross(broad)
+            bm = bmesh.new()
+            end = bm.verts.new(root)
+            prev = None
+            for t, radius in ((0.23, 0.135), (0.59, 0.19), (0.83, 0.114)):
+                centre = root.lerp(tip, t)+at(-0.08, -0.09, side*0.09)*math.sin(math.pi*t)
+                ring = [bm.verts.new(centre+radius*offset) for offset in (broad, thin*0.42, -broad, -thin*0.42)]
+                for j in range(4):
+                    if prev is None:
+                        bm.faces.new((end, ring[j-1], ring[j]))
+                    else:
+                        bm.faces.new((prev[j-1], prev[j], ring[j], ring[j-1]))
+                prev = ring
+            end = bm.verts.new(tip)
+            for j in range(4):
+                bm.faces.new((end, ring[j-1], ring[j]))
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            m.add(bm, ("ffdf55", "f9b52b", "ffd452", "f6ac29", "ffce47")[k], smooth=True)
+    m.rod((-0.54, 1.51, 0.0), (-0.81, 1.69, 0.0), 0.07, high, sides=5)
     return [m.finish()]
 
 
