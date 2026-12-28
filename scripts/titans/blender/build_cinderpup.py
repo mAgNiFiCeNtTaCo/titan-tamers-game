@@ -5,16 +5,14 @@ Run from the repo root:
       --out assets/titans/cinderpup.glb --blend-dir <scratch folder>
 The shared steps are in titan_kit.py; the recipe is docs/titan-bar.md.
 
-From the card: a chubby, bouncy orange puppy with a big round head, big shiny brown eyes, a small
-dark nose and an open happy smile; floppy ears folding over at the crown's corners, deep red, their ends
-burning; a plump body on short sturdy legs; a lighter muzzle, bib and belly, deeper red paws with round toes; a
-tail that runs on into a bushy flame, carried up over its back. About 0.74 m to the top of its ears (0.79 m to the tail's
-tip), 1.1 m from nose to flame
-(Blazehound, its next stage, is 1.42 m tall); front faces -Y.
+The card shows a bouncy orange puppy with round cheeks, shiny amber eyes, two gold brow spots,
+a little triangular nose and an open, double-curved smile. Deep red ears fold over at the crown,
+ending in fire. A golden bib breaks up the orange coat above the little red paws. The bushy tail
+sweeps back into a hook of flame. About 0.77 m to the ears and 0.80 m to the tail tip, 1.15 m
+from nose to flame (Blazehound, its next stage, is 1.42 m tall). Front faces -Y.
 
-Its fire is one skin per ear and one for the tail (flame_mass: licks fused into one body, painted by how far
-up its lick each point is), and climbs into the coat as painted tongues (tongue) with a baked glow; a
-faint glow in all of its fur keeps it orange at night.
+Each fire has one continuous surface. Painted tongues and sparks on the flaps blend into
+the raised flames at the ear tips. A fainter glow keeps the fur warm at night.
 
 Moves with weight, sampled on every frame, paws held where they stand: `idle` (4 s: breathing, the tail
 wagging, a sniff, a curious head tilt with the floppy ears swinging after it, a glad little bounce), `attack`
@@ -37,40 +35,39 @@ import titan_kit as k  # noqa: E402  (found next to this script)
 
 TITAN_ID = "cinderpup"
 PALETTE = {  # name: (linear colour, roughness, metallic, emission)
-    "M_Iris": ((0.32, 0.10, 0.018), 0.5, 0.0, 0.0),
-    "M_Pupil": ((0.025, 0.008, 0.004), 0.5, 0.0, 0.0),
-    "M_Dark": ((0.035, 0.012, 0.006), 0.6, 0.0, 0.0),
-    "M_Nose": ((0.05, 0.016, 0.01), 0.3, 0.0, 0.0),
-    "M_Mouth": ((0.275, 0.032, 0.024), 0.7, 0.0, 0.0),
-    "M_Tongue": ((0.85, 0.22, 0.2), 0.6, 0.0, 0.0),
+    "M_Iris": ((0.49, 0.115, 0.004), 0.7, 0.0, 0.0),
+    "M_Pupil": ((0.079, 0.01, 0.002), 0.7, 0.0, 0.0),
+    k.EYE_MATERIAL: ((1.0, 1.0, 1.0), 0.85, 0.0, 0.0),
+    "M_Dark": ((0.009, 0.001, 0.002), 0.8, 0.0, 0.0),
+    "M_Nose": ((1.0, 1.0, 1.0), 0.51, 0.0, 0.0),
+    "M_Mouth": ((1.0, 1.0, 1.0), 0.85, 0.0, 0.0),
 }
-FUR = Vector((0.49, 0.08, 0.006))  # deeper than the card: the game's light and grade lift it back to its orange-red
-FUR_BACK = Vector((0.31, 0.025, 0.004))
-FUR_LOW = Vector((0.62, 0.155, 0.012))  # gold-orange low on its sides, towards the belly
-EAR = Vector((0.27, 0.014, 0.004))  # the flaps a darker orange-red, so they read apart from the head
-EAR_IN = Vector((0.24, 0.013, 0.004))
-SOCK = Vector((0.3, 0.022, 0.005))
-EMBER = Vector((0.68, 0.105, 0.005))
-GLOW = (1.0, 0.34, 0.03)  # the fire's own light in the coat
-WARMTH = (0.2, 0.034, 0.001)  # the ember in all of it: at night it stays orange, never brown
-CREAM = (0.86, 0.33, 0.045)
-BLUSH = (0.82, 0.07, 0.02)
-BROW = (0.95, 0.4, 0.05)
-EYE_WHITE = (0.92, 0.86, 0.78)
-EYE_WAY = (0.51, -1.0, 0.16)  # from the middle of the head
-EYE_SIZE = (0.063, 0.074)
+FUR = Vector((0.345, 0.019, 0.0))
+FUR_LIGHT = Vector((0.48, 0.069, 0.0))
+FUR_LOW = Vector((0.18, 0.0002, 0.002))
+EAR = Vector((0.121, 0.0004, 0.002))
+EAR_IN = Vector((0.09, 0.001, 0.003))
+SOCK = Vector((0.209, 0.006, 0.002))
+EMBER = Vector((0.59, 0.041, 0.0))
+GLOW = (1.0, 0.23, 0.002)
+WARMTH = (0.161, 0.003, 0.0)
+CREAM = (0.52, 0.113, 0.0)
+BLUSH = (0.63, 0.022, 0.001)
+BROW = (0.83, 0.272, 0.0)
+EYE_WAY = (0.48, -1.0, 0.107)
+EYE_SIZE = (0.046, 0.049)
 
 HEAD = Vector((0.0, -0.20, 0.50))
-MUZZLE = Vector((0.0, -0.414, 0.432))
+MUZZLE = Vector((0.0, -0.40, 0.458))
 FRONT = [(0.10, -0.11, 0.25), (0.105, -0.086, 0.145), (0.10, -0.13, 0.055), (0.10, -0.20, 0.02)]  # shoulder, elbow, wrist, toe (+X)
 HIND = [(0.105, 0.17, 0.25), (0.115, 0.222, 0.145), (0.105, 0.215, 0.06), (0.105, 0.15, 0.02)]  # hip, knee, hock, toe
-TAIL = [((0.0, 0.25, 0.325), 0.05), ((0.0, 0.325, 0.34), 0.05), ((0.0, 0.378, 0.395), 0.038), ((0.0, 0.4, 0.458), 0.024)]
-EAR_PATH = [(0.142, -0.15, 0.648), (0.21, -0.158, 0.688), (0.278, -0.156, 0.662),
-            (0.325, -0.148, 0.59), (0.345, -0.136, 0.52), (0.342, -0.124, 0.468)]  # the crown's corner, over the fold, down the flap
-EAR_RADII = [(0.066, 0.064, 0.05), (0.056, 0.078, 0.046), (0.046, 0.096, 0.066),
-             (0.037, 0.104, 0.09), (0.035, 0.096, 0.076), (0.026, 0.06, 0.036)]
-EAR_YAW = -34.0  # degrees the flap's broad side turns to the front, so it reads as a flap from there too
-TRI_BUDGET_BODY = 14150
+TAIL = [((0.0, 0.25, 0.325), 0.05), ((0.0, 0.325, 0.34), 0.05), ((0.0, 0.378, 0.395), 0.046), ((0.0, 0.4, 0.458), 0.034)]
+EAR_PATH = [(0.142, -0.15, 0.648), (0.205, -0.165, 0.696), (0.278, -0.18, 0.671),
+            (0.331, -0.18, 0.595), (0.345, -0.168, 0.523), (0.342, -0.124, 0.468)]
+EAR_RADII = [(0.058, 0.059, 0.055), (0.062, 0.078, 0.062), (0.05, 0.089, 0.082),
+             (0.04, 0.086, 0.092), (0.038, 0.096, 0.081), (0.036, 0.076, 0.048)]
+EAR_YAW = -52.0  # broad face of the ear visible from the front and the side
+TRI_BUDGET_BODY = 13800
 VOXEL = 0.006
 RELAX = 12
 
@@ -82,8 +79,8 @@ def sx(p, s: int) -> Vector:
 # ---- 1. the soft body ------------------------------------------------------------------------
 def body_blobs() -> list:
     """As on the card: a big ball of a head with chubby cheeks on a plump pear of a body, broad floppy ears that fold
-    over at the crown's corners, short legs with a haunch and a shoulder on big round paws. No sculpted tufts: at this
-    size they read as torn skin; the coat's tufts are painted. The toes are pressed in after the smoothing (carve)."""
+    over at the crown's corners, short legs with a haunch and a shoulder on big round paws. The toe clefts are
+    pressed in after smoothing (carve)."""
     def mirror(blobs, sign):
         return [(tuple(sx(c, sign)), half, (rx, ry * sign, rz * sign)) for c, half, (rx, ry, rz) in
                 ((b[0], b[1], b[2] if len(b) > 2 else (0, 0, 0)) for b in blobs)]
@@ -93,14 +90,14 @@ def body_blobs() -> list:
     blobs += k.labelled("Rump", [((0, 0.15, 0.284), (0.176, 0.142, 0.158))])
     blobs += k.labelled("Neck", [((0, -0.14, 0.385), (0.1, 0.098, 0.092))])
     blobs += k.labelled("Head", [
-        ((0, -0.198, 0.524), (0.226, 0.208, 0.214)),
+        ((0, -0.198, 0.524), (0.233, 0.212, 0.219)),
         ((0, -0.302, 0.548), (0.158, 0.09, 0.115)),  # the brow over the eyes
     ])
-    blobs += k.labelled("Muzzle", [(tuple(MUZZLE), (0.098, 0.084, 0.06))])
-    blobs += k.labelled("Jaw", [((0, -0.386, 0.377), (0.092, 0.084, 0.055))])
+    blobs += k.labelled("Muzzle", [(tuple(MUZZLE), (0.109, 0.074, 0.068))])
+    blobs += k.labelled("Jaw", [((0, -0.369, 0.396), (0.124, 0.093, 0.079))])
     for s in (1, -1):
         side = k.side(s)
-        blobs += k.labelled(f"{side} cheek", mirror([((0.126, -0.3, 0.432), (0.112, 0.098, 0.094), (0, -9, 0))], s), "Cheeks")
+        blobs += k.labelled(f"{side} cheek", mirror([((0.108, -0.278, 0.449), (0.129, 0.123, 0.121), (0, -9, 0))], s), "Cheeks")
 
         # Out from the crown's corner, over, and down clear of the head.
         ear = [(p, r, (tilt, turn, EAR_YAW)) for p, r, tilt, turn in
@@ -169,13 +166,18 @@ def sculpt():
 
 # ---- 2. paint --------------------------------------------------------------------------------
 def base_colour(co: Vector, n: Vector) -> tuple:
-    c = FUR.lerp(FUR_BACK, k.smoothstep(0.1, 0.9, n.z) * k.smoothstep(0.3, 0.42, co.z) * k.smoothstep(-0.25, -0.05, co.y) * 0.9)
-    c = c.lerp(FUR_LOW, k.smoothstep(0.27, 0.17, co.z) * k.smoothstep(0.25, -0.3, n.z) * k.smoothstep(0.1, 0.16, co.z) * 0.8)
+    # A pool of orange across the forehead, with a deeper red arc under each cheek.
+    x, y, z = abs(co.x), co.y, co.z
+    head = k.smoothstep(0.32, 0.455, z) * k.smoothstep(0.04, -0.14, y)
+    face = k.smoothstep(-0.24, -0.41, y) * k.smoothstep(0.235, 0.075, x)
+    gold = k.smoothstep(0.13, 0.92, n.z) * 0.64 + face * k.smoothstep(0.36, 0.56, z)
+    low = k.smoothstep(0.26, 0.12, z) + head * k.smoothstep(0.555, 0.35, z) * (1 - 0.68 * face)
+    c = FUR.lerp(FUR_LIGHT, min(1.0, gold)).lerp(FUR_LOW, min(1.0, low))
     p = Vector((abs(co.x), co.y, co.z))
     near = min((p - Vector(e)).length for e in EAR_PATH[2:])  # the hanging flap, not where it joins the crown
-    ear = k.smoothstep(0.139, 0.09, near) * k.smoothstep(0.205, 0.25, abs(co.x)) * k.smoothstep(0.3, 0.36, co.z)
+    ear = k.smoothstep(0.139, 0.09, near) * k.smoothstep(0.172, 0.232, abs(co.x)) * k.smoothstep(0.3, 0.36, co.z)
     inner = k.smoothstep(0.0, -0.6, n.x * (1 if co.x > 0 else -1)) * k.smoothstep(0.24, 0.285, abs(co.x))  # the side facing the head, in its shade; not the fold by the cheek
-    c = c.lerp(EAR, ear).lerp(EAR_IN, ear * inner)
+    c = c.lerp(EAR.lerp(FUR, k.smoothstep(0.64, 0.78, z)), ear).lerp(EAR_IN, ear * inner)
     c = c.lerp(SOCK, k.smoothstep(0.15, 0.05, co.z) * 0.8)  # the paws a deeper red
     return tuple(c)
 
@@ -183,18 +185,15 @@ def base_colour(co: Vector, n: Vector) -> tuple:
 def fire(co: Vector) -> tuple:
     """How near a flame's root is, on the ears and on the tail: 1 at the tip, 0 where the fire in the fur ends."""
     p = Vector((abs(co.x), co.y, co.z))
-    return (k.smoothstep(0.2, 0.03, (p - Vector((0.338, -0.12, 0.4))).length) * k.smoothstep(0.255, 0.285, p.x),
+    return (k.smoothstep(0.2, 0.03, (p - Vector((0.345, -0.164, 0.434))).length) * k.smoothstep(0.255, 0.285, p.x),
             k.smoothstep(0.3, 0.05, (p - Vector(TAIL[-1][0]) - Vector((0, 0.01, 0.02))).length) * k.smoothstep(0.24, 0.36, p.y))
 
 
 def masks(co: Vector, n: Vector) -> tuple:
-    """R: the lighter parts (muzzle, belly; the chest's is painted per pixel in shade()). G, B: the fire in the fur of the
-    ears and of the tail."""
-    d = math.hypot(co.x / 0.12, (co.z - MUZZLE.z + 0.012) / 0.078) + 2.0 * k.smoothstep(-0.29, -0.23, co.y)  # an oval seen from the front
-    face = min(1.0, max(0.0, 0.5 + (1.0 - d) * 3.0)) * k.smoothstep(0.15, -0.2, n.y)
+    """The belly and the fire at the ear and tail tips. The muzzle and bib are painted in shade()."""
     belly = k.smoothstep(0.25, 0.185, co.z) * k.smoothstep(0.172, 0.12, abs(co.x)) * k.smoothstep(0.19, 0.10, co.y) * \
         k.smoothstep(-0.16, -0.08, co.y) * k.smoothstep(0.1, 0.14, co.z)  # never down onto the paws
-    return (max(face, belly), *fire(co))
+    return (belly, *fire(co))
 
 
 def strokes(sh: k.Shader, weight, length: float, width: float, amount: float) -> None:
@@ -259,61 +258,63 @@ def burning_ears(sh: k.Shader) -> None:
     turn = math.radians(EAR_YAW)
     broad, face = Vector((-math.sin(turn), math.cos(turn), 0.0)), Vector((math.cos(turn), math.sin(turn), 0.0))
     end = Vector(EAR_PATH[-1]) + Vector((0, 0, -0.02))
-    tongues = [(-0.066, 0.115, 0.062, 0.5), (-0.022, 0.18, 0.074, -0.5), (0.03, 0.135, 0.068, 0.6), (0.068, 0.2, 0.066, -0.55)]  # along the flap, length, width, lean
+    tongues = [(-0.066, 0.143, 0.062, 0.5), (-0.022, 0.20, 0.074, -0.5), (0.03, 0.154, 0.068, 0.6), (0.068, 0.179, 0.066, -0.55)]  # along the flap, length, width, lean
+    outer = sh.ramp(sh.math("ABSOLUTE", sh.comp(0)), 0.235, 0.266)
     for s in (1, -1):
+        # The broad face bends forward of the ear tip. Carry the golden sparks across
+        # that curve without projecting the paint onto the cheek underneath.
+        for w, z, r, h, tilt in [(-0.045, 0.585, 0.01, 0.022, -23),
+                                  (0.019, 0.627, 0.009, 0.018, -32),
+                                  (0.054, 0.562, 0.012, 0.03, 21)]:
+            at = Vector((0.326, -0.19, z)) + broad * w
+            spark = sh.oval(sx(at, s), sx(face, s), (r, h), turn=s * tilt, soft=0.22, bend=0.38 * s)
+            spark = sh.math("MULTIPLY", spark, outer)
+            sh.tint(spark, (0.64, 0.065, 0.001))
+            sh.add_glow(spark, (0.74, 0.072, 0.001))
         for out in (1, -1):
+            base = end + face * (0.046 if out > 0 else -0.02)
             for w, length, width, lean in tongues:
-                mask = tongue(sh, sx(end + broad * w, s), (0.0, 0.0, 1.0), sx(face * out, s), length, width, lean * out * s, soft=0.65)
-                sh.tint(mask, FLAME_ORANGE, 0.95)
+                mask = tongue(sh, sx(base + broad * w, s), (0, 0, 1), sx(face * out, s),
+                              length, width, lean * out * s, soft=0.36)
+                sh.tint(mask, (0.58, 0.038, 0.0), 0.9)
                 sh.add_glow(sh.math("MULTIPLY", mask, 0.65), GLOW)
 
 
-# Tufts of the coat, drawn as a few crisp pointed strokes where a puppy is fluffy (cheeks, nape, haunches, crown): (its root, the way it points, the way it
-# faces, length, width, lean), +X side; one on the middle line stands once.
-TUFTS = [
-    ((0.205, -0.262, 0.475), (0.1, 0.6, -1.0), (1.0, -0.35, -0.1), 0.085, 0.042, 0.4),  # cheeks
-    ((0.215, -0.21, 0.5), (0.1, 0.6, -1.0), (1.0, -0.2, -0.1), 0.07, 0.036, 0.4),
-    ((0.172, 0.215, 0.27), (0.0, 0.55, -1.0), (1.0, 0.3, 0.0), 0.1, 0.066, 0.35),  # haunches
-    ((0.175, 0.145, 0.25), (0.0, 0.55, -1.0), (1.0, 0.1, 0.0), 0.08, 0.056, 0.35),
-    ((0.0, 0.0, 0.52), (0.0, 0.35, -1.0), (0.0, 1.0, 0.25), 0.11, 0.075, 0.0),  # the nape's ruff
-    ((0.066, -0.012, 0.515), (0.12, 0.3, -1.0), (0.35, 1.0, 0.2), 0.09, 0.066, 0.25),
-    ((0.126, -0.045, 0.5), (0.2, 0.25, -1.0), (0.75, 0.8, 0.1), 0.07, 0.056, 0.3),
-    ((0.0, -0.29, 0.69), (0.0, -1.0, -0.4), (0.0, -0.5, 1.0), 0.07, 0.034, 0.0),  # the crown, over the brow
-    ((0.034, -0.275, 0.695), (0.25, -1.0, -0.4), (0.1, -0.5, 1.0), 0.05, 0.028, 0.3),
-]
-BIB = [(-0.066, 0.1, 0.075, 0.25), (-0.024, 0.125, 0.078, 0.1), (0.024, 0.125, 0.078, -0.1), (0.066, 0.1, 0.075, -0.25)]  # across, length, width, lean
-
-
 def shade(sh: k.Shader) -> None:
-    sh.region(0, CREAM, width=0.45)
-    sh.tint(sh.oval((0.0, -0.23, 0.3), (0.0, -1.0, 0.1), (0.108, 0.095), soft=0.35), CREAM, 0.92)  # a fluffy bib, its lower edge in tufts
-    for x, length, width, lean in BIB:
-        sh.tint(tongue(sh, (x, -0.235, 0.255), (0.0, 0.1, -1.0), (0.0, -1.0, 0.0), length, width, lean, soft=0.2), CREAM, 0.92)
+    sh.region(0, CREAM, width=0.55)
+    bib = sh.oval((0, -0.23, 0.255), (0, -1, 0.1), (0.096, 0.103), soft=0.22)
+    bib = sh.math("MULTIPLY", bib, sh.ramp(sh.comp(1), -0.31, -0.26))
+    sh.tint(bib, CREAM)
+    sh.add_glow(bib, (0.50, 0.087, 0.0))
+    muzzle = sh.oval((0, -0.45, 0.453), (0, -1, 0.14), (0.129, 0.094), soft=0.95)
+    sh.tint(muzzle, (0.58, 0.066, 0.0), 0.8)
     # Soft broad strokes down the coat, and a calm clean face.
     face = sh.oval((0.0, -0.4, 0.5), (0.0, -1.0, 0.15), (0.26, 0.24), soft=0.6)
-    strokes(sh, sh.math("SUBTRACT", 1.0, sh.math("MULTIPLY", face, 0.7)), length=0.09, width=0.034, amount=0.008)
-    for root, way, out, length, width, lean in TUFTS:
-        for s in ((1, -1) if root[0] else (1,)):
-            for up, colour, much in ((0.0, SOCK, 0.4), (0.014, FUR_LOW, 0.62)):  # its shade, and the tuft a little above it
-                at = Vector(root) - Vector(way).normalized() * up
-                sh.tint(tongue(sh, sx(at, s), sx(way, s), sx(out, s), length, width, lean * s, soft=0.25), colour, much)
+    strokes(sh, sh.math("SUBTRACT", 1.0, sh.math("MULTIPLY", face, 0.7)), length=0.09, width=0.034, amount=0.017)
     sh.tint(sh.ramp(sh.masks[2], 0.0, 0.7), EMBER, 0.95)  # the tail warms to an ember, bit by bit
     sh.add_glow(sh.math("MULTIPLY", sh.ramp(sh.masks[2], 0.2, 1.0), 0.06), GLOW)
     for at, out, size in (((0.2, -0.06, 0.4), (1.0, 0.15, 0.1), (0.15, 0.17)), ((0.0, 0.27, 0.36), (0.0, 1.0, 0.7), (0.13, 0.11))):
         for s in ((1, -1) if at[0] else (1,)):  # firelight on the cheeks and shoulders beside its ears, and on its rump
             sh.add_glow(sh.math("MULTIPLY", sh.oval(sx(at, s), sx(out, s), size, soft=1.0), 0.13), GLOW)
     ember = sh.ramp(sh.masks[1], 0.12, 0.8)
-    sh.tint(ember, EMBER, 0.95)  # the flap's end, where its flames take over
+    sh.tint(ember, EMBER, 0.91)  # the flap's end, where its flames take over
     sh.add_glow(sh.math("MULTIPLY", ember, 0.06), GLOW)
     burning_ears(sh)
     sh.add_glow(1.0, WARMTH)
+    # A gold rim along the bridge, just above the nose.
+    sh.tint(sh.oval((0, -0.47, 0.506), (0, -1, 0.24), (0.0045, 0.055),
+                    turn=85, bend=2.2, soft=0.32), BROW, 0.92)
     for s in (1, -1):
-        sh.tint(sh.oval(sx((0.13, -0.37, 0.435), s), (0.55 * s, -1.0, 0.05), (0.034, 0.024), soft=0.9), BLUSH, 0.5)  # cheeks
-        sh.tint(sh.oval(sx((0.085, -0.36, 0.64), s), (0.35 * s, -1.0, 0.6), (0.021, 0.013), turn=-14 * s, soft=0.45), BROW, 0.9)  # the card's brow spots
+        # Bright toe caps catch the fire above the red soles.
+        for x, y, _ in (FRONT[2], HIND[2]):
+            cap = sh.oval(sx((x, y - 0.08, 0.069), s), (s * 0.2, -1, 0.5), (0.067, 0.044), soft=0.88)
+            sh.tint(sh.math("MULTIPLY", cap, sh.ramp(sh.comp(2), 0.115, 0.08)), FUR, 0.67)
+        sh.tint(sh.oval(sx((0.137, -0.37, 0.447), s), (0.55 * s, -1.0, 0.05), (0.061, 0.04), soft=0.9), BLUSH, 0.5)  # cheeks
+        sh.tint(sh.oval(sx((0.078, -0.36, 0.602), s), (0.35 * s, -1.0, 0.6), (0.029, 0.017), turn=20 * s, soft=0.18), BROW, 0.9)  # the card's brow spots
         for x, y, _ in (FRONT[2], HIND[2]):  # the lines between its toes (low only: the hind ones' would show on the chest)
             for i in (-1, 1):
-                line = sh.oval(sx((x + i * 0.0215, y - 0.1, 0.038), s), (0.1 * i * s, -1.0, 0.45), (0.0042, 0.024), soft=0.7)
-                sh.tint(sh.math("MULTIPLY", line, sh.ramp(sh.comp(2), 0.085, 0.07)), EAR_IN, 0.85)
+                line = sh.oval(sx((x + i * 0.0215, y - 0.1, 0.038), s), (0.1 * i * s, -1.0, 0.45), (0.005, 0.026), soft=0.55)
+                sh.tint(sh.math("MULTIPLY", line, sh.ramp(sh.comp(2), 0.085, 0.07)), (0.052, 0.0005, 0.001), 0.93)
 
 
 def eye_at(body, s: int) -> tuple:
@@ -322,14 +323,17 @@ def eye_at(body, s: int) -> tuple:
     return loc, nrm, (Vector((0, 0, 1)) - nrm * nrm.z).normalized()
 
 
-def eye_socket(body, s: int, depth: float = 0.011) -> None:
+def eye_socket(body, s: int, depth: float = 0.008) -> None:
     """Sets an eye into the face: a shallow hollow with soft walls round it, so from the side it is not a disc stuck on."""
     loc, nrm, up = eye_at(body, s)
+    # Give both eyes a gentle forward tilt even at the steep upper edge of the muzzle.
+    forward = Vector((0.39 * s, -1, 0.055)).normalized()
     across = up.cross(nrm)
     for v in body.data.vertices:
         rel = v.co - loc
         if abs(rel.dot(nrm)) < 0.07:
-            v.co -= nrm * (depth * k.smoothstep(1.5, 1.05, math.hypot(rel.dot(across) / EYE_SIZE[0], rel.dot(up) / EYE_SIZE[1])))
+            radius = math.hypot(rel.dot(across) / EYE_SIZE[0], rel.dot(up) / EYE_SIZE[1])
+            v.co -= forward * ((depth + rel.dot(forward)) * k.smoothstep(1.64, 0.98, radius))
     body.data.update()
 
 
@@ -355,64 +359,103 @@ def shut_eye(bvh, body, mats: dict, s: int):
 def build_face(body, mats: dict) -> dict:
     """Big shiny eyes, the nose, the open smile with a tongue, by the bone each rides (face_bones)."""
     bvh = k.body_bvh(body)
-    eyes, parts, mouth_parts = {}, [], []
+    eyes, parts = {}, []
     for s in (1, -1):
-        eyes["eye.L" if s > 0 else "eye.R"] = k.cartoon_eye(bvh, HEAD, Vector((EYE_WAY[0] * s, *EYE_WAY[1:])), mats, s, size=EYE_SIZE, lid_width=0.006, white=EYE_WHITE,
-                               iris_share=(0.93, 0.95), look=(-0.03, 0.035))
+        eye = k.cartoon_eye(bvh, HEAD, sx(EYE_WAY, s), mats, s, size=EYE_SIZE, lid_width=0.007, segs=40)
+        # Honey-coloured reflected light pooling below the dark pupil.
+        loc, _, up = eye_at(body, s)
+        paint = eye[0].data.color_attributes[k.PART_PAINT].data
+        for v in eye[0].data.vertices:
+            c = Vector(paint[v.index].color[:3])
+            if c.x > 0.02:
+                light = k.smoothstep(0.003, -0.043, (v.co - loc).dot(up))
+                paint[v.index].color = (*c.lerp(Vector((1, 0.69 * light, 0.001)), 0.77 * light), 1)
+        eyes["eye.L" if s > 0 else "eye.R"] = eye
         eyes["shut.L" if s > 0 else "shut.R"] = [shut_eye(bvh, body, mats, s)]
-    loc, nrm = k.surface(bvh, MUZZLE, Vector((0, -1.0, 0.39)))
-    nose = k.ellipsoid(loc + nrm * 0.002, Vector((0.038, 0.027, 0.025)), (20, 10))
+    loc, nrm = k.surface(bvh, MUZZLE, Vector((0, -1.0, 0.29)))
+    nose = k.ellipsoid(loc + nrm * 0.002, Vector((0.035, 0.022, 0.021)), (26, 14))
     for v in nose.verts:  # broad across the bridge, a rounded point at the bottom
-        v.co.x *= 1.0 + 0.35 * (v.co.z - loc.z) / 0.025
-    parts.append(k.part("Nose", nose, mats["M_Nose"], smooth=True, label="Nose"))
+        v.co.x *= 1.0 + 0.39 * (v.co.z - loc.z) / 0.021
+    # A single painted warm highlight across the rounded bridge.
+    shine = {}
+    for v in nose.verts:
+        x, y, z = v.co - loc
+        light = k.smoothstep(1.2, 0.45, math.hypot((x - 0.007) / 0.022, (z - 0.01 - 0.15 * x) / 0.006))
+        shine[v] = tuple(Vector((0.166, 0.064, 0.026)).lerp(Vector((0.65, 0.29, 0.1)), light))
+    parts.append(k.part("Nose", nose, mats["M_Nose"], colours=shine, smooth=True, label="Nose"))
 
-    # Use a common projection for the lip, opening and tongue so their edges meet on the round jaw.
+    mouth_parts = smile(bvh, mats)
+    return {**eyes, "head": parts, "mouth": mouth_parts}
+
+
+def smile(bvh, mats: dict) -> list:
+    """Project the lip, opening and tongue onto the same round jaw, all riding the mouth bone."""
+    mouth_parts = []
+
     def skin(x, z, lift):
         hit, _ = k.surface(bvh, (x, -0.34, z), (0, -1, 0))
         return hit + Vector((0, -lift, 0))
 
-    def lip(t):
-        return 0.408 + 0.004 * t * t + 0.009 * t ** 4
+    # Two upturned lobes meet just under the nose. The opening occupies only
+    # the middle of the smile, so the mouth can open wide without losing the dimples.
+    def lip(x):
+        return 0.433 - 0.016 * math.sin(math.pi * abs(x) / 0.076)
 
-    m = {"label": "Mouth", "smooth": True}
-    mouth = k.ellipsoid(Vector(), Vector((1, 1, 1)), (40, 14))
-    inside = {}
-    for v in mouth.verts:
-        x, y, z = v.co
-        deep = k.smoothstep(1.0, 0.35, math.hypot(x, z + 0.25))  # dark in its middle, redder towards its rim
-        inside[v] = tuple(Vector((1.0, 1.0, 1.0)).lerp(Vector((0.24, 0.19, 0.22)), deep))
-        round_ = abs(x) ** 2.6 * (1 if x > 0 else -1)  # its corners a little more pointed than an oval's
-        v.co = skin((0.7 * x + 0.3 * round_) * 0.062, lip(x) + z * (0.002 if z > 0 else 0.05), 0.0005 - y * 0.005)
-    mouth_parts.append(k.part("Mouth", mouth, mats["M_Mouth"], colours=inside, **m))
-    tongue_mesh = k.ellipsoid(Vector(), Vector((0.033, 0.007, 0.013)), (16, 7))
-    for v in tongue_mesh.verts:
-        x, y, z = v.co
-        v.co = skin(x, 0.374 + z + 3 * x * x, 0.0035 - 0.6 * y)
-    mouth_parts.append(k.part("Tongue", tongue_mesh, mats["M_Tongue"], **m))
+    ink = k.material_colour(mats["M_Dark"])
+    throat, coral = (0.16, 0.008, 0.007), (0.74, 0.062, 0.045)
+    bm, colours, strips = bmesh.new(), {}, []
+    for i in range(33):
+        t = (i - 16) / 16
+        x = 0.042 * t
+        top = lip(x)
+        bottom = 0.414 - 0.04 * (1 - t * t) ** 0.58
+        rim = min(0.3, 0.006 / (top - bottom))
+        # Set the tongue height in metres so it forms one arc under the two lobes.
+        tongue_top = 0.4 - 0.021 * (t - 0.16) ** 2
+        edge = max(rim + 0.045, (tongue_top - bottom) / (top - bottom))
+        pink = coral if abs(t) < 0.75 else throat
+        rows = [(0, ink), (rim, ink), (rim + 0.025, pink), (edge, pink),
+                (edge + 0.04, throat), (1, throat)]
+        strip = []
+        for u, colour in rows + [(1, ink), (0, ink)]:
+            v = bm.verts.new(skin(x, bottom + u * (top - bottom), 0.003 if len(strip) < len(rows) else -0.008))
+            colours[v] = colour
+            strip.append(v)
+        strips.append(strip)
+    for a, b in zip(strips, strips[1:]):
+        for j in range(len(a)):
+            bm.faces.new((a[j - 1], a[j], b[j], b[j - 1]))
+    bm.faces.new(strips[0])
+    bm.faces.new(strips[-1][::-1])
+    mouth_parts.append(k.part("Mouth", bm, mats["M_Mouth"], colours=colours, label="Mouth",
+                              smooth=True, facing=Vector((0, -1, 0))))
     line, radii = [], []
-    for i in range(29):
-        t = 1.14 * (i / 14 - 1)
-        line.append(skin(0.061 * t, lip(t), 0.0042 - 0.0022 * (t / 1.14) ** 4))
-        radii.append(0.0046 * (1 - 0.95 * abs(t / 1.14) ** 4))
-    mouth_parts.append(k.part("Smile", k.tube(line, radii, 8), mats["M_Dark"], **m))
-    nose_line = [skin(0, lip(0) + i * 0.005, 0.004) for i in range(7)]
-    parts.append(k.part("NoseLine", k.tube(nose_line, 0.0035, 6), mats["M_Dark"], **m))
-    return {**eyes, "head": parts, "mouth": mouth_parts}
+    for i in range(-20, 21):
+        x = 0.076 * i / 20
+        line.append(skin(x, lip(x), 0.0047))
+        radii.append(0.0048 * (1 - 0.27 * (i / 20) ** 8))
+    mouth_parts.append(k.part("Smile", k.tube(line, radii, 7), mats["M_Dark"], label="Mouth", smooth=True))
+    for s in (1, -1):
+        dimple = [skin(s * x, z, 0.003) for x, z in [(0.071, 0.438), (0.076, 0.434), (0.08, 0.425)]]
+        mouth_parts.append(k.part(f"Dimple{s}", k.tube(dimple, [0.001, 0.0047, 0.001], 7),
+                                  mats["M_Dark"], smooth=True, label="Mouth"))
+    return mouth_parts
 
 
-FLAME_DEEP = Vector((0.5, 0.03, 0.002))  # between two licks
-FLAME_ORANGE = Vector((0.95, 0.25, 0.006))
-FLAME_YELLOW = Vector((1.0, 0.68, 0.075))
+FLAME_DEEP = Vector((0.44, 0.009, 0.0))  # between two licks
+FLAME_ORANGE = Vector((1.0, 0.151, 0.0))
+FLAME_YELLOW = Vector((1.0, 0.74, 0.022))
 FLAME_RIM = Vector((0.85, 0.105, 0.003))
 
 
 def flame_colour(t: float, notch: float, middle: float) -> tuple:
     """The fire's paint `t` of the way up a lick: the ember the fur ends in at its root, orange, then a bright yellow core up its `middle` inside
     a deep orange rim and tip; red-orange in the `notch` between two licks."""
-    c = EMBER.lerp(FLAME_ORANGE, k.smoothstep(-0.1, 0.1, t)).lerp(FLAME_YELLOW, k.smoothstep(0.0, 0.3, t) * k.smoothstep(0.1, 0.65, middle))
-    c = c.lerp(FLAME_ORANGE, 0.35 * k.smoothstep(0.7, 1.0, t))
-    c = c.lerp(FLAME_RIM, (1.0 - middle) * k.smoothstep(0.05, 0.25, t) * k.smoothstep(1.0, 0.65, t) * 0.85)
-    return tuple(c.lerp(FLAME_DEEP, notch * k.smoothstep(0.02, 0.2, t) * 0.8))
+    c = EMBER.lerp(FLAME_ORANGE, k.smoothstep(-0.15, 0.24, t))
+    heat = k.smoothstep(0.105, 0.76, t) * 0.81 + 0.66 * middle * k.smoothstep(0.025, 0.33, t)
+    c = c.lerp(FLAME_YELLOW, min(1.0, heat))
+    c = c.lerp(FLAME_RIM, (1.0 - middle) * k.smoothstep(0.86, 0.37, t) * 0.52)
+    return tuple(c.lerp(FLAME_DEEP, notch * k.smoothstep(0.02, 0.2, t) * 0.43))
 
 
 class Lick:
@@ -530,7 +573,7 @@ def sink_under(body, flames: dict) -> None:
         for fire in fires:
             hit, _, _, far = fire.ray_cast(v.co - v.normal * 0.016, v.normal, 0.032)
             if hit is not None:  # the fire's skin is up to 16 mm over the vertex, or up to 16 mm under it
-                moves[v.index] = max(moves.get(v.index, 0.0), min(0.021, 0.032 - far) * k.smoothstep(0.0, 0.004, far))
+                moves[v.index] = max(moves.get(v.index, 0.0), min(0.009, 0.52 * (0.032 - far)) * k.smoothstep(0.0, 0.004, far))
     for _ in range(2):  # and the skin round it goes along, or the triangle between a sunk point and one that stayed cuts through the fire
         wider = dict(moves)
         for edge in body.data.edges:
@@ -552,6 +595,7 @@ def build_flames() -> dict:
     broad = Vector((-math.sin(turn), math.cos(turn), 0.0))  # along the flap's width, to the back
     face = Vector((math.cos(turn), math.sin(turn), 0.0))  # out of its broad side
     end = Vector(EAR_PATH[-1])
+    # Sweep the front licks over the flap. Leave the back licks rooted at the hinge.
     licks = [  # root (width, up, out of its face); way (the same); rise; length, width, bend, wave: off the flap's rim, no two alike
         ((0.05, -0.012, 0.0), (0.95, 0.5, 0.16), (0.05, 1.0, 0.08), 0.155, 0.088, 0.7, 0.16),  # the big one, streaming out behind
         ((0.058, 0.016, 0.004), (0.55, 1.0, 0.14), (0.3, 1.0, 0.0), 0.17, 0.07, 0.35, -0.16),
@@ -566,23 +610,30 @@ def build_flames() -> dict:
         made = []
         for at, way, rise, length, width, bend, wave in licks:
             root, go, up = (sx(broad * p[0] + Vector((0, 0, p[1])) + face * p[2], s) for p in (at, way, rise))
-            made.append(Lick(sx(end, s) + root, go, length, width, rise=up, bend=bend, wave=wave * s, thick=0.46, face=sx(face, s)))
-        heart = (sx(end + Vector((0, 0, -0.016)), s), (0.042, 0.072, 0.034), EAR_YAW * s)
+            start = sx(end, s) + root
+            if at[2] > 0.01:
+                start += sx(face, s) * 0.046
+            made.append(Lick(start, go, length * 0.71, width * 1.14, rise=up,
+                             bend=bend, wave=wave * s, thick=0.46, face=sx(face, s)))
+        heart = (sx(end + face * 0.023 + Vector((0, 0, -0.014)), s), (0.067, 0.095, 0.044), EAR_YAW * s)
         out[f"fire.{side}"] = [flame_mass(f"EarFlame{side}", made, f"{k.side(s)} ear flame", 1600, heart)]
     root = Vector(TAIL[-1][0])
     plume = [  # off the tail's end and, smaller, from halfway down it; way; rise; length, width, bend, wave
-        ((0.006, 0.0, 0.0), (0.22, 1.0, 0.4), (-0.2, -0.2, 1), 0.29, 0.135, 0.5, 0.18),
+        ((0.006, 0.0, 0.0), (0.39, 1.0, 0.335), (0.0, -0.248, 1), 0.427, 0.184, 0.553, 0.115),
         ((0.024, -0.016, 0.0), (0.8, 0.8, 0.3), (-0.1, -0.1, 1), 0.15, 0.084, 0.7, 0.16),
-        ((-0.02, -0.006, 0.004), (-0.5, 0.9, 0.5), (0.0, 0.0, 1), 0.205, 0.1, 0.5, -0.16),
-        ((0.0, 0.0, -0.022), (0.15, 1, -0.15), (0, 0.2, 1), 0.2, 0.104, 0.75, -0.14),
-        ((0, -0.034, 0.012), (-0.1, 0.6, 1), (0, 0.1, 1), 0.13, 0.08, 0.3, 0.14),
+        ((-0.02, -0.006, 0.004), (-0.5, 0.9, 0.5), (0.0, 0.0, 1), 0.255, 0.12, 0.58, -0.14),
+        ((0.0, 0.0, -0.022), (0.15, 1, -0.15), (0, 0.2, 1), 0.291, 0.132, 0.49, -0.09),
+        ((0, -0.034, 0.012), (-0.1, 0.6, 1), (0, 0.1, 1), 0.196, 0.088, 0.35, 0.1),
         ((0.034, -0.026, -0.008), (0.6, 1.0, 0.45), (-0.3, 0.3, 1), 0.125, 0.07, 0.5, -0.12),
         ((-0.034, -0.028, -0.014), (-0.55, 1.0, 0.35), (0.3, 0.3, 1), 0.11, 0.066, 0.5, 0.12),
         ((0.004, -0.022, -0.036), (0.0, 1.0, -0.4), (0, 0.5, 1), 0.13, 0.076, 0.6, 0.1),
     ]
-    lift = Matrix.Rotation(math.radians(38), 3, "X")  # the plume is laid out lying back: this stands it up along the tail's end
-    made = [Lick(root + lift @ Vector(at), lift @ Vector(way), length, width, rise=rise, bend=bend, wave=wave, thick=0.5, face=(0.8, 0.6, 0) if abs(way[0]) < 0.3 else (0, -0.6, 1))
+    made = [Lick(root + Vector(at), way, length, width, rise=rise, bend=bend, wave=wave,
+                 thick=0.57, face=(0.8, 0.6, 0) if abs(way[0]) < 0.4 else (0, -0.6, 1))
             for at, way, rise, length, width, bend, wave in plume]
+    # The longest point hooks back over the plume at the very end.
+    for i, t in enumerate(made[0].t):
+        made[0].at[i].y -= 0.04 * k.smoothstep(0.77, 1, t)
     out["tail.3"] = [flame_mass("TailFlame", made, "Tail flame", 1800, (root + Vector((0, -0.006, -0.014)), (0.054, 0.052, 0.054), 0.0))]
     return out
 
@@ -777,7 +828,7 @@ def face_bones(body) -> list:
     for s, side in ((1, "L"), (-1, "R")):
         loc, _, up = eye_at(body, s)
         specs += [(f"{bone}.{side}", tuple(loc - up * 0.012), tuple(loc + up * 0.05), "head") for bone in ("eye", "shut")]
-    lip, _ = k.surface(k.body_bvh(body), (0, -0.34, 0.41), (0, -1, 0))
+    lip, _ = k.surface(k.body_bvh(body), (0, -0.34, 0.433), (0, -1, 0))
     return specs + [("mouth", tuple(lip), tuple(lip + Vector((0, 0.012, -0.06))), "head")]
 
 
@@ -892,8 +943,8 @@ def main() -> None:
         k.eye_rest(body, HEAD, Vector((EYE_WAY[0] * s, *EYE_WAY[1:])), (EYE_SIZE[0] * 1.12, EYE_SIZE[1] * 1.08), 0.65)
         eye_socket(body, s)
     k.paint_fields(body, base_colour, masks)
-    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.75, ao=0.22, top=0.08, keep_paint=True, rich=0.14)
-    k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size)
+    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.84, ao=0.38, top=0.06, keep_paint=True, rich=0.12)
+    k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size, strength=0.19)
     face = build_face(body, mats)
     rig = k.build_rig("Cinderpup", SPECS + face_bones(body))
     aim(rig, {f"{bone}.{side}": eye_at(body, s)[1] for bone in ("eye", "shut") for s, side in ((1, "L"), (-1, "R"))} | {"mouth": Vector((0, -1, 0))})
