@@ -4,8 +4,7 @@ as a GLB.
 Run from the repo root:
   blender -b --factory-startup --python-exit-code 1 -P scripts/titans/blender/build_rooktan.py -- \
       --out assets/titans/rooktan.glb --blend-dir <scratch folder>
-The shared steps are in titan_kit.py, the ladder titans' extra parts in ladder_kit.py; the recipe is
-docs/titan-bar.md.
+The shared steps are in titan_kit.py. The cut stones and moss are made here. See docs/titan-bar.md.
 
 From the card: a huge, hunched gorilla of stone. A warm orange-brown body under grey-tan stone plates
 with dark seams (big pec plates, plates down the belly, on the thighs and shins); great round boulders
@@ -24,38 +23,35 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import titan_kit as k  # noqa: E402  (found next to this script)
-import ladder_kit as lk  # noqa: E402
 
 TITAN_ID = "rooktan"
-PALETTE = {  # name: (linear colour, roughness, metallic, emission)
-    "M_Iris": ((0.32, 0.17, 0.05), 0.5, 0.0, 0.0),  # small dark amber eyes
-    "M_Pupil": ((0.015, 0.01, 0.008), 0.5, 0.0, 0.0),
-    "M_Glint": ((1.0, 0.95, 0.85), 0.3, 0.0, 0.4),
-    "M_Dark": ((0.03, 0.022, 0.018), 0.8, 0.0, 0.0),
-    "M_Stone": ((0.08, 0.078, 0.07), 0.9, 0.0, 0.0),  # the grey-tan plates
-    "M_Slab": ((0.165, 0.157, 0.136), 0.9, 0.0, 0.0),  # the lighter flat slabs: chest, belly, fists, legs, face
-    "M_Moss": ((0.03, 0.085, 0.006), 0.95, 0.0, 0.0),
-    "M_Lichen": ((0.6, 0.13, 0.006), 0.9, 0.0, 0.0),
+PALETTE = {  # linear colour, roughness, metallic, emission
+    "M_Iris": ((0.44, 0.135, 0.009), 0.45, 0.0, 0.0),
+    "M_Pupil": ((0.004, 0.001, 0.002), 0.6, 0.0, 0.0),
+    "M_Dark": ((0.006, 0.002, 0.004), 0.96, 0.0, 0.0),
+    "M_Stone": ((1, 1, 1), 0.88, 0.0, 0.0),
+    "M_Moss": ((1, 1, 1), 0.97, 0.0, 0.0),
+    "M_Lichen": ((1, 1, 1), 0.9, 0.0, 0.0),
 }
-FLESH = Vector((0.11, 0.035, 0.008))  # the warm orange-brown body between the plates (deeper than the card)
-FLESH_TOP = Vector((0.16, 0.055, 0.012))
-STONE = (0.075, 0.07, 0.06)
-STONE_LIGHT = (0.13, 0.125, 0.11)
-SEAM = (0.025, 0.012, 0.005)
-MOSS = (0.03, 0.085, 0.006)
-LICHEN = (0.6, 0.13, 0.006)
+# The cut stones run from a cool, dark foot to a sunlit ochre edge.
+INK = Vector((0.006, 0.002, 0.005))
+SAND = ((0.042, 0.029, 0.034), (0.336, 0.224, 0.094))
+FLINT = ((0.022, 0.018, 0.025), (0.149, 0.119, 0.077))
+RUST = ((0.039, 0.014, 0.011), (0.335, 0.091, 0.007))
+MOSS = ((0.004, 0.021, 0.006), (0.07, 0.116, 0.002))
 
-HEAD = Vector((0.0, -0.62, 1.95))
+HEAD = Vector((0, -0.62, 2.035))
 ARM = [(0.7, 0.02, 1.72), (0.84, 0.1, 1.22), (0.88, -0.08, 0.8), (0.9, -0.22, 0.42)]  # shoulder, elbow, wrist, knuckles
 LEG = [(0.32, 0.08, 0.8), (0.4, -0.06, 0.46), (0.4, 0.04, 0.14), (0.4, -0.3, 0.04)]  # hip, knee, ankle, toe
-FIST = (0.92, -0.22, 0.56)
-FOOT = (0.4, -0.1, 0.1)
-TRI_BUDGET_BODY = 7800
+FIST = (1.035, -0.26, 0.60)
+FOOT = (0.4, -0.09, 0.1)
+TRI_BUDGET_BODY = 9000
 VOXEL = 0.011
 RELAX = 14
 
@@ -66,150 +62,264 @@ def sx(p, s: int) -> Vector:
 
 # ---- 1. the soft body ------------------------------------------------------------------------
 def body_blobs() -> list:
-    blobs: list = k.labelled("Hips", [((0, 0.08, 0.88), (0.5, 0.34, 0.26))])
-    blobs += k.labelled("Belly", [((0, -0.02, 1.16), (0.58, 0.4, 0.34))])
-    blobs += k.labelled("Chest", [((0, -0.08, 1.5), (0.62, 0.42, 0.36))])
-    for s in (1, -1):  # the big pecs under the chest plates
-        blobs += k.labelled("Chest", [(tuple(sx((0.24, -0.3, 1.48), s)), (0.24, 0.16, 0.2))])
-    blobs += k.labelled("Back", [((0, 0.18, 1.76), (0.54, 0.38, 0.32))])  # the hunch
-    blobs += k.labelled("Neck", k.chain((0, -0.2, 1.8), tuple(HEAD), 0.26, 0.22, 2))
-    blobs += k.labelled("Head", [(tuple(HEAD), (0.32, 0.29, 0.28))])
-    blobs += k.labelled("Head", [((0, -0.72, 1.8), (0.29, 0.17, 0.16))])  # the jaw and muzzle
-    blobs += k.labelled("Brow", [((0, -0.8, 2.03), (0.3, 0.1, 0.08))])  # the heavy brow ridge
-    blobs += k.labelled("Snout", [((0, -0.88, 1.92), (0.11, 0.07, 0.07))])  # a broad, flat nose
+    blobs = k.labelled("Hips", [((0, 0.08, 0.87), (0.46, 0.33, 0.24))])
+    blobs += k.labelled("Belly", [((0, -0.01, 1.17), (0.46, 0.365, 0.365))])
+    blobs += k.labelled("Chest", [((0, -0.06, 1.54), (0.645, 0.41, 0.36))])
+    blobs += k.labelled("Back", [((0, 0.14, 1.855), (0.585, 0.45, 0.433))])
+    blobs += k.labelled("Neck", k.chain((0, -0.15, 1.94), tuple(HEAD), 0.32, 0.235, 2))
+    blobs += k.labelled("Head", [(tuple(HEAD), (0.305, 0.265, 0.273)),
+                                  ((0, -0.68, 1.91), (0.269, 0.181, 0.157))])
     for s in (1, -1):
         arm, leg = f"{k.side(s)} arm", f"{k.side(s)} leg"
-        blobs += k.labelled(f"{k.side(s)} shoulder", [(tuple(sx(ARM[0], s)), (0.3, 0.3, 0.28))], "Shoulders")
-        blobs += k.labelled(arm, k.chain(sx(ARM[0], s), sx(ARM[1], s), 0.21, 0.17, 3), "Arms")
-        # the lats: the upper arm grows out of the side of the chest, no hole under the shoulder
-        blobs += k.labelled(arm, k.chain(sx((0.5, 0.06, 1.55), s), sx((0.74, 0.12, 1.28), s), 0.25, 0.18, 3), "Arms")
-        blobs += k.labelled(arm, k.chain(sx(ARM[1], s), sx(ARM[2], s), 0.2, 0.17, 3), "Arms")
-        blobs += k.labelled(f"{k.side(s)} fist", [(tuple(sx(FIST, s)), (0.33, 0.35, 0.31))], "Fists")
-        blobs += k.labelled(leg, [(tuple(sx(LEG[0], s)), (0.27, 0.27, 0.26))], "Legs")
-        blobs += k.labelled(leg, k.chain(sx(LEG[0], s), sx(LEG[1], s), 0.26, 0.23, 2), "Legs")
-        blobs += k.labelled(leg, k.chain(sx(LEG[1], s), sx(LEG[2], s), 0.23, 0.2, 2), "Legs")
-        blobs += k.labelled(f"{k.side(s)} foot", [(tuple(sx(FOOT, s)), (0.26, 0.32, 0.12))], "Feet")
+        blobs += k.labelled("Chest", [((0.255 * s, -0.29, 1.52), (0.277, 0.156, 0.21))])
+        blobs += k.labelled(f"{k.side(s)} shoulder", [(tuple(sx(ARM[0], s)), (0.31, 0.32, 0.315))], "Shoulders")
+        # Leave space between the hanging arms and the hips, even after the metaballs spread.
+        elbow = sx((0.925, 0.07, 1.26), s)
+        blobs += k.labelled(arm, k.chain(sx(ARM[0], s), elbow, 0.222, 0.159, 3), "Arms")
+        blobs += k.labelled(arm, k.chain(elbow, sx((1, -0.105, 0.84), s), 0.17, 0.184, 3), "Arms")
+        blobs += k.labelled(f"{k.side(s)} fist", [(tuple(sx(FIST, s)), (0.244, 0.277, 0.241))], "Fists")
+        blobs += k.labelled(leg, k.chain(sx(LEG[0], s), sx(LEG[1], s), 0.245, 0.218, 2), "Legs")
+        blobs += k.labelled(leg, k.chain(sx(LEG[1], s), sx(LEG[2], s), 0.21, 0.214, 2), "Legs")
+        blobs += k.labelled(f"{k.side(s)} foot", [(tuple(sx(FOOT, s)), (0.287, 0.312, 0.132))], "Feet")
     return blobs
 
 
 # ---- 2. paint --------------------------------------------------------------------------------
-def _near(co: Vector, c, r: float) -> float:
-    return k.smoothstep(1.2, 0.75, (co - Vector(c)).length / r)
+def gradient(pair, t):
+    return Vector(pair[0]).lerp(Vector(pair[1]), min(1, max(0, t)))
 
 
 def base_colour(co: Vector, n: Vector) -> tuple:
-    return tuple(FLESH.lerp(FLESH_TOP, k.smoothstep(0.0, 0.9, n.z) * 0.6))
+    rise = k.smoothstep(-0.54, 0.92, n.z)
+    sun = 0.68 * rise + 0.32 * k.smoothstep(0.65, 1.8, co.z)
+    ochre = gradient(RUST, sun ** 1.6)
+    basalt = gradient(FLINT, 0.57 * sun)
+    hand = k.smoothstep(0.68, 0.79, abs(co.x)) * k.smoothstep(1.36, 0.92, co.z)
+    foot = k.smoothstep(0.46, 0.16, co.z)
+    face = k.smoothstep(-0.38, -0.6, co.y) * k.smoothstep(1.66, 1.83, co.z)
+    return tuple(ochre.lerp(basalt, max(hand, foot, face)))
 
 
 def masks(co: Vector, n: Vector) -> tuple:
-    """R: stone (the plates' face: chest, belly, thighs, shins, forearms, fists, head); G: moss (the
-    top of the head and the shoulders, the outside of the forearms); B: the head (lighter, finer stone)."""
-    head = _near(co, HEAD, 0.4) + _near(co, (0, -0.72, 1.82), 0.3)
-    front = k.smoothstep(0.1, -0.45, n.y)
-    chest = front * k.smoothstep(0.85, 1.0, co.z) * k.smoothstep(1.85, 1.7, co.z) * k.smoothstep(0.62, 0.45, abs(co.x))
-    limbs = 0.0
-    for s in (1, -1):
-        limbs = max(limbs, _near(co, sx(FIST, s), 0.48), _near(co, sx(ARM[1], s).lerp(sx(ARM[2], s), 0.6), 0.3),
-                    _near(co, sx(LEG[1], s), 0.3), _near(co, sx(FOOT, s), 0.3))
-    waist = k.smoothstep(0.1, 0.0, abs(co.z - 0.98) - 0.06) * (1.0 - head)
-    stone = min(1.0, max(head, chest, limbs, 0.85)) * (1.0 - 0.8 * waist)
-    moss = k.smoothstep(0.55, 0.85, n.z) * (k.smoothstep(2.1, 2.17, co.z) * _near(co, HEAD, 0.45)
-                                              + max(_near(co, sx(ARM[0], 1), 0.4), _near(co, sx(ARM[0], -1), 0.4)))
-    return (stone, min(1.0, moss), min(1.0, head))
+    x, y, z = co
+    head = k.smoothstep(-0.42, -0.63, y) * k.smoothstep(1.65, 1.85, z)
+    crown = k.smoothstep(2.155, 2.29, z + 0.025 * math.sin(31 * x + 16 * y))
+    back = k.smoothstep(0.09, 0.32, y) * k.smoothstep(1.71, 2.18, z)
+    return 1 - head, max(crown, back), k.smoothstep(1.54, 2.15, z) * (1 - head)
 
 
 def shade(sh: k.Shader) -> None:
-    sh.noise(1.0, size=0.2, amount=0.22)
-    stone = sh.edge(0, 0.2)
-    sh.colour = sh.mix(sh.colour, STONE, stone)
-    sh.noise(stone, size=0.06, amount=0.18)
-    # big plates with dark seams on the body (a gap of the orange-brown body showing through), finer on the head
-    body_plates = sh.math("MULTIPLY", stone, sh.math("SUBTRACT", 1.0, sh.edge(2, 0.2)))
-    sh.cracks(body_plates, size=0.42, width=0.05, colour=FLESH_TOP[:], depth=0.016, hot=SEAM)
-    sh.cracks(sh.edge(2, 0.2), size=0.13, width=0.05, colour=SEAM, depth=0.008)
-    sh.colour = sh.mix(sh.colour, STONE_LIGHT, sh.math("MULTIPLY", sh.edge(2, 0.3), 0.35))
-    sh.region(1, MOSS, width=0.25)
-    sh.spots(sh.edge(1, 0.3), size=0.09, radius=0.32, colour=LICHEN, bump=0.003)
+    sh.cracks(sh.masks[0], size=0.37, width=0.046, colour=(0.021, 0.006, 0.004),
+              hot=tuple(INK), depth=0.006, stretch=(1, 1, 1.25))
+    sh.region(1, MOSS[1], width=0.18, line_dark=0.6)
+    sh.spots(sh.edge(1, 0.21), size=0.156, radius=0.31, colour=(0.63, 0.149, 0.002), bump=0.002)
+    sh.spots(sh.masks[2], size=0.14, radius=0.18, colour=(0.26, 0.131, 0.035), amount=0.68)
+    sh.noise(1.0, size=0.24, amount=0.28)
+    sh.noise(1.0, size=0.064, amount=0.12, depth=0.0008)
 
 
 # ---- 3. hard parts ---------------------------------------------------------------------------
+# Closed stones with a bevel and a dark reveal around the edge. Outlines are drawn in
+# the front plane, relative to the centre. The back half sinks into the sculpt.
+OCTAGON = [(-0.96, 0.47), (-0.57, 0.97), (0.39, 1), (0.93, 0.55),
+           (1, -0.32), (0.56, -0.91), (-0.41, -1), (-1, -0.47)]
+
+
+def bridge(bm, a, b):
+    for i in range(len(a)):
+        bm.faces.new((a[i - 1], a[i], b[i], b[i - 1]))
+
+
+def painted(colour):
+    # Compensate for the deep midtones of vertex colours under the game light.
+    return tuple(c ** 0.51 for c in colour)
+
+
+def stone(mat, name, s, centre, half, tones=SAND, outline=OCTAGON, slope=0, tilt=0, lean=0):
+    """Slope turns the stone round the body, tilt tips its top back, lean rakes the top sideways."""
+    x, y, z = centre
+    w, d, h = half
+    bm, paint = bmesh.new(), {}
+    rings = []
+    for scale, depth, light in [(0.67, -1, 0.38), (0.93, -0.34, 0.52), (1, 0.28, 0.04),
+                                (0.955, 0.53, 0.52),
+                                (0.77, 0.93, 1.0), (0.62, 1, 0.82)]:
+        ring = []
+        for u, v in outline:
+            dx, dz = scale * w * u, scale * h * v
+            co = ((x + dx + lean * dz) * s, y + slope * dx + tilt * dz - depth * d, z + dz)
+            p = bm.verts.new(co)
+            tone = gradient(tones, 0.41 + 0.52 * v + 0.12 * s * u)
+            paint[p] = painted(INK.lerp(tone, light))
+            ring.append(p)
+        if rings:
+            bridge(bm, rings[-1], ring)
+        rings.append(ring)
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1][::-1])
+    return k.part(f"{name}{s}", bm, mat, label=f"{name} stone", group="Rocks", colours=paint)
+
+
 def build_face(body, mats: dict) -> list:
     bvh = k.body_bvh(body)
+    rock = mats["M_Stone"]
     parts = []
-    for s in (1, -1):  # small, deep, angry eyes under the brow
-        parts += k.cartoon_eye(bvh, HEAD + Vector((0.06 * s, 0, 0.02)), Vector((0.42 * s, -1.0, 0.02)), mats, s,
-                               size=(0.055, 0.043), lid_width=0.012, slant=24, sink=0.006)
-    # the grim, down-turned mouth: a dark line across the muzzle, its corners dropping
-    mouth = k.curve_on(bvh, Vector((0, -0.62, 1.8)),
-                       [Vector((x, -1.0, -0.15 - 0.45 * x * x)) for x in (-0.55, -0.35, -0.15, 0.0, 0.15, 0.35, 0.55)],
-                       lift=0.0)
-    parts.append(k.part("Mouth", k.tube(mouth, [0.008, 0.012, 0.014, 0.014, 0.014, 0.012, 0.008], 6), mats["M_Dark"],
-                        smooth=True, label="Mouth"))
-    for s in (1, -1):  # nostrils
-        loc, nrm = k.surface(bvh, Vector((0.04 * s, -0.78, 1.9)), Vector((0.3 * s, -1.0, -0.4)))
-        parts.append(k.part(f"Nostril{s}", k.ellipsoid(loc - nrm * 0.006, Vector((0.022, 0.015, 0.014)), (10, 5)),
-                            mats["M_Dark"], smooth=True, label="Nose"))
-    # the heavy jutting brow (one stone bar over both eyes, the eyes in its shade) and the grim jaw stone
-    parts.append(k.part("BrowRock", lk.plate_on(bvh, HEAD, Vector((0, -1.0, 0.6)), (0.31, 0.12, 0.085), seed=51, sink=0.5),
-                        mats["M_Slab"], label="Brow rock", group="Rocks"))
-    parts.append(k.part("JawRock", lk.slab_on(bvh, Vector((0, -0.66, 1.78)), Vector((0, -0.7, -1.0)), (0.22, 0.13, 0.06),
-                                               seed=52, sink=0.5), mats["M_Slab"], label="Jaw rock", group="Rocks"))
-    parts += lk.moss_clumps(bvh, HEAD, (0.3, 0.28, 0.28), Vector((0, 0.2, 1.0)), mats, "Head", "Head moss", count=3, seed=3)
+    for s in (1, -1):
+        parts += k.cartoon_eye(bvh, HEAD, (0.48 * s, -1, 0.045), mats, s, size=(0.078, 0.034),
+                               white=(0.54, 0.353, 0.125), iris_share=(0.53, 0.97), look=(-0.16, 0),
+                               slant=17, lid_width=0.013, segs=27)
+        brow = [(-1, -0.35), (-0.67, 0.36), (0.29, 1), (0.72, 0.91),
+                (1, 0.38), (0.93, 0.04), (-0.46, -0.93), (-0.83, -0.97)]
+        parts.append(stone(rock, "Brow", s, (0.135, -0.853, 2.115), (0.13, 0.091, 0.082),
+                           outline=brow, slope=0.34, tilt=0.12))
+        parts.append(stone(rock, "Cheek", s, (0.207, -0.785, 1.923), (0.091, 0.119, 0.122),
+                           slope=0.7, lean=0.29))
+    parts.append(stone(rock, "Nose", 1, (0, -0.888, 1.994), (0.095, 0.071, 0.053), FLINT))
+    for s in (1, -1):
+        nose = k.ellipsoid(Vector((s * 0.046, -0.956, 1.99)), Vector((0.023, 0.011, 0.012)), (10, 5))
+        parts.append(k.part(f"Nostril{s}", nose, mats["M_Dark"], smooth=True, label="Nose"))
+    jaw = [(-1, 0.4), (-0.77, 0.88), (-0.49, 1), (0.49, 1), (0.77, 0.88), (1, 0.4),
+           (0.85, -0.48), (0.45, -0.96), (-0.42, -1), (-0.86, -0.54)]
+    parts.append(stone(rock, "Jaw", 1, (0, -0.839, 1.856), (0.225, 0.13, 0.128), outline=jaw, tilt=-0.09))
+    frown = [(-0.15, -0.956, 1.886), (-0.127, -0.968, 1.91), (-0.089, -0.975, 1.923),
+             (0, -0.975, 1.926), (0.089, -0.975, 1.923), (0.127, -0.968, 1.91), (0.15, -0.956, 1.886)]
+    parts.append(k.part("Mouth", k.tube(frown, [0.005, 0.011, 0.011, 0.009, 0.011, 0.011, 0.005], 7),
+                        mats["M_Dark"], smooth=True, label="Mouth"))
     return parts
 
 
-def _boulder(bvh, inside, out, half, mats, name, label, seed, moss=True, count=5, spin=0.0) -> list:
-    """A grey stone boulder on the skin with clumps of moss and lichen patches over its top."""
-    bm = lk.plate_on(bvh, inside, out, half, seed=seed, subdiv=2, sink=0.55, lumps=0.14, spin=spin)
-    up = Vector((0, 0, 1)) + Vector(out).normalized() * 0.4
-    parts = lk.moss_cap(bm, up, mats, name, label.replace("rocks", "moss"), seed=seed, lichen=count) if moss else []
-    parts.insert(0, k.part(name, bm, mats["M_Stone"], label=label, group="Rocks"))
-    return parts
+def overgrown(mats, name, s, centre, half, seed, gauntlet=False):
+    """Build the rock, the rolled moss edge and its lichen in the same angular coordinates."""
+    x, y, z = centre
+    w, d, h = half
+    phase = seed * 1.73
+    ridge = name == "Ridge"
+
+    def point(a, t, lift=0.0):
+        radius = max(0, math.cos(t)) ** (0.59 if ridge else 0.79)
+        r = radius * (1 + 0.05 * math.sin(5 * a + phase + t) + 0.028 * math.cos(7 * a - 2 * t))
+        u, v, height = r * math.sin(a), -r * math.cos(a), math.sin(t)
+        normal = Vector((u * s, v, height)).normalized()
+        lean = -0.105 if gauntlet else (0.091 if ridge else 0.022)
+        sweep = 0.29 if gauntlet else 0
+        return sx((x + w * u + lean * height, y + d * v + sweep * height, z + h * height), s) + lift * normal
+
+    def hem(a):
+        if ridge:
+            return 0.49 + 0.24 * math.cos(5 * a + phase)
+        wave = 0.125 * math.cos(6 * a + phase) + 0.093 * math.sin(11 * a - phase) + 0.077 * math.cos(19 * a)
+        if gauntlet:
+            return min(1.18, 0.61 - 1.13 * math.cos(a - 0.5) + wave)
+        return -0.01 + 0.18 * math.sin(3 * a + phase) + wave
+
+    def shell(moss):
+        bm, paint = bmesh.new(), {}
+        count = (24 if ridge else 52) if moss else 18
+        rings = []
+        rows = [(0, -0.038), (0, 0.012), (0.055, 0.029), (0.29, 0.035),
+                (0.55, 0.034), (0.8, 0.032)] if moss else [(i / 10, 0) for i in range(1, 10)]
+        for j, (f, lift) in enumerate(rows):
+            ring = []
+            for i in range(count):
+                a = math.tau * i / count
+                base = hem(a) if moss else -math.pi / 2
+                t = base + f * (math.pi / 2 - base)
+                p = bm.verts.new(point(a, t, lift))
+                tint = 0.48 + 0.44 * math.sin(t) + 0.12 * math.cos(a * 4 + t * 5 + phase)
+                if moss:
+                    tint += 0.14 * math.sin(a * 9 - j * 1.8)
+                    paint[p] = painted(gradient(MOSS, tint ** 2)) if j > 1 else INK
+                else:
+                    paint[p] = painted(gradient(FLINT if ridge else SAND, tint + 0.16))
+                ring.append(p)
+            if rings:
+                bridge(bm, rings[-1], ring)
+            rings.append(ring)
+        for ring, t in [(rings[0], 0 if moss else -math.pi / 2), (rings[-1], math.pi / 2)]:
+            p = bm.verts.new(sx(centre, s) if t == 0 else point(0, t, 0.032 if moss else 0))
+            paint[p] = painted(gradient(MOSS if moss else SAND, t))
+            for i in range(count):
+                bm.faces.new((ring[i - 1], p, ring[i]))
+        label = name + (" moss" if moss else " rock")
+        return k.part(f"{label}{s}", bm, mats["M_Moss" if moss else "M_Stone"], label=label,
+                      group="Moss" if moss else "Rocks", smooth=moss, colours=paint)
+
+    pieces = [shell(False), shell(True)]
+    if ridge:
+        return pieces
+    # Large, lobed rosettes on the front. Scatter smaller islands around their edges.
+    spots = [(0.26, 0.19, 0.32), (0.82, -0.04, 0.18), (-0.13, 0.53, 0.12),
+             (1.06, 0.56, 0.23)] if gauntlet else [
+                 (0.07, 0.62, 0.312), (0.57, 0.43, 0.149), (-0.55, 0.515, 0.111),
+                 (1.38, 0.63, 0.22), (2.78, 0.54, 0.265), (3.4, 0.42, 0.133)]
+    for j, (a, t, size) in enumerate(spots):
+        bm, paint = bmesh.new(), {}
+        rings = []
+        for scale, lift in [(0.88, 0.002), (1, 0.043), (0.855, 0.051)]:
+            ring = []
+            for i in range(18):
+                angle = math.tau * i / 18
+                r = scale * size * (1 + 0.155 * math.sin(7 * angle + phase + j) + 0.09 * math.sin(3 * angle - j))
+                u, v = math.cos(angle), math.sin(angle)
+                p = bm.verts.new(point(a + u * r, t + v * r * 0.77, lift))
+                paint[p] = gradient(((0.46, 0.055, 0), (0.87, 0.46, 0.0)), 0.53 + 0.46 * v) if lift > 0.05 else INK
+                ring.append(p)
+            if rings:
+                bridge(bm, rings[-1], ring)
+            rings.append(ring)
+        for ring, lift in [(rings[0], 0.005), (rings[-1], 0.054)]:
+            p = bm.verts.new(point(a, t, lift))
+            paint[p] = (0.74, 0.23, 0)
+            for i in range(len(ring)):
+                bm.faces.new((ring[i - 1], p, ring[i]))
+        pieces.append(k.part(f"{name}Lichen{s}_{j}", bm, mats["M_Lichen"], smooth=True, colours=paint,
+                             label="Orange lichen", group="Moss"))
+    return pieces
 
 
-def build_plates(body, mats: dict) -> dict:
-    """The stone armour, each piece riding its bone: mossy boulders on the shoulders and forearms,
-    flat plates on the chest, belly, thighs and shins, knuckle stones on the fists, toe stones."""
-    bvh = k.body_bvh(body)
-    out: dict = {"chest": [], "spine": [], "hips": []}
-    for s in (1, -1):  # the two big pec plates and the belly plates (flat, dark-seamed slabs)
-        out["chest"].append(k.part(f"Pec{s}", lk.slab_on(bvh, sx((0.24, -0.1, 1.5), s), Vector((0.35 * s, -1.0, 0.1)),
-                                                         (0.29, 0.22, 0.075), seed=10 + s, spin=8 * s),
-                                   mats["M_Slab"], label="Chest plates", group="Rocks"))
-        for j, z in enumerate((1.22, 1.03)):
-            out["spine"].append(k.part(f"Belly{s}{j}", lk.slab_on(bvh, sx((0.12, -0.1, z), s), Vector((0.2 * s, -1.0, 0.0)),
-                                                                  (0.16, 0.11, 0.055), sides=5, seed=14 + j + s),
-                                       mats["M_Slab"], label="Belly plates", group="Rocks"))
+def build_plates(mats: dict) -> dict:
+    rock = mats["M_Stone"]
+    out = {"chest": [], "spine": []}
+    pec = [(-1, 0.25), (-0.54, 0.68), (0.36, 1), (0.82, 0.74), (1, 0.1),
+           (0.76, -0.59), (0.29, -1), (-0.74, -0.83), (-0.97, -0.48)]
     for s, side in ((1, "L"), (-1, "R")):
-        sh = _boulder(bvh, sx(ARM[0], s), Vector((0.65 * s, 0.1, 0.8)), (0.4, 0.36, 0.25), mats, f"ShoulderRock{side}0",
-                       f"{k.side(s)} shoulder rocks", 1 + s, count=4) + \
-            _boulder(bvh, sx(ARM[0], s), Vector((1.0 * s, -0.1, 0.15)), (0.28, 0.25, 0.15), mats, f"ShoulderRock{side}1",
-                       f"{k.side(s)} shoulder rocks", 3 + s, count=2)
-        out[f"upperarm.{side}"] = sh
-        fore = sx(ARM[1], s).lerp(sx(ARM[2], s), 0.5)
-        out[f"forearm.{side}"] = _boulder(bvh, fore, Vector((1.0 * s, 0.1, 0.35)), (0.27, 0.23, 0.15), mats, f"ArmRock{side}0", f"{k.side(s)} arm rocks", 5 + s, count=3)
-        fist = []
-        for j, dx in enumerate((-0.16, 0.0, 0.16)):  # knuckle stones across the front of the fist
-            fist.append(k.part(f"Knuckle{side}{j}", lk.plate_on(bvh, sx(FIST, s) + Vector((dx * s, 0, 0.03)),
-                                                                 Vector((dx * s * 0.5, -1.0, -0.15)), (0.13, 0.12, 0.085),
-                                                                 seed=30 + j + s), mats["M_Slab"],
-                               label=f"{k.side(s)} fist stones", group="Rocks"))
-        fist.append(k.part(f"FistTop{side}", lk.plate_on(bvh, sx(FIST, s), Vector((0.5 * s, -0.2, 1.0)), (0.24, 0.2, 0.08),
-                                                         seed=35 + s), mats["M_Slab"],
-                           label=f"{k.side(s)} fist stones", group="Rocks"))
+        out["chest"].append(stone(rock, "Chest", s, (0.32, -0.425, 1.53), (0.313, 0.144, 0.213),
+                                  outline=pec, slope=0.266, tilt=0.11))
+        # A few raised chips break up the broad cut faces, like the flecks on the card.
+        for i, (x, z, w) in enumerate([(0.383, 1.594, 0.046), (0.496, 1.542, 0.019), (0.34, 1.533, 0.014)]):
+            if s == -1 and i == 0:
+                continue
+            y = -0.569 + 0.266 * (x - 0.32) + 0.11 * (z - 1.53)
+            out["chest"].append(stone(rock, f"Fleck {i}", s, (x, y, z), (w, 0.013, w * 0.63),
+                                      FLINT, slope=0.266, tilt=0.11, lean=0.46))
+        out["spine"] += [
+            stone(rock, "Upper ribs", s, (0.206, -0.285, 1.223), (0.213, 0.132, 0.125), RUST, slope=0.29, lean=-0.22),
+            stone(rock, "Lower ribs", s, (0.169, -0.269, 1.056), (0.171, 0.125, 0.114), RUST, slope=0.31, lean=0.28)]
+        out["chest"] += overgrown(mats, "Ridge", s, (0.299, 0.234, 2.047 + 0.032 * s), (0.333, 0.348, 0.373), 2 + s)
+        out[f"upperarm.{side}"] = overgrown(mats, "Shoulder", s, (0.804, -0.101, 1.917),
+                                             (0.395, 0.451, 0.347), 3 + s)
+        out[f"upperarm.{side}"].append(stone(rock, "Biceps", s, (0.868, -0.03, 1.509),
+                                               (0.205, 0.191, 0.241), RUST, lean=-0.28))
+        out[f"forearm.{side}"] = overgrown(mats, "Forearm", s, (1.026, -0.085, 1.022),
+                                            (0.263, 0.299, 0.415), 7 + s, gauntlet=True)
+        fist = [stone(rock, "Palm", s, (1.05, -0.288, 0.616), (0.302, 0.26, 0.28), FLINT, lean=0.12)]
+        for i, (x, y, z) in enumerate([(0.936, -0.468, 0.553), (1.119, -0.46, 0.533), (1.275, -0.399, 0.558)]):
+            fist += [stone(rock, f"Finger {i}", s, (x - 0.043, y + 0.068, z - 0.087),
+                           (0.112, 0.149, 0.169), FLINT, tilt=-0.39, lean=0.32),
+                     stone(rock, f"Knuckle {i}", s, (x, y, z + 0.068),
+                           (0.111, 0.126, 0.125), SAND, tilt=0.21, lean=-0.14)]
+        fist += [stone(rock, "Thumb", s, (0.826, -0.472, 0.715), (0.115, 0.134, 0.146),
+                       SAND, slope=-0.24, lean=0.47),
+                 stone(rock, "Thumb tip", s, (0.763, -0.551, 0.594), (0.101, 0.105, 0.119), FLINT, lean=-0.28)]
         out[f"hand.{side}"] = fist
-        out[f"thigh.{side}"] = [k.part(f"Thigh{side}", lk.plate_on(bvh, sx(LEG[0], s).lerp(sx(LEG[1], s), 0.5), Vector((0.4 * s, -1.0, 0.1)),
-                                                                  (0.2, 0.17, 0.06), seed=40 + s), mats["M_Slab"],
-                                       label=f"{k.side(s)} leg plates", group="Rocks")]
-        out[f"shin.{side}"] = [k.part(f"Shin{side}", lk.plate_on(bvh, sx(LEG[1], s).lerp(sx(LEG[2], s), 0.4), Vector((0.2 * s, -1.0, 0.0)),
-                                                                (0.16, 0.14, 0.055), seed=44 + s), mats["M_Slab"],
-                                     label=f"{k.side(s)} leg plates", group="Rocks")]
-        toes = []
-        for j, dx in enumerate((-0.15, 0.0, 0.15)):
-            toes.append(k.part(f"Toe{side}{j}", lk.plate_on(bvh, sx(FOOT, s) + Vector((dx * s, -0.05, 0.0)), Vector((dx * s * 0.6, -1.0, 0.25)),
-                                                            (0.085, 0.075, 0.055), seed=60 + j + s), mats["M_Slab"],
-                               label=f"{k.side(s)} toe stones", group="Rocks"))
-        out[f"foot.{side}"] = toes
+        out[f"thigh.{side}"] = [
+            stone(rock, "Thigh", s, (0.407, -0.128, 0.685), (0.211, 0.164, 0.21), RUST, slope=0.22),
+            stone(rock, "Kneecap", s, (0.409, -0.273, 0.512), (0.167, 0.116, 0.16), SAND)]
+        out[f"shin.{side}"] = [stone(rock, "Shin", s, (0.417, -0.086, 0.324),
+                                          (0.27, 0.20, 0.179), FLINT, tilt=0.15)]
+        out[f"foot.{side}"] = [
+            stone(rock, f"Toe {i}", s, (x, y, 0.113), (0.12, 0.161, 0.096), RUST, tilt=0.36, lean=-0.19)
+            for i, (x, y) in enumerate([(0.211, -0.285), (0.41, -0.328), (0.601, -0.268)])]
     return out
 
 
@@ -318,7 +428,7 @@ def main() -> None:
     k.paint_fields(body, base_colour, masks)
     k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.88, ao=0.6, top=0.06)
     face = build_face(body, mats)
-    plates = build_plates(body, mats)
+    plates = build_plates(mats)
     rig = k.build_rig("Rooktan", SPECS)
     k.skin_body(body, rig)
     k.attach_parts(body, {"head": face, **plates})
