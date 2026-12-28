@@ -9,10 +9,10 @@ docs/titan-bar.md.
 
 From the card: a towering golden kaiju standing upright on thick legs: a broad chest of big rounded
 armour plates, a belly of wide horizontal plates, short strong arms with claws, a long heavy tail
-sweeping round behind with a ridge of plates; a friendly dragon head with a long smiling snout, a
-dark eye, and a crown of pale crystal spikes; two great golden feathered wings raised high from its
-back, glowing and dusted with starlight sparkles. All of it gold, from pale yellow to deep amber in the
-grooves. About 4 m to the wing tips (3 m to the crown) (a stage 3 titan; it evolves from nothing); front faces -Y.
+curling up behind with a ridge of plates. A friendly dragon head with a long smiling snout,
+bright amber eyes, and a crown of faceted gold crystals. Two great golden feathered wings raised high
+from its back and dusted with stars. Pale yellow through amber to plum in the deepest shadows.
+About 4 m to the wing tips (3.55 m to the crown). A stage 3 titan with no evolution line. Front faces -Y.
 The sparkles glow (titan_kit.bake_glow).
 
 Moves with weight, sampled on every frame, feet held where they stand: `idle` (3 s: breathing, the
@@ -25,6 +25,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -33,35 +34,42 @@ import titan_kit as k  # noqa: E402  (found next to this script)
 import ladder_kit as lk  # noqa: E402
 
 TITAN_ID = "crownadon"
-PALETTE = {  # name: (linear colour, roughness, metallic, emission)
-    "M_Iris": ((0.03, 0.015, 0.005), 0.3, 0.0, 0.0),  # the card's dark eye
-    "M_Pupil": ((0.004, 0.003, 0.002), 0.3, 0.0, 0.0),
-    "M_Glint": ((1.0, 1.0, 1.0), 0.2, 0.0, 0.8),
-    "M_Dark": ((0.06, 0.025, 0.004), 0.6, 0.0, 0.0),
-    "M_Plate": ((0.7, 0.34, 0.01), 0.45, 0.4, 0.0),  # golden plates (deeper than the card: the game's light lifts it)
-    "M_Armour": ((0.66, 0.4, 0.01), 0.62, 0.25, 0.0),  # the belly, chest and shoulder armour plates
-    "M_Feather": ((0.8, 0.48, 0.01), 0.7, 0.2, 0.1),  # the card's wings glow: pale gold, lit from inside
-    "M_FeatherDark": ((0.62, 0.34, 0.0), 0.7, 0.2, 0.07),
-    "M_Covert": ((0.5, 0.27, 0.0), 0.72, 0.25, 0.04),
-    "M_Spark": ((1.0, 0.95, 0.75), 0.3, 0.0, 2.0),  # starlight sparkles on the feathers
-    "M_Crystal": ((0.5, 0.3, 1.0), 0.35, 0.0, 0.15),  # the lilac crystal crest
-    "M_Claw": ((0.85, 0.7, 0.35), 0.4, 0.0, 0.0),
+PALETTE = {  # linear colour, roughness, metallic, emission
+    "M_Iris": ((0.19, 0.029, 0.026), 0.3, 0.0, 0.0),
+    "M_Pupil": ((0.021, 0.002, 0.014), 0.3, 0.0, 0.0),
+    "M_Dark": ((0.016, 0.001, 0.005), 0.8, 0.0, 0.0),
+    "M_Plate": ((0.72, 0.274, 0.004), 0.45, 0.1, 0.0),
+    "M_Armour": ((1, 1, 1), 0.45, 0.1, 0.0),
+    "M_Feather": ((1, 1, 1), 0.65, 0.0, 0.0),
+    "M_Spark": ((1, 0.86, 0.47), 0.4, 0.0, 1.8),
+    "M_Crystal": ((1, 1, 1), 0.34, 0.12, 0.0),
+    "M_Claw": ((0.98, 0.59, 0.18), 0.38, 0.0, 0.0),
 }
-GOLD = Vector((0.52, 0.31, 0.0))
-GOLD_DARK = Vector((0.34, 0.17, 0.0))
-BELLY = (0.7, 0.45, 0.0)
+PLUM = Vector((0.134, 0.012, 0.052))
+COPPER = Vector((0.362, 0.085, 0.021))
+GOLD = Vector((0.76, 0.325, 0.001))
+LIGHT = Vector((1.0, 0.684, 0.019))
+GLEAM = Vector((1.0, 0.91, 0.52))
 SPARK = (1.0, 0.92, 0.6)
 
+# Keep the original joints. Sculpt the longer neck, outstretched hands and curled tail around them.
 HEAD = Vector((0.0, -0.32, 2.32))
-SNOUT = Vector((0.0, -0.68, 2.22))
+SKULL = Vector((0, -0.32, 2.77))
+SNOUT = Vector((0, -0.686, 2.605))
+
 ARM = [(0.42, -0.12, 1.72), (0.6, -0.2, 1.42), (0.56, -0.42, 1.28), (0.54, -0.55, 1.2)]  # shoulder, elbow, wrist, fingertips
 LEG = [(0.34, 0.08, 0.86), (0.42, -0.1, 0.5), (0.4, 0.04, 0.14), (0.4, -0.3, 0.03)]  # hip, knee, ankle, toe
-HAND = (0.55, -0.48, 1.24)
+HAND = (0.737, -0.497, 1.222)
 FOOT = (0.4, -0.12, 0.09)
 TAIL = [((0, 0.36, 0.84), 0.32), ((0.06, 0.78, 0.6), 0.27), ((0.22, 1.12, 0.45), 0.21), ((0.48, 1.32, 0.38), 0.16),
         ((0.78, 1.36, 0.38), 0.12), ((1.02, 1.24, 0.46), 0.08), ((1.16, 1.02, 0.58), 0.05)]
 WROOT = [(0.22, 0.26, 1.88), (0.7, 0.42, 2.3), (1.12, 0.46, 2.72)]  # wing root, elbow, wrist (+X side)
-TRI_BUDGET_BODY = 6200
+CURL = [TAIL[0], ((0.10, 0.76, 0.62), 0.285), ((0.42, 1.02, 0.44), 0.248),
+        ((0.78, 1.12, 0.41), 0.217), ((1.12, 1.11, 0.5), 0.2), ((1.27, 1.04, 0.76), 0.169),
+        ((1.25, 0.94, 1.03), 0.14), ((1.17, 0.84, 1.27), 0.108), ((1.18, 0.76, 1.47), 0.077),
+        ((1.3, 0.72, 1.63), 0.054), ((1.46, 0.71, 1.7), 0.027)]
+SHOULDER, ELBOW = (0.47, -0.115, 1.87), (0.748, -0.19, 1.55)
+TRI_BUDGET_BODY = 9400
 VOXEL = 0.01
 RELAX = 14
 
@@ -72,80 +80,147 @@ def sx(p, s: int) -> Vector:
 
 # ---- 1. the soft body ------------------------------------------------------------------------
 def body_blobs() -> list:
-    blobs: list = k.labelled("Hips", [((0, 0.1, 0.9), (0.48, 0.4, 0.32))])
-    blobs += k.labelled("Belly", [((0, -0.06, 1.22), (0.52, 0.46, 0.46))])
-    blobs += k.labelled("Chest", [((0, -0.08, 1.68), (0.5, 0.4, 0.36))])
-    blobs += k.labelled("Neck", k.chain((0, -0.06, 1.85), tuple(HEAD), 0.28, 0.24, 2))
-    blobs += k.labelled("Head", [(tuple(HEAD), (0.36, 0.34, 0.3))])  # as big as the card's
-    blobs += k.labelled("Snout", [(tuple(SNOUT), (0.22, 0.31, 0.17))])
-    blobs += k.labelled("Snout", [(tuple(SNOUT + Vector((0, -0.04, -0.14))), (0.18, 0.24, 0.1))])  # the lower jaw
-    for s in (1, -1):  # brow ridges over the eyes
-        blobs += k.labelled("Head", [(tuple(sx((0.15, -0.46, 2.47), s)), (0.1, 0.11, 0.08))])
+    blobs = k.labelled("Hips", [((0, 0.1, 0.9), (0.48, 0.4, 0.34))])
+    blobs += k.labelled("Belly", [((0, -0.06, 1.28), (0.48, 0.446, 0.57))])
+    blobs += k.labelled("Chest", [((0, -0.08, 1.79), (0.56, 0.405, 0.41))])
+    blobs += k.labelled("Neck", k.chain((0, -0.055, 1.97), tuple(SKULL), 0.307, 0.236, 4))
+    blobs += k.labelled("Head", [(tuple(SKULL), (0.368, 0.354, 0.334))])
+    blobs += k.labelled("Snout", [(tuple(SNOUT), (0.241, 0.282, 0.154)),
+                                  ((0, -0.694, 2.479), (0.215, 0.264, 0.108))])
     for s in (1, -1):
+        blobs += k.labelled("Head", [((0.19 * s, -0.47, 2.63), (0.151, 0.194, 0.155))])
         arm, leg = f"{k.side(s)} arm", f"{k.side(s)} leg"
-        blobs += k.labelled(arm, [(tuple(sx(ARM[0], s)), (0.2, 0.2, 0.2))], "Arms")
-        blobs += k.labelled(arm, k.chain(sx(ARM[0], s), sx(ARM[1], s), 0.16, 0.13, 2), "Arms")
-        blobs += k.labelled(arm, k.chain(sx(ARM[1], s), sx(ARM[2], s), 0.13, 0.11, 2), "Arms")
-        blobs += k.labelled(f"{k.side(s)} hand", [(tuple(sx(HAND, s)), (0.12, 0.13, 0.09))], "Hands")
-        blobs += k.labelled(leg, [(tuple(sx(LEG[0], s)), (0.27, 0.27, 0.27))], "Legs")
-        blobs += k.labelled(leg, k.chain(sx(LEG[0], s), sx(LEG[1], s), 0.25, 0.2, 2), "Legs")
-        blobs += k.labelled(leg, k.chain(sx(LEG[1], s), sx(LEG[2], s), 0.19, 0.16, 2), "Legs")
-        blobs += k.labelled(f"{k.side(s)} foot", [(tuple(sx(FOOT, s)), (0.18, 0.26, 0.1))], "Feet")
-    blobs += k.labelled("Tail", k.path_chain(TAIL, 3))
+        blobs += k.labelled(arm, [(tuple(sx(SHOULDER, s)), (0.216, 0.219, 0.218))], "Arms")
+        blobs += k.labelled(arm, k.chain(sx(SHOULDER, s), sx(ELBOW, s), 0.166, 0.133, 3), "Arms")
+        blobs += k.labelled(arm, k.chain(sx(ELBOW, s), sx(HAND, s), 0.158, 0.115, 3), "Arms")
+        blobs += k.labelled(f"{k.side(s)} hand", [(tuple(sx(HAND, s)), (0.171, 0.146, 0.13))], "Hands")
+        blobs += k.labelled(leg, [(tuple(sx(LEG[0], s)), (0.276, 0.29, 0.3))], "Legs")
+        blobs += k.labelled(leg, k.chain(sx(LEG[0], s), sx(LEG[1], s), 0.27, 0.216, 2), "Legs")
+        blobs += k.labelled(leg, k.chain(sx(LEG[1], s), sx(LEG[2], s), 0.185, 0.163, 2), "Legs")
+        blobs += k.labelled(f"{k.side(s)} foot", [(tuple(sx(FOOT, s)), (0.207, 0.279, 0.112))], "Feet")
+    blobs += k.labelled("Tail", k.path_chain(CURL, 5))
     return blobs
 
 
 # ---- 2. paint --------------------------------------------------------------------------------
 def base_colour(co: Vector, n: Vector) -> tuple:
-    return tuple(GOLD.lerp(GOLD_DARK, k.smoothstep(0.0, 0.8, n.y) * 0.4 + k.smoothstep(-0.4, -0.9, n.z) * 0.2))
+    # A violet bounce under the chin and tail, amber flanks and a warm yellow face.
+    face = k.smoothstep(2.39, 2.65, co.z)
+    shade = PLUM.lerp(COPPER, k.smoothstep(-0.74, 0.0, n.z))
+    light = k.smoothstep(-0.32, 0.74, n.z - n.y * 0.35 + face * 0.24)
+    return tuple(shade.lerp(GOLD, light).lerp(LIGHT, 0.095 * light ** 3))
+
+
+def tail_coordinate(co: Vector) -> float:
+    """Position along the curling tail for the seams between bands of armour."""
+    if co.y < 0.37:
+        return 0.0
+    # Blend projections onto neighbouring segments. Choosing the nearest one
+    # alone leaves flat spots on the outside of each bend.
+    total, along = 0.0, 0.0
+    for i, ((a, ra), (b, rb)) in enumerate(zip(CURL, CURL[1:])):
+        delta = Vector(b) - Vector(a)
+        offset = co - Vector(a)
+        t = offset.dot(delta) / delta.length_squared
+        width = (ra + rb) * 0.5 + 0.067
+        weight = math.exp(-(offset - delta * 0.5).length_squared / width ** 2)
+        along += weight * (i + t)
+        total += weight
+    return max(0, min(1, along / (total * (len(CURL) - 1)))) if total else 0.0
 
 
 def masks(co: Vector, n: Vector) -> tuple:
-    """R: the plated belly (front-facing, a soft oval); G: the chest plates above it; B: unused."""
-    oval = Vector((co.x / 0.36, 0.0, (co.z - 1.15) / 0.42)).length
-    belly = k.smoothstep(-0.1, -0.5, n.y) * k.smoothstep(1.05, 0.9, oval)
-    chest_oval = Vector((co.x / 0.5, 0.0, (co.z - 1.68) / 0.24)).length
-    chest = k.smoothstep(-0.1, -0.5, n.y) * k.smoothstep(1.05, 0.85, chest_oval)
-    return (belly, chest, 0.0)
+    scale = k.smoothstep(-0.12, 0.23, co.y) * k.smoothstep(0.72, 0.41, co.y)
+    return scale, k.smoothstep(2.44, 2.14, co.z), tail_coordinate(co)
 
 
 def shade(sh: k.Shader) -> None:
-    sh.noise(1.0, size=0.15, amount=0.15)
-    sh.scales(1.0, size=0.13, dark=0.3, depth=0.012, jitter=0.2)  # rounded armour plates all over
-    sh.region(0, BELLY, line_dark=0.45, line_width=0.04, width=0.15)
-    sh.chevrons(sh.edge(0, 0.15), spacing=0.12, slope=0.1, dark=0.4, depth=0.016, line=0.1)  # wide belly plates
-    sh.scales(sh.edge(1, 0.2), size=0.22, dark=0.45, depth=0.02, jitter=0.1)  # big chest plates
-    sh.glow_spots(1.0, size=0.14, radius=0.15, colour=SPARK, glow=(1.0, 0.85, 0.4), hot=(1.0, 1.0, 0.85))  # starlight sparkles
+    # One band per section, so the seams get closer as the curl narrows.
+    phase = sh.math("MULTIPLY", sh.masks[2], len(CURL) - 1)
+    band = sh.math("PINGPONG", phase, 0.5)
+    seams = sh.math("MULTIPLY", sh.ramp(band, 0.009, 0.061, 1, 0), sh.ramp(phase, 0.53, 0.81))
+    sh.tint(seams, (0.133, 0.016, 0.034), 0.72)
+    sh.add_height(seams, -0.002)
+    sh.noise(1.0, size=0.18, amount=0.078)
+    sh.noise(1.0, size=0.055, amount=0.028, depth=0.0003)
+    sh.scales(sh.masks[0], size=0.209, dark=0.21, depth=0.0018, jitter=0.06)
+    sh.glow_spots(sh.masks[1], size=0.144, radius=0.132, colour=SPARK, glow=(1, 0.71, 0.22), hot=(1, 1, 0.87))
+    for s in (1, -1):
+        for x, z, w, h, a in [(0.425, 0.83, 0.021, 0.105, 19), (0.49, 0.89, 0.014, 0.025, 20),
+                              (0.078, 2.71, 0.035, 0.013, -14), (0.171, 2.65, 0.029, 0.011, 9)]:
+            shine = sh.oval((x * s, 0, z), (0, -1, 0), (w, h), turn=a * s, soft=0.35)
+            sh.tint(shine, SPARK)
+            sh.add_glow(shine, (0.6, 0.35, 0.06))
 
 
 # ---- 3. hard parts ---------------------------------------------------------------------------
+def eye_seats(body) -> None:
+    """Give each eye a nearly upright plane above the muzzle, easing it into the cheek."""
+    for s in (1, -1):
+        centre = sx((0.208, -0.632, 2.841), s)
+        n = Vector((0.60 * s, -0.8, 0.055)).normalized()
+        for v in body.data.vertices:
+            rel = v.co - centre
+            falloff = k.smoothstep(0.245, 0.099, rel.length)
+            v.co -= n * (rel.dot(n) * falloff)
+    body.data.update()
+
+
 def build_head(body, mats: dict) -> list:
     bvh = k.body_bvh(body)
     parts = []
     for s in (1, -1):
-        parts += k.cartoon_eye(bvh, sx((0.14, -0.46, 2.38), s), Vector((0.55 * s, -0.8, 0.15)), mats, s, size=(0.09, 0.095),
-                               lid_width=0.01, slant=-6, sink=0.008)
-        loc, nrm = k.surface(bvh, SNOUT + Vector((0.06 * s, -0.18, 0.06)), Vector((0.3 * s, -1.0, 0.5)))
-        parts.append(k.part(f"Nostril{s}", k.ellipsoid(loc - nrm * 0.008, Vector((0.022, 0.016, 0.014)), (10, 5)), mats["M_Dark"],
-                            smooth=True, label="Nostrils"))
-    # the smile: a dark line along the mouth, curling up at the corners
-    for s in (1, -1):
-        pts = []
-        for j in range(6):
-            t = j / 5
-            p, _ = k.surface(bvh, SNOUT + Vector((0.0, 0.07 - 0.32 * (1 - t), -0.07 + 0.06 * t ** 2)),
-                             Vector((s * (0.25 + 0.75 * t), -0.6 * (1 - t), 0.0)))
-            pts.append(p)
-        parts.append(k.part(f"Smile{s}", k.tube(pts, [0.012] * len(pts), 5), mats["M_Dark"], smooth=True, label="Smile"))
-    # the crest: a fan of lilac crystal spikes over the head, tallest in the middle, and a row of
-    # smaller ones running back down the head behind it
-    crest = [(0.0, 0.0, 0.44, 0.07), (0.09, 0.02, 0.36, 0.06), (-0.09, 0.02, 0.36, 0.06), (0.18, 0.05, 0.26, 0.05),
-             (-0.18, 0.05, 0.26, 0.05), (0.25, 0.09, 0.17, 0.04), (-0.25, 0.09, 0.17, 0.04),
-             (0.05, 0.16, 0.22, 0.045), (-0.05, 0.16, 0.22, 0.045), (0.0, 0.26, 0.16, 0.04)]
+        parts += k.cartoon_eye(bvh, sx((0.208, -0.32, 2.841), s), (0, -1, 0), mats, s,
+                               size=(0.101, 0.102),
+                               white=(1, 0.86, 0.68), iris_share=(0.654, 0.79), look=(-0.208, -0.073),
+                               lid_width=0.016, slant=5, segs=32)
+        # Arched gold brow and a pair of swept cheek scales framing the face.
+        brow = []
+        for j in range(11):
+            a = math.radians(158 - j * 13)
+            x = 0.201 + 0.142 * math.cos(a)
+            z = 2.859 + 0.13 * math.sin(a) - 0.027 * math.cos(a)
+            p, _ = k.surface(bvh, (x * s, -0.32, z), (0, -1, 0))
+            brow.append(p)
+        parts.append(k.part(f"Brow{s}", k.tube(brow, [0.012 + 0.019 * math.sin(math.pi * j / 10)
+                                                      for j in range(11)], 7), mats["M_Plate"],
+                            smooth=True, label="Brow ridges"))
+        for j in range(2):
+            loc, _ = k.surface(bvh, (0, -0.377, 2.663 + j * 0.108), (s, 0, 0))
+            d = Vector((0.75 * s, 0.9, 0.38 + j * 0.14)).normalized()
+            bm = lk.feather(loc - d * 0.072, d, (0.74 * s, -0.6, 0), 0.215, 0.119, 0.079, steps=5)
+            parts.append(k.part(f"Cheek{s}.{j}", bm, mats["M_Plate"], smooth=True, label="Cheek scales"))
+        loc, nrm = k.surface(bvh, SNOUT, (0.41 * s, -1, 0.29))
+        parts.append(k.part(f"Nostril{s}", k.ellipsoid(loc - nrm * 0.007, Vector((0.019, 0.018, 0.031)),
+                                                        (10, 6), Matrix.Rotation(0.53 * s, 3, 'Y')),
+                            mats["M_Dark"], smooth=True, label="Nostrils"))
+    # A single stroke, turning up twice from the lip to the dimple on either cheek.
+    pts, radii = [], []
+    for i in range(-16, 17):
+        t = abs(i) / 16
+        a = i * math.pi / 25
+        z = 2.516 + 0.014 * math.sin(t * 3.7 * math.pi) + 0.139 * t ** 2
+        p, n = k.surface(bvh, (0, -0.71, z), (math.sin(a), -math.cos(a), 0))
+        pts.append(p + n * 0.005)
+        radii.append(0.012 + 0.001 * t if abs(i) != 16 else 0.004)
+    parts.append(k.part("Smile", k.tube(pts, radii, 7), mats["M_Dark"], smooth=True, label="Smile"))
+    # Jewel facets change from violet reflections at the roots to sunlight at the tips.
+    crest = [(0, 0, 0.539, 0.122), (0, -0.31, 0.215, 0.067)]
+    for s in (-1, 1):
+        crest += [(0.146 * s, 0.056, 0.424, 0.089), (0.238 * s, -0.018, 0.472, 0.104),
+                  (0.301 * s, 0.028, 0.264, 0.075)]
     for i, (x, y, h, r) in enumerate(crest):
-        loc, nrm = k.surface(bvh, HEAD + Vector((x, y, 0.0)), Vector((x * 2.2, 0.1 + y * 3.0, 1.0)))
-        parts.append(k.part(f"Crown{i}", lk.crystal(loc - nrm * 0.03, Vector((x * 1.6, 0.15 + y * 2.0, 1.0)), h, r, sides=5,
-                                                     lean=x), mats["M_Crystal"], label="Crown", group="Crystal"))
+        loc, _ = k.surface(bvh, SKULL + Vector((x, y, 0)), (0, 0, 1))
+        d = Vector((x * 3.4, 0.18 if i != 1 else -0.53, 1 if abs(x) < 0.3 else 0.42)).normalized()
+        root = loc - d * 0.058
+        bm = lk.crystal(root, d, h, r, sides=5, twist=0.18 * i)
+        colours = {}
+        for v in bm.verts:
+            t = (v.co - root).dot(d) / h
+            c = PLUM.lerp(GOLD, k.smoothstep(0.13, 0.64, t))
+            sheen = 0.35 * k.smoothstep(0.0, r * 0.77, -(v.co - root).y + t * h * d.y)
+            colours[v] = c.lerp(GLEAM, min(1, sheen + k.smoothstep(0.28, 0.96, t)))
+        parts.append(k.part(f"Crown{i}", bm, mats["M_Crystal"], colours=colours, label="Crown", group="Crystal"))
     return parts
 
 
@@ -154,83 +229,167 @@ def build_plates(body, mats: dict) -> list:
     smaller towards the tail tip; one joined part that follows the skin under each plate."""
     bvh = k.body_bvh(body)
     bms = []
-    for (y, z, size) in ((0.12, 2.1, 0.08), (0.2, 1.85, 0.1), (0.3, 1.55, 0.11), (0.36, 1.25, 0.11)):
+    for (y, z, size) in ((-0.01, 2.66, 0.16), (0.05, 2.427, 0.15), (0.12, 2.22, 0.15),
+                         (0.19, 1.99, 0.15), (0.24, 1.75, 0.15), (0.3, 1.5, 0.15), (0.36, 1.25, 0.15)):
         hit, hn = k.surface(bvh, Vector((0, y - 0.3, z)), Vector((0, 1.0, 0.25)))
-        bms.append(k.fang(hit - hn * 0.02, hn, Vector((0, 0, 1)), size * 1.2, size * 0.9, flat=0.4))
-    path = k.path_chain(TAIL, 2)
+        bms.append(k.fang(hit - hn * 0.02, hn, Vector((0, 0, 1)), size * 1.2, size * 0.9, flat=0.7))
+    path = k.path_chain(CURL, 2)
     for i in range(1, len(path) - 2):
         c, r = Vector(path[i][0]), path[i][1][0]
         along = (Vector(path[i + 1][0]) - c).normalized()
-        up = (Vector((0, 0, 1)) - along * along.z).normalized()
+        guide = Vector((-k.smoothstep(0.68, 1.22, c.x), 0, max(0.14, 1 - c.z))) if i > 5 else Vector((0, 0, 1))
+        up = (guide - along * along.dot(guide)).normalized()
         hit, hn = k.surface(bvh, c, up)
-        size = 0.05 + 0.5 * r
+        size = 0.046 + 0.57 * r
         along = Matrix.Rotation(math.radians(5 if i % 2 else -5), 3, hn) @ along  # neighbours never share a plane
-        bms.append(k.fang(hit - hn * (0.02 + 0.004 * (i % 2)), hn, along, size * 1.1, size * 0.8, flat=0.4))
+        bms.append(k.fang(hit - hn * (0.02 + 0.004 * (i % 2)), hn, along, size * 1.1, size * 0.79, flat=0.64))
     return [k.part("Plates", lk.join(bms, "back plates"), mats["M_Plate"], label="Back plates", group="Plates")]
 
 
+def wing_spar(path, radii):
+    """Lay the curve flat while sweeping so that the tube always uses the
+    same up axis, even where the wing turns nearly vertical."""
+    turn = Matrix.Rotation(math.pi / 2, 3, "X")
+    bm = k.tube([turn @ v for v in path], radii, 10)
+    bmesh.ops.transform(bm, matrix=turn.transposed().to_4x4(), verts=bm.verts)
+    return bm
+
+
 def wing(s: int, mats: dict) -> list:
-    """One great raised golden wing on side s, a fan of separate thick feathers (the card's wing is
-    layered feathers, never a sheet): a bone arm from the back, long primaries fanning up from the
-    wrist, secondaries hanging from the arm, a front row of shorter coverts over their roots, a quill
-    joining each feather to the arm, and starlight sparkles set in the primaries."""
+    """Overlapping sweeps of gold. Each feather grows from the same rising curve,
+    with a shorter row over the roots and a dark, starry fold against the leading edge."""
     side = k.side(s)
     w = {"label": f"{side} wing", "group": "Wings", "smooth": True}
-    root, elbow, wrist = (sx(p, s) for p in WROOT)
-    back = Vector((0, 1, 0.15)).normalized()
-    arm = lambda t: root.lerp(elbow, t * 2) if t < 0.5 else elbow.lerp(wrist, t * 2 - 1)  # noqa: E731
-    parts = [k.part(f"WingArm{s}", k.tube([root, elbow, wrist], [0.085, 0.07, 0.055], 8), mats["M_Covert"], **w)]
-    rows = []  # (base, direction, length, width, thickness, depth, row)
-    for i in range(8):  # primaries from the wrist, fanning from straight up to out and down
-        a = math.radians(92 - 15 * i)
-        rows.append((wrist, Vector((math.cos(a) * s, 0.12, math.sin(a))).normalized(), 1.25 - 0.07 * i, 0.32, 0.085,
-                     0.03 + 0.05 * i, "p"))
-    for j in range(6):  # secondaries along the arm, hanging out and down
-        t = (j + 0.8) / 6.6
-        rows.append((arm(t * 0.9), Vector((0.45 * s, 0.15, -1.0)).normalized(), 0.45 + 0.35 * t, 0.28, 0.075,
-                     -0.03 - 0.05 * j, "s"))
-    for j in range(7):  # the front row: short coverts over the roots, following the fan
-        t = (j + 0.5) / 7
-        a = math.radians(70 - 22 * j)
-        rows.append((arm(0.45 + 0.55 * t), Vector((math.cos(a) * s * 0.8, 0.1, math.sin(a))).normalized(), 0.42, 0.24, 0.07,
-                     -0.09 - 0.045 * j, "c"))
-    light, dark, cov, quills, sparks = [], [], [], [], []
-    for i, (base, d, ln, wd, th, depth, row) in enumerate(rows):
-        flat = back
-        start = base + d * 0.04 + back * depth
-        bm = lk.feather(start, d, flat, ln, wd, th, curl=0.05)
-        (cov if row == "c" else light if i % 2 == 0 else dark).append(bm)
-        quills.append(k.tube([base + back * (depth * 0.5) - d * 0.01 * (i % 5), base + d * 0.16 + back * depth],
-                             [0.03, 0.022], 5))  # joins the stacked feather to the arm
-        if row == "p":  # two sparkles half sunk in the front face of each primary
-            nrm = (flat - d * flat.dot(d)).normalized()
-            for t in (0.45, 0.75) if i % 2 == 0 else (0.6,):
-                c = start + d * (ln * t) + nrm * (0.05 * ln * t * t) - nrm * (th * 0.5 * (1.0 - 0.6 * t))
-                sparks.append(k.ellipsoid(c, Vector((0.032, 0.032, 0.032)), (4, 2), k.frame_to(nrm, Vector((0, 0, 0))).to_3x3()))
-    for name, bms, mat in (("Feathers", light, "M_Feather"), ("FeathersDark", dark, "M_FeatherDark"),
-                           ("Coverts", cov + quills, "M_Covert"), ("Sparkles", sparks, "M_Spark")):
-        parts.append(k.part(f"{name}{s}", lk.join(bms, f"{name}{s}"), mats[mat], **w))
+    parts = []
+    # Trace the leading edge from the shoulder to the high inside point.
+    arc = [(0.186, 0.122, 1.89), (0.45, 0.256, 2.072), (0.666, 0.324, 2.26),
+           (0.79, 0.382, 2.51), (0.856, 0.42, 2.8), (0.948, 0.456, 3.06),
+           (1.11, 0.49, 3.239), (1.343, 0.53, 3.44), (1.53, 0.568, 3.64)]
+    edge = [sx(p, s) for p in arc]
+    parts.append(k.part(f"WingArm{s}", wing_spar(edge, [0.13, 0.135, 0.129, 0.127, 0.121, 0.127, 0.091, 0.06, 0.006]),
+                        mats["M_Plate"], **w))
+    # A gold lip hides the square feather roots on the inside of the fan.
+    rim = [v + Vector((0, -0.112, 0)) for v in edge[:-1]] + [edge[-1]]
+    parts.append(k.part(f"WingRim{s}", wing_spar(rim, [0.071, 0.068, 0.059, 0.052, 0.047, 0.053, 0.055, 0.041, 0.004]),
+                        mats["M_Plate"], **w))
+    # Tip, width and point of attachment along the curve.
+    fan = [(2.025, 3.987, 0.483, 5.46), (2.119, 3.622, 0.451, 4.93), (2.058, 3.232, 0.45, 4.28),
+           (1.945, 2.925, 0.406, 3.67), (1.85, 2.647, 0.392, 3.1), (1.728, 2.37, 0.36, 2.63),
+           (1.582, 2.142, 0.32, 2.28), (1.38, 1.971, 0.312, 1.996), (1.167, 1.848, 0.287, 1.68),
+           (0.967, 1.79, 0.266, 1.41), (0.779, 1.754, 0.247, 1.08)]
+    stars = []
+    for row in range(2):
+        for i, (x, z, width, at) in enumerate(fan):
+            base = edge[int(at)].lerp(edge[int(at) + 1], at % 1)
+            base.x += s * 0.062
+            base.y += 0.008 - row * 0.062
+            tip = sx((x, base.y + 0.154 + i * 0.018, z), s)
+            if row:
+                tip = base.lerp(tip, 0.521)
+                tip.y -= 0.112
+                width *= 0.78
+            delta = tip - base
+            length, d = delta.length, delta.normalized()
+            flat = Vector((0, 1, 0))
+            normal = (flat - d * d.y).normalized()
+            bm = lk.feather(base, d, flat, length, width, 0.105 if not row else 0.08, curl=0.03, steps=7, sides=8)
+            colours = {}
+            for v in bm.verts:
+                t = (v.co - base).dot(d) / length
+                across = abs((v.co - base).dot(d.cross(normal))) / width
+                if row:
+                    c = PLUM.lerp(GOLD, k.smoothstep(0.135, 0.88, t))
+                    c = c.lerp(LIGHT, k.smoothstep(0.49, 1, t) * 0.51)
+                else:
+                    c = COPPER.lerp(GOLD, k.smoothstep(0.04, 0.47, t))
+                    c = c.lerp(LIGHT, k.smoothstep(0.2, 0.74, t)).lerp(GLEAM, k.smoothstep(0.86, 1, t))
+                colours[v] = c.lerp(COPPER, k.smoothstep(0.39, 0.5, across) * 0.43)
+            parts.append(k.part(f"Feather{s}.{row}.{i}", bm, mats["M_Feather"], colours=colours, **w))
+            if (row and i % 2) or (not row and i == 10):
+                continue
+            t = (0.34 if row else 0.73) + 0.065 * math.sin(i * 4.2)
+            c = base + delta * t + normal * (0.03 * length * t * t - (0.04 if row else 0.052) * (1 - 0.6 * t))
+            r = 0.05 if i % 3 == 0 else 0.022
+            # Four points, with a deep keel sunk into the feather.
+            star = bmesh.new()
+            top, bottom = star.verts.new(c - 0.015 * normal), star.verts.new(c + 0.034 * normal)
+            rays = [star.verts.new(c + Vector((math.cos(j * math.pi / 4), 0, 1.35 * math.sin(j * math.pi / 4)))
+                                   * r * (0.29 if j % 2 else 1)) for j in range(8)]
+            for j in range(8):
+                star.faces.new((rays[j - 1], rays[j], top))
+                star.faces.new((rays[j], rays[j - 1], bottom))
+            stars.append(star)
+    parts.append(k.part(f"Starlight{s}", lk.join(stars, "stars"), mats["M_Spark"], **w))
     return parts
 
 
 def build_armour(body, mats: dict) -> dict:
-    """The card's golden armour, each plate riding its bone: two big plates over the chest, the belly
-    a plastron of plates in two columns, a rounded plate on each shoulder."""
+    """Round pauldrons and twin breastplates above a single stack of broad V-shaped scutes."""
     bvh = k.body_bvh(body)
-    out: dict = {"skin": []}  # the chest and belly plates bend with the skin under them
-    m = mats["M_Armour"]
+    out = {"skin": []}
+
+    def shield(name, label, centre, direction, width, height, depth, point=0.0, bone="skin"):
+        d = Vector(direction).normalized()
+        across = Vector((0, 0, 1)).cross(d).normalized()
+        up = d.cross(across)
+        bm = bmesh.new()
+        colours = {}
+        rings = []
+        # The back edge sinks into the skin. A narrow bronze bevel encloses the bright dome.
+        for radius, lift, colour in [(0.89, -0.62, PLUM), (1, 0.13, PLUM), (0.951, 0.39, COPPER),
+                                     (0.84, 0.62, GOLD), (0.49, 0.91, LIGHT), (0.16, 1, GOLD.lerp(LIGHT, 0.64))]:
+            ring = []
+            for j in range(16):
+                a = math.pi * j / 8
+                u, v = math.cos(a), math.sin(a)
+                x = radius * math.copysign(abs(u) ** 0.79, u)
+                z = radius * math.copysign(abs(v) ** 0.79, v)
+                offset = across * (width * x) + up * (height * z + point * abs(x))
+                hit, _ = k.surface(bvh, centre, d + offset)
+                vert = bm.verts.new(hit + d * (depth * lift))
+                c = colour.lerp(COPPER, 0.43 * k.smoothstep(0.06, -0.86, z)) if lift > 0.4 else colour
+                colours[vert] = c.lerp(GLEAM, 0.86 if j in (5, 6) and radius == 0.49 else 0)
+                ring.append(vert)
+            rings.append(ring)
+        for a, b in zip(rings, rings[1:]):
+            for j in range(len(a)):
+                bm.faces.new((a[j - 1], a[j], b[j], b[j - 1]))
+        bm.faces.new(rings[0])
+        bm.faces.new(rings[-1][::-1])
+        out.setdefault(bone, []).append(k.part(name, bm, mats["M_Armour"], colours=colours,
+                                                label=label, group="Armour", smooth=True))
+
+        # The flexible plates keep their painted sheen. Only rigid plates carry
+        # extra flecks of light so the two surfaces always move together.
+        if bone != "skin":
+            plate = k.body_bvh(out[bone][-1])
+            glints = []
+            for u, v, radius in ((-0.36, 0.46, 0.016), (0.023, 0.56, 0.009)):
+                ray = d + across * (u * width) + up * (v * height + abs(u) * point)
+                hit, normal, _, _ = plate.ray_cast(Vector(centre) + ray, -ray.normalized())
+                if hit is None:
+                    continue
+                tangent = (across + up * (0.64 if label != "Belly plates" else -0.57)).normalized()
+                tangent = (tangent - normal * tangent.dot(normal)).normalized()
+                frame = Matrix((tangent, normal.cross(tangent), normal)).transposed()
+                length = radius * (2.14 if u < 0 else 1.0)
+                glints.append(k.ellipsoid(hit, Vector((length, radius * 0.68, 0.007)), (8, 4), frame))
+            if glints:
+                out[bone].append(k.part(name + "Shine", lk.join(glints, "shine"), mats["M_Spark"],
+                                        smooth=True, label=label, group="Armour"))
+
+    for j, z in enumerate((1.481, 1.271, 1.059, 0.851)):
+        shield(f"Belly{j}", "Belly plates", (0, -0.06, z), (0, -1, 0), 1.165 - j * 0.038, 0.351, 0.068, 0.27,
+               bone="chest" if j == 0 else "skin")
+    for j, z in enumerate((2.089, 2.24)):
+        shield(f"Collar{j}", "Collar", (0, -0.13 - j * 0.045, z), (0, -1, 0), 1.174, 0.298, 0.051, 0.182)
     for s, side in ((1, "L"), (-1, "R")):
-        out["skin"].append(k.part(f"Pec{side}", lk.slab_on(bvh, sx((0.2, -0.1, 1.66), s), Vector((0.3 * s, -1.0, 0.15)),
-                                                            (0.22, 0.16, 0.055), sides=6, seed=3 + s, spin=-10 * s),
-                                    m, label="Chest plates", group="Armour"))
-        for j, z in enumerate((1.44, 1.26, 1.08, 0.92)):
-            out["skin"].append(k.part(f"Belly{side}{j}", lk.slab_on(bvh, sx((0.12, -0.1, z), s), Vector((0.25 * s, -1.0, -0.1 * (z < 1.0))),
-                                                                  (0.12 - 0.012 * (j == 3), 0.075, 0.045), sides=6, seed=20 + j * 3 + s,
-                                                                  bevel=0.8),
-                                    m, label="Belly plates", group="Armour"))
-        out[f"upperarm.{side}"] = [k.part(f"Shoulder{side}", lk.slab_on(bvh, sx(ARM[0], s), Vector((0.8 * s, -0.25, 0.6)),
-                                                                         (0.19, 0.17, 0.06), sides=7, seed=40 + s),
-                                          m, label=f"{k.side(s)} shoulder plate", group="Armour")]
+        shield(f"Pec{side}", "Chest plates", (s * 0.114, -0.08, 1.823), (s * 0.29, -1, 0), 0.68, 0.611, 0.102, bone="chest")
+        shield(f"Shoulder{side}", "Shoulder plates", sx(SHOULDER, s), (s * 0.5, -0.82, 0.5),
+               1.42, 1.13, 0.105, bone=f"upperarm.{side}")
+        shield(f"Cuff{side}", "Gauntlets", sx((0.746, -0.367, 1.385), s), (s * 0.355, -0.82, 0.82),
+               1.53, 1.26, 0.105, bone=f"forearm.{side}")
+        shield(f"Knee{side}", "Knee plates", sx(LEG[1], s), (s * 0.18, -1, 0), 0.97, 0.81, 0.061)
     return out
 
 
@@ -239,17 +398,17 @@ def build_claws(body, mats: dict) -> dict:
     out: dict = {}
     for s, side in ((1, "L"), (-1, "R")):
         hand = []
-        for j, dx in enumerate((-0.06, 0.0, 0.06)):
+        for j, dx in enumerate((-0.096, 0.0, 0.096)):
             d = Vector((dx * s * 2, -1.0, -0.5))
             loc, _ = k.surface(bvh, sx(HAND, s) + Vector((dx * s, 0, 0)), d)
-            hand.append(k.part(f"HandClaw{side}{j}", k.claw(loc - d.normalized() * 0.015, d, 0.09, 0.03, rings=4), mats["M_Claw"],
+            hand.append(k.part(f"HandClaw{side}{j}", k.claw(loc - d.normalized() * 0.015, d, 0.159, 0.054, curl=0.55, rings=5), mats["M_Claw"],
                                smooth=True, label=f"{k.side(s)} hand claws", group="Claws"))
         out[f"hand.{side}"] = hand
         toes = []
-        for j, dx in enumerate((-0.1, 0.0, 0.1)):
+        for j, dx in enumerate((-0.116, 0.0, 0.116)):
             d = Vector((dx * s * 1.5, -1.0, 0.1))
             loc, _ = k.surface(bvh, sx(FOOT, s) + Vector((dx * s, 0, 0)), d)
-            toes.append(k.part(f"ToeClaw{side}{j}", k.claw(loc - d.normalized() * 0.02 + Vector((0, 0, 0.015)), d, 0.1, 0.035, rings=4),
+            toes.append(k.part(f"ToeClaw{side}{j}", k.claw(loc - d.normalized() * 0.02 + Vector((0, 0, 0.015)), d, 0.145, 0.056, rings=5),
                                mats["M_Claw"], smooth=True, label=f"{k.side(s)} toe claws", group="Claws"))
         out[f"foot.{side}"] = toes
     return out
@@ -288,7 +447,7 @@ def idle_pose(t: float) -> tuple:
 ATTACK_FRAMES = 48
 ATTACK_KEYS = [  # rear back with the wings spread and arms raised, slam the arms down, the wings beating forward, settle
     (0, {}, {}, {}),
-    (14, {"spine": (-6, 0, 0), "chest": (-9, 0, 0), "neck": (-6, 0, 0), "head": (-8, 0, 0),
+    (14, {"spine": (-6, 0, 0), "chest": (-9, 0, 0), "neck": (-6, 0, 0), "head": (18, 0, 0),
           "upperarm.L": (-70, 0, -20), "upperarm.R": (-70, 0, 20), "forearm.L": (-30, 0, 0), "forearm.R": (-30, 0, 0),
           "wing.L": (-15, -20, 0), "wing.R": (-15, 20, 0), "tail.1": (-6, 0, 0)},
      {"hips": (0, 0.05, -0.02)}, {}),
@@ -348,14 +507,29 @@ def clips(rig, body) -> None:
     print("soles raised to the ground (m):", k.ground_soles(rig, body, ["walk", "attack", "hit", "idle"], LEGS))
 
 
+def keep_face_and_chest(body) -> None:
+    # Keep the face locked to its features. Keep the shoulders from pulling
+    # the skin through the breastplates when the arms swing overhead.
+    for v in body.data.vertices:
+        x, y, z = v.co
+        head = k.smoothstep(2.22, 2.395, z)
+        chest = (k.smoothstep(1.32, 1.57, z) * k.smoothstep(2.12, 1.94, z)
+                 * k.smoothstep(0.565, 0.323, abs(x)) * k.smoothstep(-0.18, -0.36, y))
+        if head or chest:
+            for g in v.groups:
+                g.weight *= 1 - head - chest
+            body.vertex_groups["head" if head else "chest"].add([v.index], head + chest, "ADD")
+
+
 def main() -> None:
     a = k.args()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = k.materials(PALETTE)
     body = k.soft_body("Crownadon", body_blobs(), VOXEL, TRI_BUDGET_BODY, relax=RELAX)
+    eye_seats(body)
     k.paint_fields(body, base_colour, masks)
-    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.75, ao=0.55, top=0.0, keep_paint=True)
-    k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size, strength=1.0)
+    k.bake_body(body, TITAN_ID, shade, a.blend_dir, a.texture_size, roughness=0.63, ao=0.45, top=0.06, rich=0.53, keep_paint=True)
+    k.bake_glow(body, TITAN_ID, shade, a.blend_dir, a.texture_size, strength=0.66)
     head = build_head(body, mats)
     plates = build_plates(body, mats)
     armour = build_armour(body, mats)
@@ -364,10 +538,12 @@ def main() -> None:
     rig = k.build_rig("Crownadon", SPECS)
     k.skin_body(body, rig)
     k.merge_groups(body, {"wing.L": "chest", "wing.R": "chest"})  # the wings carry only their feathers, never skin
+    keep_face_and_chest(body)
     k.attach_parts(body, {"head": head, "skin": plates, **wings, **claws})
-    k.attach_parts(body, armour)  # each plate follows the skin under it
+    k.attach_parts(body, armour)
     clips(rig, body)
-    k.finish(TITAN_ID, a, body, rig, head + plates + [p for ps in armour.values() for p in ps] + [p for ps in wings.values() for p in ps] + [p for ps in claws.values() for p in ps])
+    parts = [p for group in (armour, wings, claws) for pieces in group.values() for p in pieces]
+    k.finish(TITAN_ID, a, body, rig, head + plates + parts)
 
 
 main()
