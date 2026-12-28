@@ -29,29 +29,31 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 # Colours (linear RGB). Our own palette.
+BRASS = (0.78, 0.39, 0.057)
+ENAMEL = (0.012, 0.17, 0.155)
 WHITE_WOOD = (0.86, 0.84, 0.78)
-WOOD = (0.36, 0.2, 0.09)
-WOOD_LIGHT = (0.55, 0.34, 0.16)
-IRON = (0.08, 0.09, 0.1)
-IRON_LIGHT = (0.16, 0.17, 0.19)
+WOOD = (0.19, 0.063, 0.024)
+WOOD_LIGHT = (0.46, 0.183, 0.052)
+IRON = (0.027, 0.047, 0.08)
+IRON_LIGHT = (0.072, 0.135, 0.18)
 # The lamp's glass: PropRows.is_glass() and prop_glow.gdshaderinc find it by this colour (red 0.9 or
 # more, green 0.7 or more, blue 0.6 or less); it is painted flat, so every corner stays inside that.
 LAMP_GLASS = (1.0, 0.86, 0.45)
-STONE = (0.5, 0.48, 0.45)
-STONE_DARK = (0.34, 0.33, 0.31)
-WATER = (0.1, 0.32, 0.55)
-SOIL = (0.2, 0.11, 0.05)
-LEAF = (0.12, 0.42, 0.1)
-LEAF_LIGHT = (0.24, 0.55, 0.12)
-ROOF = (0.6, 0.16, 0.08)
+STONE = (0.35, 0.32, 0.29)
+STONE_DARK = (0.17, 0.19, 0.23)
+WATER = (0.025, 0.34, 0.46)
+SOIL = (0.084, 0.031, 0.016)
+LEAF = (0.023, 0.204, 0.038)
+LEAF_LIGHT = (0.112, 0.37, 0.034)
+ROOF = (0.49, 0.056, 0.024)
 ROPE = (0.62, 0.5, 0.3)
 SIGN_PAINT = (0.95, 0.92, 0.82)
-PETALS = [(0.9, 0.12, 0.15), (0.96, 0.42, 0.68), (0.95, 0.95, 0.95), (1.0, 0.7, 0.1), (0.55, 0.3, 0.9)]
+PETALS = [(0.91, 0.02, 0.044), (0.92, 0.127, 0.38), (0.95, 0.95, 0.95), (1.0, 0.7, 0.1), (0.32, 0.076, 0.75)]
 FLOWER_HEART = (1.0, 0.75, 0.12)
-STEM = (0.2, 0.5, 0.15)
+STEM = (0.047, 0.22, 0.036)
 
 # How much lighter a part is at its top than at its foot (painted light from above).
-TOP_LIGHT = 0.16
+TOP_LIGHT = 0.38
 
 
 def args() -> argparse.Namespace:
@@ -128,9 +130,14 @@ def paint(ob: bpy.types.Object, color: tuple, flat: bool = False) -> bpy.types.O
     span = max(high - low, 1e-4)
     for poly in me.polygons:
         for li in poly.loop_indices:
-            z = me.vertices[me.loops[li].vertex_index].co.z
+            x, y, z = me.vertices[me.loops[li].vertex_index].co
             k = 1.0 if flat else (1.0 - TOP_LIGHT * 0.6) + TOP_LIGHT * (z - low) / span
-            attr.data[li].color = (min(color[0] * k, 1.0), min(color[1] * k, 1.0), min(color[2] * k, 1.0), 1.0)
+            # A broad wash from the sunny side, cooler in the lower half.
+            if not flat:
+                k *= 0.955 + 0.06 * math.sin(4.2 * x + 3.1 * y + 1.5 * z)
+            warm = 0.0 if flat else 0.09 * ((z - low) / span - 0.5)
+            attr.data[li].color = (min(color[0] * (k + warm), 1.0), min(color[1] * k, 1.0),
+                                   min(color[2] * (k - warm), 1.0), 1.0)
     me.materials.clear()
     me.materials.append(vertex_colour_material())
     return ob
@@ -306,19 +313,40 @@ def join(name: str, parts: list) -> bpy.types.Object:
     return ob
 
 
+def inlay(size: tuple, centre: tuple, colour: tuple, turn: Matrix | None = None) -> Part:
+    """Painted rectangle in the front plane, rotated with its support. Two triangles."""
+    w, h = size[0] * 0.5, size[1] * 0.5
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new(point) for point in [(-w, 0, -h), (w, 0, -h), (w, 0, h), (-w, 0, h)]])
+    _transform(bm, Matrix.Translation(centre) @ (turn.to_4x4() if turn is not None else Matrix.Identity(4)))
+    return Part(bm, colour, smooth=False, keep_winding=True)
+
+
+def bench_trim(carved: bool) -> list:
+    parts = []
+    for x in (-0.7, 0.7):
+        parts.append(block((0.088, 0.088, 0.045), (x, -0.16, 0.09), BRASS, 0.0))
+        parts.append(block((0.088, 0.213, 0.035), (x, -0.046, 0.679), WOOD, 0.0))
+        for z in ((0.7,) if carved else (0.6, 0.76)):
+            parts.append(tube(0.023, 0.019, 0.038, (x, 0.186, z), BRASS, sides=6,
+                              axis=Matrix.Rotation(math.pi / 2, 3, "X")))
+    return parts
+
+
 def fence(name: str) -> list:
     """A 2 m piece of white picket fence (rows of pieces line up end to end). 0.9 m tall."""
     rng = random.Random(1)
     parts = [
-        block((1.98, 0.05, 0.08), (0.0, 0.03, 0.3), WHITE_WOOD, 0.012),
-        block((1.98, 0.05, 0.08), (0.0, 0.03, 0.68), WHITE_WOOD, 0.012),
+        block((1.98, 0.05, 0.08), (0.0, 0.03, 0.3), (0.37, 0.51, 0.48), 0.012),
+        block((1.98, 0.05, 0.08), (0.0, 0.03, 0.68), (0.37, 0.51, 0.48), 0.012),
     ]
     # Pickets stand in front of the rails (their backs 2 mm into them, so they meet) with a pointed top.
     for i in range(5):
         x = -0.8 + 0.4 * i
-        outline = [(-0.05, 0.0), (0.05, 0.0), (0.05, 0.8), (0.0, 0.9), (-0.05, 0.8)]
-        place = Matrix.Translation((x, -0.023, 0.0))
+        outline = [(-0.073, 0.0), (0.073, 0.0), (0.073, 0.77), (0.0, 0.9), (-0.073, 0.77)]
+        place = Matrix.Translation((x, -0.021, 0.0))
         # Plain flat faces (as the bench's slim bars): a rounded edge on a slat 3 cm thick does not show.
+        parts.append(inlay((0.056, 0.056), (x, -0.023, 0.68), ENAMEL, Matrix.Rotation(math.pi / 4, 3, "Y")))
         parts.append(slab(outline, 0.03, shade(rng, WHITE_WOOD, 0.03), 0.0, place))
     return parts
 
@@ -346,10 +374,13 @@ def lamp_post(name: str) -> list:
     _transform(roof, Matrix.Translation((0.0, 0.0, 2.945)) @ Matrix.Rotation(math.pi / 4.0, 4, "Z"))
     # An un-bevelled pyramid keeps plain flat faces: weighted normals would let its big bottom face
     # turn the corners' normals downwards and render the slopes dark.
-    roof_part = Part(roof, IRON, smooth=False)
+    roof_part = Part(roof, ENAMEL, smooth=False)
     roof_part.flat = True
     parts.append(roof_part)
-    parts.append(ball(0.04, (0.0, 0.0, 3.05), IRON_LIGHT, detail=0))
+    parts.append(ball(0.04, (0.0, 0.0, 3.05), BRASS, detail=0))
+    for z, r in ((0.24, 0.11), (2.37, 0.08)):
+        parts.append(tube(r, r, 0.043, (0.0, 0.0, z), BRASS, sides=8))
+    parts.append(block((0.335, 0.335, 0.024), (0.0, 0.0, 2.831), BRASS, 0.0))
     return parts
 
 
@@ -380,6 +411,11 @@ def flower_bed(name: str) -> list:
         parts.append(star((x, y, 0.22), 0.15, 0.06, 7, shade(rng, LEAF if i % 2 else LEAF_LIGHT, 0.06), rng.uniform(0, 1), 0.03))
         lean = Matrix.Rotation(rng.uniform(0.1, 0.3), 3, Vector((math.cos(i * 2.4), math.sin(i * 2.4), 0.0)))
         parts += flower((x, y, 0.22), PETALS[(i * 3 + row) % len(PETALS)], rng.uniform(0, 1), lean)
+    for x in (-0.95, 0.95):
+        for y in (-0.4, 0.4):
+            parts.append(block((0.116, 0.116, 0.056), (x, y, 0.275), ENAMEL, 0.01))
+    for y in (-0.39, 0.39):
+        parts.append(block((1.8, 0.11, 0.022), (0.0, y, 0.241), BRASS, 0.0))
     return parts
 
 
@@ -450,22 +486,24 @@ def sign(name: str) -> list:
     cap = bmesh.new()
     bmesh.ops.create_cone(cap, cap_ends=True, segments=4, radius1=0.1, radius2=0.0, depth=0.08)
     _transform(cap, Matrix.Translation((0.0, 0.0, 1.66)) @ Matrix.Rotation(math.pi / 4.0, 4, "Z"))
-    cap_part = Part(cap, WOOD, smooth=False)
+    cap_part = Part(cap, BRASS, smooth=False)
     cap_part.flat = True  # an un-bevelled pyramid keeps flat faces (as the lamp's roof)
     parts.append(cap_part)
     # Two planks, a little apart in shade, in a darker frame, in front of the post.
     for z in (1.29, 1.51):
-        parts.append(block((1.0, 0.05, 0.2), (0.0, -0.085, z), shade(rng, WOOD_LIGHT, 0.06), 0.012))
+        parts.append(block((1.0, 0.05, 0.2), (0.0, -0.085, z), shade(rng, (0.62, 0.309, 0.077), 0.06), 0.012))
     for z in (1.17, 1.63):
-        parts.append(block((1.1, 0.07, 0.05), (0.0, -0.085, z), WOOD, 0.015))
+        parts.append(block((1.1, 0.07, 0.05), (0.0, -0.085, z), ENAMEL, 0.015))
     for x in (-0.525, 0.525):
-        parts.append(block((0.05, 0.07, 0.41), (x, -0.085, 1.4), WOOD, 0.015))
+        parts.append(block((0.05, 0.07, 0.41), (x, -0.085, 1.4), ENAMEL, 0.015))
     # The arrow points up (north, the way to the wild area), standing 2.5 cm out of the board.
     arrow = [(-0.07, 0.0), (0.07, 0.0), (0.07, 0.2), (0.17, 0.2), (0.0, 0.38), (-0.17, 0.2), (-0.07, 0.2)]
     parts.append(slab(arrow, 0.026, SIGN_PAINT, 0.006, Matrix.Translation((0.0, -0.135, 1.21))))
     for x in (-0.42, 0.42):
         for z in (1.29, 1.51):
-            parts.append(ball(0.014, (x, -0.11, z), IRON_LIGHT, squash=0.6, detail=0))
+            parts.append(ball(0.023, (x, -0.11, z), BRASS, squash=0.6, detail=0))
+    for z, colour in ((0.19, ENAMEL), (0.32, BRASS), (1.08, BRASS)):
+        parts.append(block((0.138, 0.138, 0.063), (0.0, 0.0, z), colour, 0.0))
     return parts
 
 
@@ -511,6 +549,22 @@ def well(name: str) -> list:
             parts.append(block((1.95 - 0.03 * (row % 2), 0.27, 0.05), (0.0, side * y, 2.10 + (0.68 - y) * 0.6), shade(rng, ROOF, 0.07),
                                0.02, tilt))
     parts.append(block((2.0, 0.12, 0.1), (0.0, 0.0, 2.52), WOOD, 0.02))
+    # Short staggered seams break each long shingle course into tiles.
+    for side in (-1, 1):
+        turn = Matrix.Rotation(-math.pi / 2 - side * 0.55, 3, "X")
+        for row, y in enumerate((0.68, 0.48, 0.28, 0.13)):
+            for k in range(4):
+                x = (k - 1.5) * 0.43 + (0.1 if row % 2 else -0.1)
+                parts.append(inlay((0.016, 0.21), (x, side * (y + 0.0146), 2.124 + (0.68 - y) * 0.6),
+                                   (0.245, 0.034, 0.013), turn))
+    # Rope wound around the spindle and a dark open bucket with an iron foot.
+    for i in range(-3, 4):
+        parts.append(tube(0.08, 0.084, 0.036, (0.037 * i, 0, 1.72), ROPE, sides=8, axis=winch))
+    parts.append(tube(0.11, 0.11, 0.025, (0, 0, 1.08), IRON, sides=10))
+    parts.append(tube(0.102, 0.102, 0.008, (0, 0, 1.265), SOIL, sides=10))
+    for x in (-0.72, 0.72):
+        for z in (0.93, 1.71, 2.18):
+            parts.append(block((0.14, 0.14, 0.072), (x, 0, z), BRASS, 0.0))
     return parts
 
 
@@ -518,7 +572,7 @@ def bench(name: str) -> list:
     """A wooden park bench, 1.6 m long, seat at 0.45 m: iron sides with arm rests, three seat
     slats and two back slats, each its own shade."""
     rng = random.Random(6)
-    parts = []
+    parts = bench_trim(False)
     for x in (-0.7, 0.7):
         parts.append(block((0.07, 0.07, 0.44), (x, -0.16, 0.22), IRON, 0.0))
         parts.append(block((0.07, 0.07, 0.86), (x, 0.17, 0.43), IRON, 0.0))

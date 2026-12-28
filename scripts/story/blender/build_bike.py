@@ -73,8 +73,8 @@ def vertex_colour_material() -> bpy.types.Material:
 
 
 # Linear paint swatches. Lighter enamel picks out the lugs and mudguard piping.
-TEAL = (.015, .40, .36)
-MINT = (.055, .63, .51)
+TEAL = (.004, .36, .407)
+MINT = (.028, .74, .586)
 DEEP = (.012, .16, .19)
 TYRE = (.092, .084, .090)
 STEEL = (.49, .61, .67)
@@ -83,7 +83,7 @@ CREAM = (.97, .84, .59)
 RED = (.79, .047, .043)
 BRASS = (.97, .51, .075)
 HIDE = (.32, .094, .045)
-WICKER = (.75, .395, .114)
+WICKER = (.69, .29, .06)
 DARK = (.12, .039, .026)
 
 
@@ -317,11 +317,11 @@ def basket(m):
     colours = [HIDE]
     for i in range(6):
         rows.extend([ring((i+.47)/6,.005),ring((i+.95)/6,-.002)])
-        reed = tint(WICKER, 1.02 if i%2 else .9)
+        reed = TEAL if i == 4 else CREAM if i == 3 else tint(WICKER, 1.02 if i%2 else .9)
         colours.extend([reed,tint(reed,1.12)])
     rows.extend([ring(.962,.01), ring(1.028,.011), ring(1.068,.002),
                  ring(1.038,-.011),ring(.962,-.012),ring(.08,-.014)])
-    colours.extend([HIDE,tint(WICKER,.86),WICKER,tint(WICKER,1.25),WICKER,tint(WICKER,.68)])
+    colours.extend([HIDE,DEEP,TEAL,MINT,WICKER,tint(WICKER,.68)])
     m.loft(rows, bands(*colours), [1,1]+[v for i in range(6) for v in (1.04,.72)]
            +[.8,1,1.1,1,.84,.56])
     for j in range(12):
@@ -356,7 +356,7 @@ def fender(m, axle, start, end, stay, steps):
         a = math.radians(degrees)
         return (x,axle+r*math.sin(a),.25+r*math.cos(a))
     rows = [[point(x,r,start+(end-start)*i/steps) for x,r in section] for i in range(steps+1)]
-    m.loft(rows, lambda i,j: (TEAL if j in (0,5) else CREAM if j < 6 else tint(CREAM,.63)),
+    m.loft(rows, lambda i,j: (BRASS if j in (1,4) else TEAL if j in (2,3) else DEEP),
            seams=(0,6))
     for s in (-1,1):
         m.rod((.05*s,axle,.25),point(.035*s,.27,stay),.0045,STEEL,6, caps=(False,True))
@@ -411,6 +411,8 @@ def wheel(name, axle_y):
         if i in (0,13,14):
             return STEEL
         if i in (1,12):
+            return BRASS
+        if i in (2,11):
             return CREAM
         if 5 <= i <= 8:
             return tint(TYRE,.64 if j%2 else 1.2)

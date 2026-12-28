@@ -35,12 +35,12 @@ WIDTH = 3.0
 RISE = 0.45
 RAIL_AT = 1.62
 
-PLANK = (0.32, 0.147, 0.065)
-PLANK_LIGHT = (0.49, 0.258, 0.108)
-PLANK_DARK = (0.23, 0.103, 0.052)
+PLANK = (0.23, 0.079, 0.029)
+PLANK_LIGHT = (0.43, 0.183, 0.054)
+PLANK_DARK = (0.155, 0.048, 0.019)
 BEAM = (0.116, 0.049, 0.026)
-POST = (0.26, 0.117, 0.048)
-RAIL = (0.40, 0.20, 0.081)
+POST = (0.081, 0.032, 0.024)
+RAIL = (0.39, 0.105, 0.021)
 
 
 def deck(y: float) -> float:
@@ -111,12 +111,13 @@ def timber(shape: Shape, x: float, stations: list, width: float, thick: float, a
 def post(shape: Shape, x: float, y: float) -> None:
     points, normals, colours, faces = [], [], [], []
     for width, height, colour in [(0.07, -0.06, BEAM), (0.07, 1.094, POST),
-                                  (0.09, 1.055, RAIL), (0.064, 1.105, PLANK_LIGHT)]:
+                                  (0.105, 1.045, POST), (0.079, 1.105, (0.75, 0.377, 0.062)),
+                                  (0.079, 0.37, BEAM), (0.079, 0.45, (0.78, 0.373, 0.065))]:
         for dx, dy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
             points.append((x + dx * width, y + dy * width, deck(y) + height))
             normals.append((dx, dy, 3.2 if height > 1.1 else 0.25))
             colours.append(times(colour, 1.2 if dx == dy else 0.79))
-    for k in (0, 8):
+    for k in (0, 8, 16):
         for i in range(4):
             a, b = k + i, k + (i + 1) % 4
             faces.append((a, b, b + 4, a + 4))
@@ -147,7 +148,7 @@ def bridge(name: str) -> object:
         timber(shape, side * 1.05, stations, 0.16, 0.2, -0.06, BEAM)
         for y in posts:
             post(shape, side * RAIL_AT, y)
-        timber(shape, side * RAIL_AT, posts, 0.08, 0.08, 0.98, RAIL)
+        timber(shape, side * RAIL_AT, posts, 0.118, 0.103, 0.98, RAIL)
         timber(shape, side * RAIL_AT, posts, 0.06, 0.06, 0.52, POST)
         for y in (-LENGTH / 2 + 0.25, LENGTH / 2 - 0.25):
             stone(shape, int(91 + side * 18 + y), (side * 2.0, y, -0.13), (0.26, 0.25, 0.156), 1, moss=-1)
@@ -162,9 +163,13 @@ def bank_stones(name: str) -> object:
             (103, 0.245, -0.14, 0.204, 0.154, 0.16, 0.54, 0.74),
             (105, 0.17, 0.205, 0.16, 0.122, 0.125, 0.38, 1.14),
             (107, -0.18, -0.258, 0.125, 0.091, 0.09, -0.17, 0.84)]:
-        tones = ((0.055, 0.051, 0.069), times((0.24, 0.222, 0.207), light), times((0.55, 0.53, 0.48), light))
+        tones = ((0.055, 0.051, 0.069), times((0.092, 0.138, 0.158), light), times((0.36, 0.39, 0.362), light))
         stone(shape, seed, (x, y, -h * 0.15), (a, b, h / 2), 2, moss=0.74 if seed == 101 else -1,
               turn=angle, cuts=2, sink=0.54, tones=tones, wet=h * 0.48)
+    for i, (p, c) in enumerate(zip(shape.points, shape.colours)):
+        # Dark blue water line with a broken green edge above it.
+        wet = soft(-0.02, 0.146, p.z + 0.018 * math.sin(p.x * 31))
+        shape.colours[i] = mix((0.014, 0.041, 0.064), (c[0] * 0.58, c[1] * 0.79, c[2] * 0.87), wet)
     return shape.finish(name, piece_kit.palette())
 
 
@@ -176,15 +181,15 @@ def undergrowth(name: str) -> object:
     for i in range(10):
         a = math.tau * i / 10 + rng.uniform(-0.15, 0.15)
         leaf(shape, (0.06 * math.cos(a), 0.06 * math.sin(a), 0), a, rng.uniform(0.48, 0.66),
-             rng.uniform(0.24, 0.4), rng.uniform(0.44, 0.59), 0.34, heart, (0.09, 0.38, 0.055), steps=3)
+             rng.uniform(0.24, 0.4), rng.uniform(0.44, 0.59), 0.34, heart, (0.012, 0.193, 0.048), steps=3)
     for i in range(6):
         a = math.tau * (i + 0.39) / 6 + rng.uniform(-0.19, 0.19)
         leaf(shape, (0.03 * math.cos(a), 0.03 * math.sin(a), 0.02), a, rng.uniform(0.54, 0.74), 0.21,
-             rng.uniform(0.73, 0.88), rng.uniform(0.28, 0.48), heart, (0.30, 0.61, 0.046), steps=6, jag=0.52)
+             rng.uniform(0.73, 0.88), rng.uniform(0.28, 0.48), heart, (0.137, 0.403, 0.024), steps=6, jag=0.52)
     for i in range(4):
         a = math.tau * i / 4 + 0.65
         leaf(shape, (0.01 * math.cos(a), 0.01 * math.sin(a), 0), a, 0.25, 0.19, 0.8, 0.06,
-             heart, (0.41, 0.69, 0.075))
+             heart, (0.31, 0.55, 0.04))
     return shape.finish(name, piece_kit.palette())
 
 
@@ -196,12 +201,15 @@ def treeline(name: str) -> object:
                                       (-0.27, 0.21, 7.42, 1.12), (1.48, -0.09, 6.48, 1.15),
                                       (3.1, 0.19, 5.46, 0.97)]):
         dark = (0.004, 0.026, 0.026)
-        light = mix((0.024, 0.138, 0.105), (0.13, 0.29, 0.064), (0.35, 0.76, 0.06, 0.58, 0.93)[i])
+        light = mix((0.021, 0.205, 0.148), (0.149, 0.351, 0.068), (0.35, 0.76, 0.06, 0.58, 0.93)[i])
         first = len(shape.points)
         conifer(shape, rng, (x, y, 0), h, r, 4, 4, dark, light, start=0.035)
         for j in range(first, len(shape.points)):
             p = shape.points[j]
-            shape.colours[j] = mix(dark, shape.colours[j], 0.18 + 0.82 * soft(0, h, p.z))
+            # The outer needles catch warm light. Each skirt shades the one below it.
+            tip = min(1, math.hypot(p.x - x, p.y - y) / r)
+            sun = mix(shape.colours[j], (0.17, 0.43, 0.092), 0.48 * tip)
+            shape.colours[j] = mix(dark, sun, 0.55 + 0.45 * soft(0, h, p.z))
     for x, y, h, turn in [(-2.47, -0.32, 2.77, 0.1), (2.15, -0.28, 3.18, 0.6)]:
         points, colours, normals, faces = [], [], [], []
         for radius, z in [(1.0, 0), (0.93, 0.69)]:
@@ -209,7 +217,7 @@ def treeline(name: str) -> object:
                 a = turn + math.tau * i / 6
                 d = Vector((math.cos(a), math.sin(a), 0))
                 points.append((x + 1.57 * d.x * radius, y + 0.94 * d.y * radius, z * h * rng.uniform(0.88, 1.1)))
-                colours.append(mix((0.004, 0.036, 0.023), (0.046, 0.144, 0.049), z))
+                colours.append(mix((0.004, 0.036, 0.023), (0.019, 0.098, 0.053), z))
                 normals.append(d + UP * z)
         points.append((x, y, h))
         colours.append((0.095, 0.228, 0.05))

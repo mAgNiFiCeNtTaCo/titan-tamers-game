@@ -25,7 +25,7 @@ from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_props as bp  # noqa: E402  (Blender runs this file as a script; its folder is added by hand)
-from build_props import Part, ball, block, join, shade, slab, star, tube  # noqa: E402
+from build_props import BRASS, Part, ball, block, inlay, join, shade, slab, star, tube  # noqa: E402
 
 
 def lin(hex_colour: str) -> tuple:
@@ -38,34 +38,34 @@ def lin(hex_colour: str) -> tuple:
 
 
 # The palette.
-BRICK = lin("a5442e")
+BRICK = lin("903a28")
 BRICK_DARK = lin("7e3222")
 LIMESTONE = lin("e8dcc4")
-GREEN = lin("2f6b4f")
-GREEN_DARK = lin("214c38")
-BUTTER = lin("f2c85b")
+GREEN = lin("15705c")
+GREEN_DARK = lin("103d3b")
+BUTTER = lin("ecac32")
 WHITE = lin("f7f3ea")
-RED = lin("c8322b")
+RED = lin("b91e26")
 VERDIGRIS = lin("5fa39a")
 GRAVEL = lin("c9ae84")
-BLOSSOM_PINK = lin("d9579b")
+BLOSSOM_PINK = lin("dc3473")
 BLOSSOM_WHITE = lin("fff4f6")
-CREEK = lin("3e8fa8")
+CREEK = lin("178ba7")
 NAVY = lin("24458f")
 GOLD = lin("f0c030")
 WOOD = bp.WOOD
 WOOD_LIGHT = bp.WOOD_LIGHT
 WOOD_GREY = lin("8a7d6b")
 IRON = bp.IRON
-STEEL = lin("8e959c")
+STEEL = lin("7997b0")
 SOIL = bp.SOIL
 LEAF = bp.LEAF
 LEAF_LIGHT = bp.LEAF_LIGHT
-STRAW = lin("e3c47a")
+STRAW = lin("d59435")
 DENIM = lin("4a6fa5")
-APPLE = lin("c0262b")
+APPLE = lin("bd111c")
 APPLE_GREEN = lin("8fb43a")
-PUMPKIN = lin("e07b24")
+PUMPKIN = lin("e8530c")
 JAR = lin("e9a43c")
 CANVAS = lin("f1ece0")
 BRONZE = lin("8c6a3e")
@@ -117,13 +117,26 @@ def striped_awning(width: float, depth: float, high: float, low: float, colour: 
     for i in range(stripes):
         x = -width / 2.0 + width * (i + 0.5) / stripes
         c = colour if i % 2 == 0 else WHITE
-        parts.append(block((width / stripes + 0.004, along, 0.03), (x, y_back - depth / 2.0, (high + low) / 2.0), c, 0.004,
-                           Matrix.Rotation(-tilt, 3, "X")))
-        parts.append(block((width / stripes - 0.02, 0.02, 0.14), (x, y_back - depth - 0.01, low - 0.07), c, 0.006))
+        lip = -0.001 if i == 0 else 0.001 if i == stripes - 1 else 0
+        parts.append(block((width / stripes + 2 * abs(lip), along, 0.03),
+                           (x + lip, y_back - depth / 2.0, (high + low) / 2.0), c, 0.004,
+                           Matrix.Rotation(tilt, 3, "X")))
+        half = width / stripes / 2 - 0.004
+        # The canvas overhang must clear the 1.7 m walkable headroom.
+        hem = [(-half, 0), (-half, -0.062), (-half * 0.62, -0.114), (0, -0.135),
+               (half * 0.62, -0.114), (half, -0.062), (half, 0)]
+        parts.append(slab(hem, 0.025, c, 0.0, Matrix.Translation((x, y_back - depth - 0.02, low))))
     return parts
 
 
 # ---------------------------------------------------------------- downtown
+
+
+def garden_flower(at: tuple, r: float, colour: tuple, turn: float) -> list:
+    """A rosette and gold heart for beds viewed mostly from above."""
+    x, y, z = at
+    return [star(at, r, r * 0.48, 6, colour, turn, r * 0.28),
+            star((x, y, z + r * 0.24), r * 0.38, r * 0.33, 3, GOLD, turn, r * 0.14)]
 
 
 def lamp_downtown(name: str, banner: bool = False) -> list:
@@ -161,6 +174,14 @@ def lamp_downtown(name: str, banner: bool = False) -> list:
         parts.append(block((0.42, 0.02, 0.1), (-0.28, 0.0, 1.88), GOLD, 0.004))
         parts.append(slab([(-0.1, 0.0), (0.1, 0.0), (0.1, 0.12), (0.0, 0.22), (-0.1, 0.12)], 0.012, GOLD, 0.0,
                           Matrix.Translation((-0.28, -0.012, 2.28))))
+    for z, radius in ((0.42, 0.109), (2.86, 0.084)):
+        parts.append(tube(radius, radius, 0.049, (0, 0, z), BRASS, sides=8))
+    for side in (-1, 1):
+        parts.append(block((0.4, 0.038, 0.038), (side * 0.17, 0, 2.84), GREEN, 0.0,
+                           Matrix.Rotation(-side * 0.67, 3, "Y")))
+    if banner:
+        parts.append(inlay((0.38, 0.033), (-0.28, -0.01, 2.64), GOLD))
+        parts.append(inlay((0.085, 0.085), (-0.28, -0.015, 2.16), WHITE, Matrix.Rotation(0.785, 3, "Y")))
     return parts
 
 
@@ -172,7 +193,7 @@ def bench_green(name: str, carved: bool = False) -> list:
     """A park bench in market-green iron with warm slats, 1.6 m (the town's, recoloured; the platform's
     has a deep back board for its carved name)."""
     rng = random.Random(12)
-    parts = []
+    parts = bp.bench_trim(carved)
     for x in (-0.7, 0.7):
         parts.append(block((0.07, 0.07, 0.44), (x, -0.16, 0.22), GREEN_DARK, 0.0))
         parts.append(block((0.07, 0.07, 0.86), (x, 0.17, 0.43), GREEN_DARK, 0.0))
@@ -183,7 +204,8 @@ def bench_green(name: str, carved: bool = False) -> list:
         parts.append(block((1.6, 0.12, 0.05), (0.0, y, 0.455), shade(rng, WOOD_LIGHT), 0.015))
     if carved:
         parts.append(block((1.6, 0.06, 0.3), (0.0, 0.205, 0.7), shade(rng, WOOD_LIGHT), 0.015))
-        # The carved letters: a darker groove band.
+        for x in (-0.46, 0, 0.46):
+            parts.append(inlay((0.062, 0.062), (x, 0.164, 0.7), GOLD, Matrix.Rotation(math.pi / 4, 3, "Y")))
         parts.append(block((1.1, 0.01, 0.08), (0.0, 0.172, 0.7), WOOD, 0.0))
     else:
         for z in (0.6, 0.76):
@@ -213,10 +235,17 @@ def bike_rack(name: str) -> list:
             parts.append(block((0.2, 0.03, 0.04), (wx + 0.31 * math.cos(a), -0.12, 0.33 + 0.31 * math.sin(a)), IRON, 0.0,
                                Matrix.Rotation(-a - math.pi / 2, 3, "Y")))
     parts.append(block((0.9, 0.04, 0.05), (0.0, -0.12, 0.62), RED, 0.0))
-    parts.append(block((0.6, 0.04, 0.05), (-0.18, -0.12, 0.48), RED, 0.0, Matrix.Rotation(0.6, 3, "Y")))
-    parts.append(block((0.05, 0.04, 0.4), (0.42, -0.12, 0.6), RED, 0.0))
+    parts.append(block((0.365, 0.04, 0.05), (-0.391, -0.12, 0.475), RED, 0.0, Matrix.Rotation(-0.94, 3, "Y")))
+    parts.append(block((0.05, 0.04, 0.49), (0.46, -0.12, 0.565), RED, 0.0, Matrix.Rotation(-0.18, 3, "Y")))
     parts.append(block((0.04, 0.4, 0.04), (0.44, -0.12, 0.82), IRON, 0.0))
     parts.append(block((0.22, 0.1, 0.05), (-0.3, -0.12, 0.78), IRON, 0.02))
+    for wx in (-0.5, 0.5):
+        for a in (0, math.pi / 3, -math.pi / 3):
+            parts.append(block((0.59, 0.012, 0.014), (wx, -0.12, 0.33), STEEL, 0.0, Matrix.Rotation(a, 3, "Y")))
+        parts.append(ball(0.048, (wx, -0.12, 0.33), GOLD, detail=1))
+    parts.append(block((0.04, 0.04, 0.47), (-0.22, -0.12, 0.537), RED, 0.0, Matrix.Rotation(-0.4, 3, "Y")))
+    parts.append(block((0.42, 0.035, 0.035), (-0.31, -0.12, 0.33), RED, 0.0))
+    parts.append(block((0.62, 0.035, 0.035), (0.15, -0.12, 0.48), RED, 0.0, Matrix.Rotation(-0.52, 3, "Y")))
     return parts
 
 
@@ -226,9 +255,14 @@ def news_box(name: str) -> list:
     for x in (-0.18, 0.18):
         for y in (-0.15, 0.15):
             parts.append(block((0.04, 0.04, 0.32), (x, y, 0.16), IRON, 0.0))
-    parts.append(block((0.38, 0.02, 0.22), (0.0, -0.215, 0.72), lin("dfe8ee"), 0.0))
+    parts.append(block((0.38, 0.016, 0.22), (0.0, -0.215, 0.72), lin("dfe8ee"), 0.0))
     parts.append(block((0.4, 0.02, 0.06), (0.0, -0.215, 0.88), GOLD, 0.0))
     parts.append(block((0.5, 0.44, 0.04), (0.0, 0.0, 0.95), NAVY, 0.01))
+    parts.append(inlay((0.32, 0.035), (0, -0.225, 0.79), RED))
+    parts.append(inlay((0.11, 0.092), (-0.1, -0.225, 0.694), CREEK))
+    for z in (0.66, 0.697, 0.734):
+        parts.append(inlay((0.16, 0.014), (0.07, -0.225, z), IRON))
+    parts.append(inlay((0.19, 0.036), (0, -0.212, 0.518), IRON))
     return parts
 
 
@@ -236,14 +270,16 @@ def hydrant(name: str) -> list:
     """A yellow fire hydrant with a dome, two side nozzles and a chain. 0.75 m."""
     yellow = lin("f2c230")
     return [
+        tube(0.125, 0.125, 0.048, (0, 0, 0.11), RED, sides=10),
+        tube(0.04, 0.04, 0.022, (0, -0.178, 0.3), IRON, sides=6, axis=Matrix.Rotation(math.pi / 2, 3, "X")),
         tube(0.17, 0.17, 0.06, (0.0, 0.0, 0.0), yellow, sides=10),
         tube(0.12, 0.11, 0.5, (0.0, 0.0, 0.06), yellow, sides=10),
         tube(0.15, 0.15, 0.05, (0.0, 0.0, 0.54), yellow, sides=10),
         ball(0.12, (0.0, 0.0, 0.6), yellow, squash=0.8, detail=1),
-        tube(0.03, 0.02, 0.06, (0.0, 0.0, 0.69), yellow, sides=6),
+        tube(0.03, 0.02, 0.06, (0.0, 0.0, 0.69), IRON, sides=6),
         tube(0.05, 0.05, 0.12, (0.1, 0.0, 0.38), RED, sides=6, axis=Matrix.Rotation(math.pi / 2, 3, "Y")),
         tube(0.05, 0.05, 0.12, (-0.1, 0.0, 0.38), RED, sides=6, axis=Matrix.Rotation(-math.pi / 2, 3, "Y")),
-        tube(0.065, 0.065, 0.1, (0.0, -0.1, 0.3), yellow, sides=8, axis=Matrix.Rotation(math.pi / 2, 3, "X")),
+        tube(0.065, 0.065, 0.094, (0.0, -0.1, 0.3), RED, sides=8, axis=Matrix.Rotation(math.pi / 2, 3, "X")),
     ]
 
 
@@ -253,11 +289,15 @@ def trash_bin(name: str) -> list:
     parts = [tube(0.26, 0.26, 0.06, (0.0, 0.0, 0.0), GREEN_DARK, sides=10)]
     for k in range(10):
         a = k * 2.0 * math.pi / 10.0
-        parts.append(block((0.13, 0.03, 0.8), (0.24 * math.cos(a), 0.24 * math.sin(a), 0.46), shade(rng, GREEN, 0.06), 0.008,
+        parts.append(block((0.13, 0.03, 0.8), (0.232 * math.cos(a), 0.232 * math.sin(a), 0.46), shade(rng, GREEN, 0.06), 0.008,
                            Matrix.Rotation(a + math.pi / 2, 3, "Z")))
     parts.append(tube(0.24, 0.24, 0.72, (0.0, 0.0, 0.08), GREEN_DARK, sides=10))
     parts.append(ball(0.29, (0.0, 0.0, 0.86), GREEN_DARK, squash=0.4, detail=1))
     parts.append(ball(0.04, (0.0, 0.0, 0.98), GOLD, detail=0))
+    for z in (0.11, 0.815):
+        parts.append(tube(0.26013, 0.26013, 0.039, (0, 0, z), BRASS, sides=10))
+    parts.append(block((0.275, 0.04, 0.13), (0, -0.240, 0.68), IRON, 0.01))
+    parts.append(block((0.29, 0.055, 0.024), (0, -0.2326, 0.752), GREEN_DARK, 0.0))
     return parts
 
 
@@ -268,7 +308,8 @@ def redbud(at: tuple, height: float, rng: random.Random, colour: tuple = BLOSSOM
     for k in range(3):
         a = k * 2.0 * math.pi / 3.0 + 0.4
         parts.append(tube(0.04, 0.025, height * 0.35, (x, y, z + height * 0.45), lin("4a3428"), sides=5,
-                          axis=Matrix.Rotation(0.55, 3, "Y") @ Matrix.Rotation(a, 3, "Z")))
+                          axis=Matrix.Rotation(a, 3, "Z") @ Matrix.Rotation(0.55, 3, "Y")))
+    parts.append(ball(0.48, (x, y, z + height * 0.8), colour, detail=1))
     for k in range(9):
         a = k * 2.0 * math.pi / 9.0
         r = 0.45 + 0.25 * (k % 3) / 2.0
@@ -319,8 +360,14 @@ def brick_planter(name: str) -> list:
     parts.append(block((1.12, 1.12, 0.06), (0.0, 0.0, 0.5), SOIL, 0.01))
     for k in range(6):
         a = k * math.pi / 3.0 + 0.3
-        parts.append(star((0.4 * math.cos(a), 0.4 * math.sin(a), 0.53), 0.09, 0.04, 6, lin("ffd23f"), k * 0.2, 0.03))
+        at = (0.4 * math.cos(a), 0.4 * math.sin(a), 0.53)
+        parts.append(star(at, 0.17, 0.06, 6, LEAF, k * 0.2, 0.06))
+        parts += garden_flower((*at[:2], 0.58), 0.11, BUTTER, k)
     parts += redbud((0.0, 0.0, 0.5), 2.4, rng)
+    for row in range(4):
+        for k in range(3):
+            x = -0.51 + k * 0.42 + 0.18 * (row % 2)
+            parts.append(inlay((0.017, 0.11), (x, -0.652, 0.06 + 0.12 * row), BRICK_DARK))
     return parts
 
 
@@ -334,8 +381,9 @@ def planter_wall(name: str) -> list:
     parts.append(block((2.0, 0.58, 0.05), (0.0, 0.0, 0.525), LIMESTONE, 0.01))
     for k in range(5):
         x = -0.8 + 0.4 * k
-        c = lin("7d9be0") if k % 2 == 0 else lin("e08ac0")
+        c = lin("395ad9") if k % 2 == 0 else lin("dc3476")
         parts.append(ball(0.17, (x, 0.0, 0.66), shade(rng, LEAF, 0.08), squash=0.7, detail=1))
+        parts += garden_flower((x, -0.06, 0.802), 0.142, c, k)
         parts.append(ball(0.12, (x + 0.03, -0.04, 0.76), shade(rng, c, 0.08), squash=0.8, detail=1))
     return parts
 
@@ -349,8 +397,10 @@ def chalkboard(name: str) -> list:
         y = side * 0.1
         parts.append(block((0.56, 0.035, 0.92), (0.0, y, 0.46), WOOD_LIGHT, 0.012, rot))
         parts.append(block((0.48, 0.04, 0.72), (0.0, y - side * 0.008, 0.5), lin("2a3230"), 0.0, rot))
-    parts.append(block((0.3, 0.02, 0.03), (0.0, -0.13, 0.62), WHITE, 0.0, Matrix.Rotation(-tilt, 3, "X")))
-    parts.append(block((0.22, 0.02, 0.03), (0.0, -0.11, 0.5), WHITE, 0.0, Matrix.Rotation(-tilt, 3, "X")))
+    parts.append(block((0.34, 0.02, 0.021), (0.0, -0.074, 0.765), BUTTER, 0.0, Matrix.Rotation(-tilt, 3, "X")))
+    parts.append(block((0.29, 0.02, 0.021), (0.0, -0.155, 0.35), BUTTER, 0.0, Matrix.Rotation(-tilt, 3, "X")))
+    parts.append(ball(0.06, (0, -0.1554, 0.25), RED, detail=1))
+    parts.append(block((0.09, 0.017, 0.035), (0.043, -0.152, 0.31), LEAF_LIGHT, 0.0, Matrix.Rotation(-0.46, 3, "Y")))
     return parts
 
 
@@ -368,7 +418,7 @@ def market_stall(name: str, awning: tuple, goods: str) -> list:
     parts = []
     for x in (-1.1, 1.1):
         for y in (-0.6, 0.6):
-            parts.append(block((0.09, 0.09, 2.2 if y > 0 else 1.95), (x, y, 1.1 if y > 0 else 0.975), WOOD, 0.0))
+            parts.append(block((0.09, 0.09, 2.213 if y > 0 else 1.913), (x, y, 1.1065 if y > 0 else 0.9565), WOOD, 0.0))
     parts.append(block((2.3, 0.9, 0.06), (0.0, -0.15, 0.85), shade(rng, WOOD_LIGHT), 0.015))
     for z in (0.25, 0.5):
         parts.append(block((2.3, 0.04, 0.2), (0.0, -0.58, z), shade(rng, WOOD_LIGHT), 0.01))
@@ -377,15 +427,16 @@ def market_stall(name: str, awning: tuple, goods: str) -> list:
     for i in range(4):
         x = -0.85 + i * 0.57
         parts.append(block((0.48, 0.36, 0.14), (x, -0.25, 0.95), shade(rng, WOOD_LIGHT, 0.1), 0.0))
+        parts.append(inlay((0.31, 0.063), (x, -0.432, 0.95), RED if goods == "apples" else GREEN))
         for k in range(4):
             gx = x - 0.15 + 0.1 * k
             if goods == "apples":
                 c = APPLE if (i + k) % 3 else APPLE_GREEN
-                parts.append(ball(0.05, (gx, -0.25 + 0.06 * ((k % 2) * 2 - 1), 1.05), shade(rng, c, 0.08), detail=0))
+                parts.append(ball(0.074, (gx, -0.25 + 0.06 * ((k % 2) * 2 - 1), 1.05), shade(rng, c, 0.08), detail=0))
             else:
                 c = bp.PETALS[(i * 2 + k) % len(bp.PETALS)]
                 parts.append(tube(0.01, 0.01, 0.25, (gx, -0.25, 1.0), bp.STEM, sides=4))
-                parts.append(ball(0.06, (gx, -0.25, 1.27), shade(rng, c, 0.06), squash=0.7, detail=0))
+                parts.append(ball(0.086, (gx, -0.25, 1.25), shade(rng, c, 0.06), squash=0.7, detail=0))
     if goods == "apples":
         for k in range(4):
             parts.append(tube(0.05, 0.05, 0.12, (-0.9 + 0.25 * k, 0.25, 0.88), JAR, sides=6))
@@ -393,7 +444,7 @@ def market_stall(name: str, awning: tuple, goods: str) -> list:
     else:
         for k in range(3):
             parts.append(tube(0.12, 0.09, 0.3, (-0.7 + 0.7 * k, 0.25, 0.88), lin("b5633a"), sides=8))
-            parts.append(ball(0.17, (-0.7 + 0.7 * k, 0.25, 1.3), shade(rng, bp.PETALS[k + 1], 0.05), squash=0.8, detail=1))
+            parts.append(ball(0.17, (-0.7 + 0.7 * k, 0.25, 1.28), shade(rng, bp.PETALS[k + 1], 0.05), squash=0.8, detail=1))
     return parts
 
 
@@ -415,8 +466,12 @@ def apple_crates(name: str) -> list:
                 parts.append(block((0.42, 0.03, 0.1), (x, side * 0.2, z + 0.07 + 0.13 * k), shade(rng, WOOD_LIGHT, 0.1), 0.0))
                 parts.append(block((0.03, 0.38, 0.1), (x + side * 0.2, 0.0, z + 0.07 + 0.13 * k), shade(rng, WOOD_LIGHT, 0.1), 0.0))
         parts.append(block((0.38, 0.38, 0.03), (x, 0.0, z + 0.02), WOOD, 0.0))
+        for side in (-1, 1):
+            parts.append(block((0.05, 0.38, 0.28), (x + side * 0.155, 0, z + 0.16), WOOD, 0.0))
         for k in range(4):
             parts.append(ball(0.07, (x - 0.09 + 0.18 * (k % 2), -0.09 + 0.18 * (k // 2), z + 0.25), shade(rng, APPLE if k % 3 else APPLE_GREEN, 0.08), detail=0))
+            parts.append(inlay((0.062, 0.033), (x - 0.077 + 0.18 * (k % 2), -0.09 + 0.18 * (k // 2), z + 0.31047),
+                               LEAF, Matrix.Rotation(-1.24, 3, "X") @ Matrix.Rotation(0.5, 3, "Y")))
     return parts
 
 
@@ -426,9 +481,11 @@ def pumpkins(name: str) -> list:
     parts = []
     for x, y, r in ((-0.3, 0.1, 0.22), (0.1, 0.2, 0.17), (0.32, -0.15, 0.13), (-0.05, -0.2, 0.12)):
         parts.append(ball(r, (x, y, r * 0.8), shade(rng, PUMPKIN, 0.08), squash=0.75, detail=1))
+        parts.append(star((x, y, r * 1.38), r * 0.55, r * 0.2, 5, LEAF, x, r * 0.14))
         parts.append(tube(0.02, 0.015, 0.07, (x, y, r * 1.5), lin("4f6b2a"), sides=5))
     for x in (-0.38, 0.38):
         parts.append(tube(0.14, 0.17, 0.18, (x, 0.28 if x > 0 else -0.25, 0.0), STRAW, sides=8))
+        parts.append(tube(0.17, 0.166, 0.034, (x, 0.28 if x > 0 else -0.25, 0.146), WOOD, sides=8))
         parts.append(ball(0.07, (x, 0.28 if x > 0 else -0.25, 0.2), shade(rng, lin("e6c84a"), 0.1), detail=0))
     return parts
 
@@ -438,13 +495,18 @@ def hay_bale(name: str) -> list:
     rng = random.Random(19)
     parts = [block((1.1, 0.6, 0.5), (0.0, 0.0, 0.25), STRAW, 0.06)]
     for x in (-0.3, 0.3):
-        parts.append(block((0.03, 0.62, 0.52), (x, 0.0, 0.25), lin("b4954e"), 0.01))
+        parts.append(block((0.03, 0.62, 0.52), (x, 0.0, 0.25), WOOD, 0.01))
     for k in range(6):
         parts.append(block((0.2, 0.02, 0.02), (rng.uniform(-0.45, 0.45), rng.uniform(-0.25, 0.25), 0.505), lin("f0dc9a"), 0.0,
                            Matrix.Rotation(rng.uniform(0, 3), 3, "Z")))
     parts.append(block((0.025, 0.025, 0.5), (0.35, 0.0, 0.7), WOOD, 0.0))
     parts.append(block((0.3, 0.03, 0.2), (0.35, -0.02, 0.92), WHITE, 0.008))
     parts.append(pumpkin_small((-0.25, -0.05, 0.5), rng))
+    for i in range(17):
+        parts.append(inlay((rng.uniform(0.08, 0.29), 0.018), (rng.uniform(-0.38, 0.38), -0.302, rng.uniform(0.07, 0.43)),
+                           BUTTER if i % 2 else lin("a46a21"), Matrix.Rotation(rng.uniform(-0.12, 0.12), 3, "Y")))
+    parts.append(inlay((0.21, 0.027), (0.35, -0.037, 0.95), GREEN))
+    parts.append(inlay((0.13, 0.023), (0.35, -0.037, 0.89), WOOD))
     return parts
 
 
@@ -457,20 +519,27 @@ def picnic_table(name: str) -> list:
     rng = random.Random(20)
     parts = []
     for y in (-0.12, 0.0, 0.12):
-        parts.append(block((1.8, 0.11, 0.05), (0.0, y * 1.6, 0.74), shade(rng, WOOD_LIGHT), 0.012))
+        parts.append(block((1.8, 0.158, 0.05), (0.0, y * 1.39, 0.737), shade(rng, WOOD_LIGHT), 0.012))
     for side in (-1.0, 1.0):
         for y in (0.05, -0.05):
             parts.append(block((1.8, 0.11, 0.04), (0.0, side * (0.58 + y), 0.44), shade(rng, WOOD_LIGHT), 0.012))
     for x in (-0.65, 0.65):
         parts.append(block((0.06, 1.4, 0.06), (x, 0.0, 0.38), WOOD, 0.01))
         for side in (-1.0, 1.0):
-            parts.append(block((0.06, 0.06, 0.82), (x, side * 0.25, 0.37), WOOD, 0.01, Matrix.Rotation(side * -0.5, 3, "X")))
+            parts.append(block((0.06, 0.06, 0.82), (x, side * 0.25, 0.37), WOOD, 0.01, Matrix.Rotation(side * 0.5, 3, "X")))
+    # Woven checks across a short runner, flush to the planks.
+    for i in range(6):
+        for j in range(6):
+            colour = ((RED, BLOSSOM_PINK), (BLOSSOM_PINK, WHITE))[i % 2][j % 2]
+            parts.append(inlay((0.08, 0.08), ((i - 2.5) * 0.08, (j - 2.5) * 0.08, 0.765),
+                               colour, Matrix.Rotation(-math.pi / 2, 3, "X")))
     return parts
 
 
 def string_bulbs(name: str) -> list:
     """Not placed alone: a single warm bulb on a socket, for the string lights (StringLights)."""
-    return [globe(0.05, (0.0, 0.0, -0.06)), tube(0.02, 0.02, 0.04, (0.0, 0.0, -0.02), IRON, sides=6)]
+    return [globe(0.05, (0.0, 0.0, -0.06)), tube(0.017, 0.012, 0.04, (0.0, 0.0, -0.02), IRON, sides=6),
+            tube(0.02, 0.02, 0.014, (0, 0, -0.018), BRASS, sides=6)]
 
 
 # ---------------------------------------------------------------- depot strip
@@ -483,13 +552,17 @@ def luggage_cart(name: str) -> list:
     for x in (-0.8, 0.8):
         parts.append(block((0.04, 0.8, 0.25), (x, 0.0, 0.55), WOOD, 0.01))
     for x in (-0.55, 0.55):
+        parts.append(block((0.11, 0.75, 0.21), (x, 0.0, 0.29), WOOD, 0.0))
+        parts.append(tube(0.054, 0.054, 0.88, (x, 0.41, 0.2), BRASS, sides=8, axis=Matrix.Rotation(math.pi / 2, 3, "X")))
         for y in (-0.42, 0.42):
-            parts.append(tube(0.18, 0.18, 0.05, (x, y, 0.2), IRON, sides=10, axis=Matrix.Rotation(math.pi / 2, 3, "X")))
+            parts.append(tube(0.18, 0.18, 0.041, (x, y, 0.2), IRON, sides=10, axis=Matrix.Rotation(math.pi / 2, 3, "X")))
     parts.append(block((0.5, 0.04, 0.04), (1.05, 0.0, 0.62), IRON, 0.0, Matrix.Rotation(-0.5, 3, "Y")))
     for x, w, h, c in ((-0.35, 0.65, 0.42, lin("7a3b28")), (0.38, 0.55, 0.32, lin("3f5a7a"))):
         parts.append(block((w, 0.45, h), (x, 0.0, 0.45 + h / 2.0), c, 0.03))
         parts.append(block((w + 0.02, 0.47, 0.04), (x, 0.0, 0.45 + h * 0.75), lin("b08d4a"), 0.0))
         parts.append(block((0.04, 0.47, h + 0.02), (x - w * 0.3, 0.0, 0.45 + h / 2.0), lin("b08d4a"), 0.0))
+        parts.append(block((0.04, 0.47, h + 0.02), (x + w * 0.3, 0.0, 0.45 + h / 2), BRASS, 0.0))
+        parts.append(block((0.09, 0.025, 0.08), (x, -0.231, 0.45 + h * 0.75), GOLD, 0.0))
     return parts
 
 
@@ -500,7 +573,9 @@ def water_tank(name: str) -> list:
     for x in (-0.6, 0.6):
         for y in (-0.6, 0.6):
             parts.append(block((0.16, 0.16, 2.0), (x, y, 1.0), WOOD, 0.015))
-    parts.append(block((1.4, 0.06, 0.06), (0.0, -0.6, 1.0), WOOD, 0.0, Matrix.Rotation(0.95, 3, "Y")))
+    for side in (-1, 1):
+        parts.append(block((2.02, 0.085, 0.09), (0, -0.6 + side * 0.048, 1), WOOD, 0.0,
+                           Matrix.Rotation(side * 0.95, 3, "Y")))
     parts.append(block((1.5, 1.5, 0.1), (0.0, 0.0, 2.05), WOOD, 0.01))
     parts.append(tube(0.85, 0.82, 1.5, (0.0, 0.0, 2.1), shade(rng, lin("8a5a3a"), 0.04), sides=12))
     for z in (2.3, 2.8, 3.3):
@@ -508,10 +583,14 @@ def water_tank(name: str) -> list:
     roof = bmesh.new()
     bmesh.ops.create_cone(roof, cap_ends=True, segments=12, radius1=1.0, radius2=0.05, depth=0.7)
     bp._transform(roof, Matrix.Translation((0.0, 0.0, 3.95)))
-    rp = Part(roof, lin("5c6670"), smooth=False)
+    rp = Part(roof, GREEN, smooth=False)
     rp.flat = True
     parts.append(rp)
     parts.append(tube(0.08, 0.08, 0.9, (0.0, -0.8, 2.6), IRON, sides=6, axis=Matrix.Rotation(-1.1, 3, "X")))
+    for i in range(6):
+        a = i * math.pi / 3
+        parts.append(block((1.128, 0.04, 0.038), (0.52 * math.cos(a), 0.52 * math.sin(a), 3.95), VERDIGRIS,
+                           0.0, Matrix.Rotation(a, 3, "Z") @ Matrix.Rotation(0.635, 3, "Y")))
     return parts
 
 
@@ -521,8 +600,10 @@ def milk_churns(name: str) -> list:
     for x, y in ((-0.28, 0.0), (0.05, 0.08), (0.34, -0.1)):
         parts.append(tube(0.15, 0.15, 0.45, (x, y, 0.0), STEEL, sides=10))
         parts.append(tube(0.15, 0.07, 0.14, (x, y, 0.45), STEEL, sides=10))
-        parts.append(tube(0.08, 0.08, 0.08, (x, y, 0.59), lin("a9b0b6"), sides=10))
+        parts.append(tube(0.08, 0.08, 0.08, (x, y, 0.59), NAVY, sides=10))
         parts.append(tube(0.16, 0.16, 0.03, (x, y, 0.2), lin("6f777e"), sides=10))
+        for side in (-1, 1):
+            parts.append(block((0.066, 0.052, 0.12), (x + side * 0.11917, y, 0.445), IRON, 0.0))
     return parts
 
 
@@ -537,8 +618,8 @@ def crossbuck(name: str) -> list:
     for a in (0.62, -0.62):
         rot = Matrix.Rotation(a, 3, "Y")
         parts.append(block((1.3, 0.04, 0.22), (0.0, -0.08, 2.65), WHITE, 0.01, rot))
-        parts.append(block((1.31, 0.03, 0.035), (0.0, -0.085, 2.65 + 0.085), IRON, 0.0, rot))
-        parts.append(block((1.31, 0.03, 0.035), (0.0, -0.085, 2.65 - 0.085), IRON, 0.0, rot))
+        parts.append(block((1.31, 0.03, 0.035), (0.0, -0.091, 2.65 + 0.085), IRON, 0.0, rot))
+        parts.append(block((1.31, 0.03, 0.035), (0.0, -0.091, 2.65 - 0.085), IRON, 0.0, rot))
     parts.append(block((0.9, 0.06, 0.08), (0.0, -0.06, 1.95), IRON, 0.01))
     for x in (-0.36, 0.36):
         parts.append(tube(0.15, 0.15, 0.05, (x, -0.06, 1.95), IRON, sides=12, axis=Matrix.Rotation(math.pi / 2, 3, "X")))
@@ -547,6 +628,8 @@ def crossbuck(name: str) -> list:
         parts.append(lens)
         parts.append(block((0.3, 0.12, 0.03), (x, -0.13, 2.1), IRON, 0.0, Matrix.Rotation(0.4, 3, "X")))
     parts.append(block((0.5, 0.03, 0.28), (0.0, -0.07, 1.45), WHITE, 0.008))
+    for z in (0.32, 0.68, 1.04, 1.73):
+        parts.append(tube(0.068, 0.068, 0.14, (0, 0, z), RED, sides=8))
     return parts
 
 
@@ -559,6 +642,8 @@ def buffer_stop(name: str) -> list:
         parts.append(block((0.1, 0.9, 0.1), (x, 0.3, 0.45), IRON, 0.0, Matrix.Rotation(-0.75, 3, "X")))
         parts.append(block((0.1, 0.1, 0.7), (x, 0.0, 0.35), IRON, 0.0))
     parts.append(block((1.8, 0.04, 0.06), (0.0, -0.152, 0.96), WHITE, 0.0))
+    for x in (-0.21, 0, 0.21):
+        parts.append(inlay((0.092, 0.2), (x, -0.153, 0.812), WHITE, Matrix.Rotation(-0.47, 3, "Y")))
     return parts
 
 
@@ -573,13 +658,19 @@ def handcar(name: str) -> list:
     parts.append(block((0.06, 0.06, 0.6), (0.0, 0.0, 1.2), IRON, 0.0))
     parts.append(block((0.08, 1.4, 0.06), (0.0, 0.0, 1.5), IRON, 0.0, Matrix.Rotation(0.12, 3, "X")))
     for y in (-0.7, 0.7):
-        parts.append(block((0.7, 0.05, 0.05), (0.0, y, 1.5 - y * 0.12), lin("b08d4a"), 0.0))
+        parts.append(block((0.7, 0.05, 0.05), (0.0, y, 1.5 + y * 0.12), lin("b08d4a"), 0.0))
+    for y in (-0.5, 0.5):
+        parts.append(tube(0.072, 0.072, 0.84, (-0.42, y, 0.22), BRASS, sides=8, axis=Matrix.Rotation(math.pi / 2, 3, "Y")))
+        parts.append(block((0.98, 0.12, 0.068), (0, y, 0.42), RED, 0.0))
+    parts.append(block((0.35, 0.35, 0.074), (0, 0, 0.932), BRASS, 0.0))
     return parts
 
 
 def mile_post(name: str) -> list:
     """A trail mile post: a square butter-yellow post with a green cap band ("Mile 0", a Label3D). 1.2 m."""
     return [
+        block((0.236, 0.236, 0.19), (0, 0, 0.11), GREEN_DARK, 0.0),
+        block((0.23, 0.23, 0.05), (0, 0, 0.35), GREEN, 0.0),
         block((0.22, 0.22, 1.1), (0.0, 0.0, 0.55), BUTTER, 0.02),
         block((0.24, 0.24, 0.1), (0.0, 0.0, 1.0), GREEN, 0.015),
         pyramid(0.17, 0.12, (0.0, 0.0, 1.1), GREEN),
@@ -598,10 +689,11 @@ def flower_barrel(name: str) -> list:
         a = k * 2.0 * math.pi / 8.0
         r = 0.2 if k % 2 else 0.1
         c = bp.PETALS[k % len(bp.PETALS)] if k % 3 else LEAF_LIGHT
+        parts += garden_flower((r * math.cos(a), r * math.sin(a), 0.63254), 0.117, c, k)
         parts.append(ball(0.11, (r * math.cos(a), r * math.sin(a), 0.6), shade(rng, c, 0.06), squash=0.7, detail=1))
     for k in range(3):
         a = k * 2.1 + 0.5
-        parts.append(block((0.06, 0.04, 0.3), (0.34 * math.cos(a), 0.34 * math.sin(a), 0.38), LEAF, 0.01))
+        parts.append(block((0.044, 0.035, 0.3), (0.34 * math.cos(a), 0.34 * math.sin(a), 0.38), LEAF, 0.01))
     return parts
 
 
@@ -611,10 +703,15 @@ def flower_barrel(name: str) -> list:
 def mailbox(name: str) -> list:
     """A green mailbox on a white post with its red flag up. 1.2 m."""
     return [
+        inlay((0.16, 0.095), (0, -0.238, 1.13), WHITE),
+        block((0.09, 0.032, 0.045), (0, -0.224, 1.245), BRASS, 0.0),
+        block((0.107, 0.107, 0.076), (0, 0, 0.84), GREEN_DARK, 0.0),
+        *[inlay((0.091, 0.012), (side * 0.038, -0.24, 1.148), RED, Matrix.Rotation(-side * 0.57, 3, "Y"))
+          for side in (-1, 1)],
         block((0.1, 0.1, 1.0), (0.0, 0.0, 0.5), WHITE, 0.015),
         block((0.34, 0.12, 0.04), (0.0, 0.0, 0.98), WHITE, 0.01),
-        block((0.24, 0.48, 0.2), (0.0, 0.0, 1.1), GREEN, 0.02),
-        tube(0.12, 0.12, 0.48, (0.0, 0.24, 1.2), GREEN, sides=10, axis=Matrix.Rotation(math.pi / 2, 3, "X")),
+        block((0.24, 0.476, 0.2), (0.0, 0.002, 1.1), GREEN, 0.02),
+        tube(0.12, 0.12, 0.476, (0.0, 0.24, 1.2), GREEN, sides=10, axis=Matrix.Rotation(math.pi / 2, 3, "X")),
         block((0.02, 0.04, 0.24), (0.13, 0.05, 1.3), RED, 0.0),
         block((0.02, 0.12, 0.07), (0.13, 0.1, 1.39), RED, 0.0),
     ]
@@ -625,9 +722,10 @@ def little_library(name: str) -> list:
     rng = random.Random(25)
     parts = [block((0.1, 0.1, 1.0), (0.0, 0.0, 0.5), WOOD, 0.015)]
     parts.append(block((0.6, 0.42, 0.45), (0.0, 0.0, 1.22), RED, 0.015))
-    parts.append(block((0.48, 0.02, 0.34), (0.0, -0.21, 1.22), lin("c9e6ee"), 0.0))
+    parts.append(block((0.48, 0.02, 0.34), (0.0, -0.21, 1.22), IRON, 0.0))
     for k in range(6):
-        parts.append(block((0.06, 0.2, 0.18 + 0.04 * (k % 2)), (-0.18 + 0.07 * k, -0.08, 1.15), shade(rng, PAPER[k % 5], 0.1), 0.0))
+        parts.append(block((0.059, 0.032, 0.2 + 0.05 * (k % 2)), (-0.193 + 0.063 * k, -0.216, 1.164 + 0.025 * (k % 2)), shade(rng, PAPER[k % 5], 0.1), 0.0))
+        parts.append(inlay((0.041, 0.016), (-0.193 + 0.063 * k, -0.234, 1.198), GOLD))
     for side in (-1.0, 1.0):
         parts.append(block((0.46, 0.5, 0.03), (side * 0.18, 0.0, 1.55), lin("4a5560"), 0.01, Matrix.Rotation(side * 0.7, 3, "Y")))
     parts.append(ball(0.025, (0.2, -0.23, 1.22), GOLD, detail=0))
@@ -639,10 +737,12 @@ def tire_swing(name: str) -> list:
     parts = []
     for k in range(10):
         a = k * 2.0 * math.pi / 10.0
-        parts.append(block((0.2, 0.18, 0.12), (0.3 * math.cos(a), 0.0, 0.6 + 0.3 * math.sin(a)), lin("2b2b2b"), 0.03,
-                           Matrix.Rotation(-a, 3, "Y")))
-    parts.append(block((0.025, 0.025, 1.95), (0.0, 0.0, 1.88), bp.ROPE, 0.0))
+        parts.append(block((0.232, 0.18, 0.138), (0.3 * math.cos(a), 0.0, 0.58783 + 0.3 * math.sin(a)), IRON, 0.03,
+                           Matrix.Rotation(-a - math.pi / 2, 3, "Y")))
+    parts.append(block((0.025, 0.025, 2.02), (0.0, 0.0, 1.859), bp.ROPE, 0.0))
     parts.append(tube(0.1, 0.07, 1.2, (-0.6, 0.0, 2.85), lin("6b5a4e"), sides=6, axis=Matrix.Rotation(math.pi / 2 - 0.15, 3, "Y")))
+    for z in (0.99, 1.045, 2.72, 2.775):
+        parts.append(tube(0.04, 0.04, 0.05, (0, 0, z), WOOD_LIGHT, sides=6))
     return parts
 
 
@@ -650,12 +750,16 @@ def birdbath(name: str) -> list:
     """A stone birdbath: a fluted pillar under a wide shallow bowl of water, a little bird on its rim."""
     stone = lin("bdb8ac")
     return [
-        tube(0.22, 0.2, 0.08, (0.0, 0.0, 0.0), stone, sides=10),
-        tube(0.09, 0.07, 0.62, (0.0, 0.0, 0.08), stone, sides=8),
+        block((0.027, 0.034, 0.016), (0.3, -0.052, 0.881), BUTTER, 0.0),
+        tube(0.106, 0.106, 0.06, (0, 0, 0.58), BRASS, sides=6),
+        tube(0.325, 0.325, 0.028, (0, 0, 0.793), VERDIGRIS, sides=8),
+        block((0.095, 0.042, 0.021), (0.292, 0.052, 0.871), NAVY, 0.0, Matrix.Rotation(1.6, 3, "Z")),
+        tube(0.22, 0.2, 0.08, (0.0, 0.0, 0.0), stone, sides=8),
+        tube(0.09, 0.07, 0.62, (0.0, 0.0, 0.08), stone, sides=7),
         tube(0.12, 0.33, 0.12, (0.0, 0.0, 0.7), stone, sides=12),
-        tube(0.3, 0.3, 0.012, (0.0, 0.0, 0.81), CREEK, sides=12),
-        ball(0.04, (0.28, 0.0, 0.86), lin("4f7fc8"), squash=0.9, detail=0),
-        ball(0.025, (0.3, 0.0, 0.9), lin("4f7fc8"), detail=0),
+        tube(0.3, 0.3, 0.012, (0.0, 0.0, 0.815), CREEK, sides=10),
+        ball(0.052, (0.27, 0.0, 0.86), NAVY, squash=0.9, detail=0),
+        ball(0.032, (0.296, -0.02, 0.893), NAVY, detail=0),
     ]
 
 
@@ -670,7 +774,10 @@ def clothes_line(name: str) -> list:
         parts.append(block((3.0, 0.01, 0.01), (0.0, y, 1.84), WHITE, 0.0))
     for x, c, y in ((-0.7, WHITE, -0.25), (0.55, lin("9cc8ee"), 0.25)):
         parts.append(block((0.95, 0.02, 0.9), (x, y, 1.38), shade(rng, c, 0.03), 0.0))
-        parts.append(block((0.95, 0.03, 0.08), (x, y, 1.08), shade(rng, c, 0.05), 0.0))
+        parts.append(block((0.95, 0.03, 0.08), (x, y, 1.08), RED if x < 0 else NAVY, 0.0))
+        for side in (-1, 1):
+            parts.append(block((0.046, 0.045, 0.13), (x + side * 0.39, y, 1.82), WOOD_LIGHT, 0.0))
+            parts.append(inlay((0.94, 0.024), (x, y - 0.012, 1.08 + side * 0.081), RED if x < 0 else NAVY))
     return parts
 
 
@@ -687,6 +794,12 @@ def dog_house(name: str) -> list:
     parts.append(ball(0.1, (0.12, -0.8, 0.24), lin("f2b872"), detail=1))
     for x in (0.07, 0.17):
         parts.append(ball(0.035, (x, -0.8, 0.34), lin("e08a5a"), detail=0))
+    parts.append(slab([(-0.434, 0.68), (0.434, 0.68), (0, 1.06)], 0.07, RED, 0, Matrix.Translation((0, -0.496, 0))))
+    for side in (-1, 1):
+        parts.append(block((0.056, 0.034, 0.54), (side * 0.23, -0.505, 0.27), WHITE, 0.0))
+        parts.append(ball(0.014, (0.12 + side * 0.038, -0.879, 0.257), IRON, detail=1))
+    parts.append(ball(0.024, (0.12, -0.89, 0.218), IRON, detail=1))
+    parts.append(inlay((0.185, 0.066), (0, -0.5, 0.77), WHITE))
     return parts
 
 
@@ -696,11 +809,14 @@ def dog_house(name: str) -> list:
 def drinking_fountain(name: str) -> list:
     """A green iron drinking fountain with a bowl and a step for little ones. 1 m."""
     return [
+        tube(0.115, 0.115, 0.058, (0, 0.05, 0.7), BRASS, sides=6),
+        tube(0.218, 0.218, 0.026, (0, 0.05, 0.901), STEEL, sides=8),
+        block((0.083, 0.028, 0.087), (0, -0.055, 0.56), GOLD, 0.0),
         block((0.5, 0.3, 0.12), (0.0, -0.12, 0.06), lin("bdb8ac"), 0.02),
         tube(0.12, 0.09, 0.8, (0.0, 0.05, 0.0), GREEN, sides=8),
         tube(0.12, 0.22, 0.12, (0.0, 0.05, 0.8), GREEN_DARK, sides=10),
         tube(0.19, 0.19, 0.01, (0.0, 0.05, 0.92), CREEK, sides=10),
-        tube(0.015, 0.015, 0.06, (0.0, 0.05, 0.92), STEEL, sides=5),
+        tube(0.03, 0.021, 0.06, (0.0, 0.05, 0.92), STEEL, sides=5),
     ]
 
 
@@ -715,12 +831,13 @@ def veg_bed(name: str) -> list:
     parts.append(block((1.84, 0.76, 0.04), (0.0, 0.0, 0.29), SOIL, 0.0))
     for k in range(6):
         x = -0.75 + 0.3 * k
-        parts.append(star((x, -0.18, 0.31), 0.13, 0.06, 6, shade(rng, lin("8ec94a"), 0.08), k * 0.3, 0.07))
+        parts.append(star((x, -0.18, 0.31), 0.15, 0.08, 6, shade(rng, LEAF_LIGHT, 0.08), k * 0.3, 0.07))
     for k in range(5):
         x = -0.8 + 0.4 * k
         for side in (-1.0, 1.0):
             parts.append(block((0.02, 0.02, 1.2), (x + side * 0.08, 0.22, 0.85), lin("c8b080"), 0.0, Matrix.Rotation(side * 0.08, 3, "Y")))
-        parts.append(ball(0.12, (x, 0.22, 0.85), shade(rng, LEAF, 0.08), squash=1.6, detail=1))
+        parts.append(ball(0.067, (x, 0.125, 0.84), APPLE, detail=1))
+        parts.append(ball(0.12, (x, 0.22, 0.85), shade(rng, LEAF, 0.08), squash=2.5, detail=1))
     parts.append(block((1.7, 0.02, 0.02), (0.0, 0.22, 1.42), lin("c8b080"), 0.0))
     return parts
 
@@ -740,39 +857,46 @@ def rose_arch(name: str) -> list:
         x = -1.05 * math.cos(a)
         z = 2.2 + 0.35 * math.sin(a)
         for y in (-0.22, 0.22):
-            parts.append(block((0.3, 0.05, 0.05), (x, y, z), WHITE, 0.0, Matrix.Rotation(math.cos(a) * 0.6, 3, "Y")))
+            parts.append(block((0.3 + 0.13 * math.sin(a), 0.05, 0.05), (x, y, z), WHITE, 0.0, Matrix.Rotation(-math.cos(a) * 0.6, 3, "Y")))
     for k in range(11):
         a = math.pi * k / 10.0
         x = -1.05 * math.cos(a)
         z = 2.2 + 0.38 * math.sin(a)
         parts.append(ball(0.14, (x, rng.uniform(-0.2, 0.2), z), shade(rng, LEAF, 0.1), squash=0.8, detail=0))
         if k % 2 == 0:
-            parts.append(ball(0.06, (x, -0.24, z - 0.05), shade(rng, lin("e64a6a"), 0.08), detail=0))
+            parts.append(ball(0.093, (x, -0.21193, z - 0.05), shade(rng, lin("e71244"), 0.08), detail=0))
     for x in (-1.05, 1.05):
         for k in range(3):
             parts.append(ball(0.13, (x, rng.uniform(-0.15, 0.15), 0.5 + 0.6 * k), shade(rng, LEAF, 0.1), squash=1.3, detail=0))
-            parts.append(ball(0.05, (x, -0.22, 0.6 + 0.6 * k), shade(rng, lin("e64a6a"), 0.08), detail=0))
+            parts.append(ball(0.081, (x, -0.2, 0.6 + 0.6 * k), shade(rng, lin("e71244"), 0.08), detail=0))
     return parts
 
 
 def wheelbarrow(name: str, soil: bool = False) -> list:
     """A green wheelbarrow, with two watering cans beside it (or full of soil in the wild dig)."""
     parts = [
-        tube(0.18, 0.18, 0.07, (0.55, 0.0, 0.18), IRON, sides=10, axis=Matrix.Rotation(math.pi / 2, 3, "X")),
-        block((0.8, 0.55, 0.3), (0.0, 0.0, 0.48), GREEN, 0.04),
+        tube(0.18, 0.18, 0.07, (0.55, 0.035, 0.18), IRON, sides=10, axis=Matrix.Rotation(math.pi / 2, 3, "X")),
+        block((0.8, 0.547, 0.3), (0.0, 0.0015, 0.48), GREEN, 0.04),
         block((0.7, 0.45, 0.04), (0.0, 0.0, 0.62), SOIL if soil else GREEN_DARK, 0.0),
     ]
     for y in (-0.2, 0.2):
         parts.append(block((1.2, 0.04, 0.04), (-0.05, y, 0.38), WOOD, 0.0, Matrix.Rotation(0.15, 3, "Y")))
         parts.append(block((0.04, 0.04, 0.3), (-0.3, y, 0.15), IRON, 0.0))
+    parts.append(inlay((0.52, 0.036), (0, -0.275, 0.55), BUTTER))
     if not soil:
         for x, c in ((-0.35, lin("5aa0d8")), (0.1, lin("e0b030"))):
             parts.append(tube(0.12, 0.11, 0.25, (x, -0.55, 0.0), c, sides=10))
             parts.append(block((0.3, 0.03, 0.03), (x + 0.2, -0.55, 0.2), c, 0.0, Matrix.Rotation(-0.6, 3, "Y")))
+            for side in (-1, 1):
+                parts.append(block((0.026, 0.03, 0.085), (x + side * 0.082, -0.55, 0.274), c, 0.0))
             parts.append(block((0.2, 0.03, 0.03), (x, -0.55, 0.32), c, 0.0))
     else:
         parts.append(ball(0.25, (0.0, 0.0, 0.62), SOIL, squash=0.4, detail=1))
         parts.append(block((0.05, 0.05, 0.8), (-0.1, 0.1, 0.9), WOOD, 0.0, Matrix.Rotation(0.4, 3, "Y")))
+        parts.append(block((0.21, 0.049, 0.053), (0.047, 0.1, 1.242), RED, 0.0))
+    for y in (-0.2, 0.2):
+        parts.append(block((0.05, 0.05, 0.15), (0.55, y, 0.234), IRON, 0.0))
+    parts.append(tube(0.042, 0.042, 0.46, (0.55, 0.23, 0.18), BRASS, sides=6, axis=Matrix.Rotation(math.pi / 2, 3, "X")))
     return parts
 
 
@@ -793,9 +917,14 @@ def sunflowers(name: str) -> list:
         h = 1.5 + 0.12 * ((k * 7) % 3)
         parts.append(tube(0.025, 0.018, h, (x, 0.0, 0.0), bp.STEM, sides=5))
         for z in (0.5, 0.95):
-            parts.append(block((0.22, 0.12, 0.02), (x + 0.08, 0.0, z), LEAF_LIGHT, 0.0, Matrix.Rotation(0.4, 3, "Y")))
+            side = -1 if z < 0.8 else 1
+            # Taper the leaf into the stalk and bend the tip back up.
+            leaf = slab([(0, 0), (0.087, -0.06), (0.18, 0.052), (0.09, 0.06616)], 0.018, LEAF, 0.0)
+            bp._transform(leaf.bm, Matrix.Translation((x, 0, z)) @ Matrix.Rotation(0 if side == 1 else math.pi, 4, "Z")
+                          @ Matrix.Rotation(-0.8, 4, "X"))
+            parts.append(leaf)
         head = Matrix.Translation((x, -0.05, h)) @ Matrix.Rotation(1.25, 4, "X")
-        petals = star((0.0, 0.0, 0.0), 0.2, 0.11, 12, shade(rng, lin("ffcf2a"), 0.05), k * 0.1, 0.0)
+        petals = star((0.0, 0.0, 0.0), 0.2, 0.148, 12, shade(rng, lin("ffae0a"), 0.05), k * 0.1, 0.0)
         bp._transform(petals.bm, head)
         parts.append(petals)
         parts.append(tube(0.09, 0.09, 0.04, (x, -0.06, h), lin("5a3418"), sides=10, axis=Matrix.Rotation(1.25 + math.pi, 3, "X")))
@@ -822,6 +951,10 @@ def scarecrow(name: str) -> list:
         parts.append(block((0.08, 0.05, 0.14), (x, -0.02, 1.36), STRAW, 0.01))
     for x in (-0.1, 0.1):
         parts.append(block((0.12, 0.18, 0.4), (x, 0.0, 0.7), DENIM, 0.03))
+    parts.append(slab([(-0.17, 1.5), (0, 1.31), (0.17, 1.5)], 0.064, BUTTER, 0, Matrix.Translation((0, -0.133, 0))))
+    parts.append(inlay((0.113, 0.09), (-0.085, -0.128, 1.018), TARP, Matrix.Rotation(0.23, 3, "Y")))
+    for x in (-0.34, 0.34):
+        parts.append(block((0.052, 0.188, 0.164), (x, 0, 1.42), WHITE, 0.0))
     return parts
 
 
@@ -840,12 +973,16 @@ def notice_kiosk(name: str) -> list:
         z = 0.6 + 0.45 * (k % 3)
         parts.append(block((0.26, 0.012, 0.34), (0.345 * math.cos(a), 0.345 * math.sin(a), z), shade(rng, PAPER[k % 5], 0.05), 0.0,
                            Matrix.Rotation(a + math.pi / 2, 3, "Z")))
+        for offset, width in ((0.09, 0.195), (-0.047, 0.135)):
+            parts.append(inlay((width, 0.041), (0.353 * math.cos(a), 0.353 * math.sin(a), z + offset), NAVY,
+                               Matrix.Rotation(a + math.pi / 2, 3, "Z")))
+    parts.append(tube(0.355, 0.355, 0.07, (0, 0, 0.23), BRASS, sides=12))
     return parts
 
 
 def reading_statue(name: str) -> list:
     """A bronze-look statue of a child sitting and reading a book, on a limestone plinth. 1.8 m."""
-    return [
+    parts = [
         block((0.85, 0.85, 0.9), (0.0, 0.0, 0.45), LIMESTONE, 0.03),
         block((0.95, 0.95, 0.08), (0.0, 0.0, 0.94), LIMESTONE, 0.02),
         block((0.5, 0.012, 0.2), (0.0, -0.426, 0.55), BRONZE, 0.0),
@@ -857,6 +994,14 @@ def reading_statue(name: str) -> list:
         block((0.08, 0.2, 0.08), (-0.15, -0.06, 1.3), BRONZE, 0.02, Matrix.Rotation(0.5, 3, "X")),
         block((0.08, 0.2, 0.08), (0.15, -0.06, 1.3), BRONZE, 0.02, Matrix.Rotation(0.5, 3, "X")),
     ]
+    for side in (-1, 1):
+        parts.append(block((0.18, 0.18, 0.032), (side * 0.085, -0.155, 1.367), BUTTER, 0.0,
+                           Matrix.Rotation(-0.6, 3, "X") @ Matrix.Rotation(-side * 0.24, 3, "Y")))
+    parts.append(block((0.9, 0.9, 0.093), (0, 0, 0.08), BRONZE, 0.0))
+    parts.append(ball(0.141, (0, 0.083, 1.673), lin("64462d"), squash=0.61, detail=1))
+    for z in (0.52, 0.58):
+        parts.append(inlay((0.307 if z > 0.55 else 0.19, 0.025), (0, -0.435, z), BUTTER))
+    return parts
 
 
 # ---------------------------------------------------------------- wild area
@@ -865,35 +1010,56 @@ def reading_statue(name: str) -> list:
 def bluebird_box(name: str) -> list:
     """A bluebird box on a post: a small wooden box with a round hole and a sloped roof. 1.5 m."""
     return [
+        block((0.085, 0.038, 0.02), (0, -0.126, 1.338), NAVY, 0.0),
+        block((0.073, 0.073, 0.08), (0, 0, 1.12), NAVY, 0.0),
         block((0.06, 0.06, 1.25), (0.0, 0.0, 0.62), WOOD_GREY, 0.0),
-        block((0.18, 0.18, 0.26), (0.0, -0.02, 1.36), WOOD_LIGHT, 0.01),
-        block((0.05, 0.01, 0.05), (0.0, -0.115, 1.42), lin("1c1410"), 0.0),
-        block((0.26, 0.26, 0.03), (0.0, -0.02, 1.52), WOOD, 0.0, Matrix.Rotation(0.2, 3, "X")),
+        block((0.18, 0.18, 0.29), (0.0, -0.02, 1.374), BUTTER, 0.01),
+        tube(0.037, 0.037, 0.01, (0, -0.107, 1.416), IRON, sides=7, axis=Matrix.Rotation(math.pi / 2, 3, "X")),
+        block((0.26, 0.26, 0.03), (0.0, -0.02, 1.52), NAVY, 0.0, Matrix.Rotation(0.2, 3, "X")),
     ]
 
 
 def canoe(name: str) -> list:
     """A red canoe pulled up on the shore, a paddle across it. 3.2 m long."""
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=1.0)
-    bp._transform(bm, Matrix.Translation((0.0, 0.0, 0.2)) @ Matrix.Diagonal((1.6, 0.38, 0.28, 1.0)))
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 0.32], context="VERTS")
-    hull = Part(bm, RED, smooth=True)
-    return [
-        hull,
-        block((3.0, 0.62, 0.02), (0.0, 0.0, 0.31), lin("3a2a22"), 0.0),
-        block((0.08, 0.7, 0.03), (0.0, 0.0, 0.33), WOOD_LIGHT, 0.0),
-        block((1.4, 0.05, 0.03), (0.3, 0.05, 0.36), WOOD_LIGHT, 0.0, Matrix.Rotation(0.3, 3, "Z")),
-        block((0.12, 0.25, 0.03), (0.95, 0.25, 0.36), WOOD_LIGHT, 0.01, Matrix.Rotation(0.3, 3, "Z")),
-    ]
+    # Nested hulls meet at the sheer. The raised ends taper to a narrow bow and stern.
+    parts = []
+    for inner, colour in ((False, RED), (True, WOOD)):
+        bm = bmesh.new()
+        rings = []
+        for radius, z in ((0.66, -0.08 if not inner else 0.048), (1.0, 0.311)):
+            row = []
+            for i in range(16):
+                a = math.tau * i / 16
+                x = math.cos(a) * (1.55 if inner else 1.6)
+                y = math.sin(a) * (0.341 if inner else 0.38) * (1 - 0.36 * math.cos(a) ** 2)
+                row.append(bm.verts.new((x * radius, y * radius, z + (0.031 * math.cos(a) ** 4 if radius == 1 else 0))))
+            rings.append(row)
+        bm.faces.new(rings[0] if inner else rings[0][::-1])
+        for i in range(16):
+            face = [rings[0][i-1], rings[0][i], rings[1][i], rings[1][i-1]]
+            bm.faces.new(face[::-1] if inner else face)
+        if inner:
+            outer = [bm.verts.new((v.co.x * 1.6 / 1.55, v.co.y * 0.38 / 0.341, v.co.z)) for v in rings[1]]
+            for i in range(16):
+                bm.faces.new([outer[i-1], outer[i], rings[1][i], rings[1][i-1]])
+        parts.append(Part(bm, colour, smooth=True, keep_winding=True))
+    for x in (-0.66, 0, 0.66):
+        parts.append(block((0.14, 0.59 if x else 0.72, 0.04), (x, 0, 0.308), WOOD_LIGHT, 0.0))
+    turn = Matrix.Rotation(0.3, 3, "Z")
+    parts.append(block((1.4, 0.047, 0.03), (0.3, 0.085, 0.34), BUTTER, 0.0, turn))
+    parts.append(block((0.28, 0.14, 0.04), (0.906, 0.27624, 0.355), RED, 0.0, turn))
+    return parts
 
 
 def bbq_grill(name: str) -> list:
     """A park grill: a black box on a post with a grate and a lid. 1.1 m."""
     return [
+        *[inlay((0.034, 0.352), (k * 0.063, 0, 0.993), IRON, Matrix.Rotation(-math.pi / 2, 3, "X"))
+          for k in range(-4, 5)],
+        inlay((0.38, 0.05), (0, -0.2, 0.89), BRASS),
         tube(0.06, 0.06, 0.8, (0.0, 0.0, 0.0), IRON, sides=6),
-        block((0.6, 0.4, 0.18), (0.0, 0.0, 0.88), IRON, 0.01),
-        block((0.56, 0.36, 0.02), (0.0, 0.0, 0.98), lin("5c5c5c"), 0.0),
+        block((0.6, 0.396, 0.18), (0.0, 0.002, 0.88), IRON, 0.01),
+        block((0.56, 0.36, 0.02), (0.0, 0.0, 0.98), STEEL, 0.0),
         block((0.6, 0.04, 0.3), (0.0, 0.2, 1.1), IRON, 0.01, Matrix.Rotation(-0.3, 3, "X")),
     ]
 
@@ -901,10 +1067,14 @@ def bbq_grill(name: str) -> list:
 def duck(name: str) -> list:
     """A little duck for the splash pool: a brown body, a green head, an orange bill."""
     return [
-        ball(0.12, (0.0, 0.0, 0.06), lin("8a6a4a"), squash=0.7, detail=1),
-        ball(0.06, (0.09, 0.0, 0.16), lin("2f7a3a"), detail=1),
-        block((0.06, 0.04, 0.02), (0.16, 0.0, 0.15), lin("f0a020"), 0.008),
-        block((0.08, 0.1, 0.04), (-0.12, 0.0, 0.1), lin("6a4a30"), 0.02, Matrix.Rotation(-0.5, 3, "Y")),
+        tube(0.043, 0.044, 0.023, (0.078, 0, 0.116), WHITE, sides=6),
+        *[ball(0.012, (0.115, side * 0.044, 0.17), lin("120c10"), detail=1) for side in (-1, 1)],
+        *[ball(0.053, (-0.021, side * 0.0568, 0.08), lin("bb9161"), squash=0.72, detail=1)
+          for side in (-1, 1)],
+        ball(0.12, (0.0, 0.0, 0.06), lin("8c452b"), squash=0.7, detail=1),
+        ball(0.06, (0.09, 0.0, 0.16), lin("008565"), detail=1),
+        block((0.06, 0.04, 0.02), (0.16, 0.0, 0.15), lin("f0a020"), 0.0),
+        ball(0.054, (-0.11064, 0, 0.098), lin("623829"), squash=0.49, detail=1),
     ]
 
 
@@ -921,13 +1091,14 @@ def garden_fence(name: str) -> list:
     parts = []
     for x in (-0.92, 0.92):
         parts.append(block((0.12, 0.12, 0.96), (x, 0.0, 0.48), GREEN, 0.0))
+        parts.append(block((0.14, 0.14, 0.06), (x, 0, 0.89), WHITE, 0.0))
         parts.append(pyramid(0.11, 0.14, (x, 0.0, 0.96), GOLD))
     for z in (0.28, 0.66):
         parts.append(block((2.0, 0.05, 0.08), (0.0, 0.035, z), GREEN, 0.0))
     for k in range(8):
         x = -0.735 + 0.21 * k
         tall = 0.72 + 0.08 * math.sin(math.pi * k / 7.0)
-        parts.append(block((0.13, 0.035, tall), (x, -0.01, tall / 2.0 + 0.04), BUTTER, 0.0))
+        parts.append(block((0.13, 0.035, tall), (x, -0.01, tall / 2.0 + 0.04), BUTTER if k % 2 else lin("ffd067"), 0.0))
         parts.append(block((0.092, 0.034, 0.092), (x, -0.01, tall + 0.04), BUTTER, 0.0, Matrix.Rotation(math.pi / 4.0, 3, "Y")))
     return parts
 
@@ -946,10 +1117,13 @@ def flower_border(name: str, seed: int = 41) -> list:
         x = -0.84 + k * 0.21
         y = -0.1 if k % 2 else 0.12
         h = rng.uniform(0.24, 0.34) + (0.1 if y > 0 else 0.0)
-        parts.append(ball(0.14, (x, y, 0.13), shade(rng, LEAF if k % 2 else LEAF_LIGHT, 0.1), squash=0.8, detail=0))
+        parts.append(ball(0.148, (x, y, 0.156), shade(rng, LEAF if k % 2 else LEAF_LIGHT, 0.1), squash=1.1, detail=0))
         for j in range(2):
             c = ZINNIA[(k * 2 + j * 3) % len(ZINNIA)]
-            parts.append(ball(0.075, (x + (j - 0.5) * 0.13, y + rng.uniform(-0.04, 0.04), h - 0.05 * j), shade(rng, c, 0.06), squash=0.55, detail=1))
+            at = (x + (j - 0.5) * 0.13, y + rng.uniform(-0.04, 0.04), h + 0.007427 - 0.05 * j)
+            # A slim stalk facing the path, with its foot buried in the rosette.
+            parts.append(inlay((0.027, at[2] - 0.174), (at[0], at[1], (at[2] + 0.194) / 2), LEAF))
+            parts += garden_flower(at, 0.089, shade(rng, c, 0.06), k)
     return parts
 
 
@@ -974,6 +1148,9 @@ def signal_post(name: str) -> list:
         parts.append(block((0.025, 0.025, 2.9), (x, -0.14, 1.6), black, 0.0))
     for k in range(9):
         parts.append(block((0.28, 0.02, 0.02), (0.0, -0.14, 0.35 + 0.31 * k), black, 0.0))
+    parts.append(tube(0.095, 0.095, 0.065, (0.1, -0.083, 3.35), GOLD, sides=8, axis=Matrix.Rotation(math.pi / 2, 3, "X")))
+    for z in (1.2, 1.72, 2.24, 2.76):
+        parts.append(block((0.13, 0.13, 0.235), (0, 0, z), RED, 0.0))
     return parts
 
 
@@ -987,6 +1164,10 @@ def station_sign(name: str) -> list:
         parts.append(ball(0.07, (x, 0.0, 1.2), GOLD, detail=1))
     parts.append(block((2.62, 0.05, 0.64), (0.0, 0.0, 0.75), GREEN, 0.0, lean))
     parts.append(block((2.46, 0.056, 0.5), (0.0, -0.003, 0.752), lin("f4ecd4"), 0.0, lean))
+    for x in (-1.36, 1.36):
+        parts.append(block((0.11, 0.11, 0.1), (x, 0, 0.21), BRASS, 0.0))
+    for side in (-1, 1):
+        parts.append(inlay((2.52, 0.02), (0, -0.026 + side * 0.155, 0.768 + side * 0.226), GOLD, lean))
     return parts
 
 
@@ -998,7 +1179,7 @@ def baggage(name: str) -> list:
     parts = [
         block((0.8, 0.46, 0.4), (-0.28, 0.05, 0.2), brown, 0.02),
         block((0.6, 0.4, 0.32), (-0.34, 0.06, 0.56), lin("2f5a6b"), 0.02),
-        tube(0.2, 0.2, 0.24, (0.4, 0.12, 0.0), lin("d9579b"), sides=10),
+        tube(0.2, 0.2, 0.24, (0.4, 0.12, 0.0), lin("dc3473"), sides=10),
         tube(0.215, 0.215, 0.05, (0.4, 0.12, 0.22), WHITE, sides=10),
         block((0.42, 0.22, 0.26), (0.36, -0.24, 0.14), lin("8e3a4a"), 0.04),
         block((0.2, 0.04, 0.05), (0.36, -0.24, 0.3), lin("3a2418"), 0.01),
@@ -1013,6 +1194,12 @@ def baggage(name: str) -> list:
     for x in (-0.26, -0.18):
         parts.append(pyramid(0.035, 0.07, (x, -0.02, 0.9), tabby))
     parts.append(block((0.26, 0.05, 0.05), (-0.36, -0.1, 0.75), lin("8a5a2c"), 0.015, Matrix.Rotation(0.3, 3, "Z")))
+    for x, y, z, w in ((-0.28, -0.182, 0.29, 0.74), (-0.34, -0.143, 0.62, 0.55)):
+        parts.append(inlay((w, 0.036), (x, y, z), WOOD))
+        parts.append(block((0.106, 0.035, 0.089), (x, y, z), BRASS, 0.0))
+        parts.append(inlay((0.076, 0.069), (x + 0.11, y, z - 0.079), WHITE, Matrix.Rotation(0.3, 3, "Y")))
+    for x in (0.24, 0.48):
+        parts.append(block((0.03, 0.218, 0.267), (x, -0.24, 0.14), WOOD_LIGHT, 0.0))
     return parts
 
 
@@ -1021,13 +1208,15 @@ def pigeon(name: str) -> list:
     wings with two dark bars. 0.3 m long."""
     grey, dark = lin("8fa0b4"), lin("4a5668")
     return [
+        *[ball(0.0125, (0.108, side * 0.034, 0.294), lin("110e14"), detail=1) for side in (-1, 1)],
+        block((0.018, 0.203, 0.072), (-0.094, 0, 0.17), dark, 0.0),
         ball(0.1, (0.0, 0.0, 0.14), grey, squash=0.85, detail=1),
         block((0.16, 0.12, 0.04), (-0.12, 0.0, 0.13), dark, 0.0, Matrix.Rotation(0.2, 3, "Y")),
-        block((0.16, 0.2, 0.07), (-0.03, 0.0, 0.17), lin("a9b6c6"), 0.02),
+        block((0.16, 0.2, 0.07), (-0.03, 0.0, 0.17), lin("8394af"), 0.02),
         block((0.025, 0.204, 0.072), (-0.06, 0.0, 0.17), dark, 0.0),
-        tube(0.055, 0.04, 0.1, (0.075, 0.0, 0.17), lin("4f8a78"), sides=6),
-        ball(0.045, (0.09, 0.0, 0.29), dark, detail=1),
-        block((0.05, 0.02, 0.018), (0.145, 0.0, 0.285), lin("e8d8c0"), 0.0),
+        tube(0.055, 0.04, 0.1, (0.075, 0.0, 0.17), GREEN, sides=6),
+        ball(0.045, (0.09, 0.0, 0.29), grey, detail=1),
+        block((0.05, 0.02, 0.018), (0.145, 0.0, 0.285), BUTTER, 0.0),
         block((0.02, 0.015, 0.08), (0.0, 0.035, 0.04), lin("d0606a"), 0.0),
         block((0.02, 0.015, 0.08), (0.0, -0.035, 0.04), lin("d0606a"), 0.0),
     ]
@@ -1037,23 +1226,34 @@ def pigeon_wings(name: str) -> list:
     """A flying pigeon's two spread wings, flat through the middle (HearthLife beats them by folding
     the copy up and down): pale grey with dark tips, white under the shoulders."""
     parts = []
-    for side in (-1.0, 1.0):
-        parts.append(block((0.16, 0.2, 0.018), (0.0, side * 0.12, 0.02), lin("a9b6c6"), 0.0))
-        parts.append(block((0.12, 0.18, 0.016), (-0.03, side * 0.29, 0.05), lin("4a5668"), 0.0))
+    for side in (-1, 1):
+        turn = Matrix.Rotation(side * math.pi / 2, 4, "X")
+        for outline, z, colour in [
+            ([(-0.08, 0.02), (0.08, 0.02), (0.065, 0.21), (-0.09, 0.24)], 0.026, lin("a9b6c6")),
+            ([(-0.088, 0.21), (0.065, 0.20), (-0.02, 0.38), (-0.06, 0.337), (-0.09, 0.354)], 0.049, lin("394d6a")),
+        ]:
+            depth = 0.03 if z < 0.04 else 0.018
+            parts.append(slab(outline, depth, colour, 0, Matrix.Translation((0, 0, z - side * depth / 2)) @ turn))
     return parts
 
 
 def butterfly(name: str) -> list:
-    """A butterfly: two pairs of white wings (each copy has its own colour) and a dark body. 0.2 m across."""
-    parts = [block((0.02, 0.14, 0.02), (0.0, 0.0, 0.0), lin("2a2420"), 0.0)]
-    for side in (-1.0, 1.0):
-        parts.append(block((0.12, 0.1, 0.006), (side * 0.075, 0.04, 0.005), WHITE, 0.0, Matrix.Rotation(side * 0.3, 3, "Z")))
-        parts.append(block((0.09, 0.07, 0.006), (side * 0.06, -0.045, 0.003), lin("f4e4c0"), 0.0, Matrix.Rotation(-side * 0.3, 3, "Z")))
+    """White wings take their own tint from HearthLife. Dark markings stay visible in every colour."""
+    parts = [block((0.02, 0.14, 0.02), (0, 0, 0), IRON, 0)]
+    for side in (-1, 1):
+        turn = Matrix.Translation((0, 0, 0.002)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+        outline = [(0.005, -0.048), (0.059, -0.1055), (0.106, -0.057), (0.078, -0.014),
+                   (0.1471, 0.066), (0.1, 0.09174), (0.009, 0.049)]
+        parts.append(slab([(side * x, y) for x, y in outline], 0.006, WHITE, 0, turn))
+        parts.append(inlay((0.019, 0.019), (side * 0.06, 0.047, 0.01), lin("b65d31"),
+                           Matrix.Rotation(-math.pi / 2, 3, "X")))
+        parts.append(inlay((0.03, 0.026), (side * 0.082, -0.048, 0.01), IRON,
+                           Matrix.Rotation(side * 0.54, 3, "Z") @ Matrix.Rotation(-math.pi / 2, 3, "X")))
     return parts
 
 
-DEER_TAN = lin("a8794f")
-DEER_DARK = lin("6e4a30")
+DEER_TAN = lin("a6572c")
+DEER_DARK = lin("673620")
 DEER_LIGHT = lin("f0e2c8")
 # Where a deer's head and neck turn (HearthLife.DEER_NECK): x forward, z up.
 DEER_NECK = (0.42, 0.98)
@@ -1064,22 +1264,25 @@ def deer_body(name: str) -> list:
     a deep chest, a dark back, a pale belly, long legs with dark hooves and the white tail flag. Its
     front faces +X. 1.0 m at the back."""
     parts = [
-        ball(0.27, (0.0, 0.0, 0.84), DEER_TAN, detail=2),
         ball(0.28, (0.24, 0.0, 0.86), DEER_TAN, detail=2),
         ball(0.27, (-0.28, 0.0, 0.85), DEER_TAN, detail=2),
         ball(0.2, (0.0, 0.0, 0.7), DEER_LIGHT, squash=0.7, detail=1),
         ball(0.16, (0.46, 0.0, 0.88), DEER_LIGHT, detail=1),
-        block((0.72, 0.1, 0.06), (-0.02, 0.0, 1.1), DEER_DARK, 0.02),
+        block((0.69, 0.13, 0.06), (-0.02, 0.0, 1.1), DEER_DARK, 0.02),
         block((0.1, 0.1, 0.24), (-0.55, 0.0, 0.98), DEER_LIGHT, 0.03, Matrix.Rotation(0.5, 3, "Y")),
         block((0.05, 0.08, 0.2), (-0.57, 0.0, 1.03), DEER_DARK, 0.02, Matrix.Rotation(0.5, 3, "Y")),
     ]
+    # Longitudinal barrel joins the shoulder and haunch, keeping the belly light.
+    barrel = ball(0.27, (0, 0, 0.836), DEER_TAN, detail=2)
+    bp._transform(barrel.bm, Matrix.Diagonal((1.86, 1.02, 1, 1)))
+    parts.append(barrel)
     # Pale spots along both flanks.
     for side in (-1.0, 1.0):
         for k in range(4):
-            parts.append(ball(0.028, (-0.3 + 0.15 * k, side * 0.22, 0.98 - 0.02 * (k % 2)), DEER_LIGHT, squash=0.8, detail=0))
+            parts.append(ball(0.039, (-0.3 + 0.15 * k, side * 0.22, 0.98 - 0.02 * (k % 2)), DEER_LIGHT, squash=0.8, detail=0))
     for x, lean in ((-0.32, 0.1), (0.3, -0.04)):
         for y in (-0.13, 0.13):
-            parts.append(tube(0.04, 0.075, 0.62, (x - lean * 0.6, y, 0.04), DEER_TAN, sides=6, axis=Matrix.Rotation(lean, 3, "Y")))
+            parts.append(tube(0.037, 0.093, 0.62, (x - lean * 0.6, y, 0.04), DEER_TAN, sides=6, axis=Matrix.Rotation(lean, 3, "Y")))
             parts.append(tube(0.045, 0.04, 0.09, (x - lean * 0.6, y, 0.0), lin("2a2420"), sides=6))
     return parts
 
@@ -1098,8 +1301,11 @@ def deer_head(name: str, antlers: bool = False) -> list:
     for side in (-1.0, 1.0):
         parts.append(block((0.05, 0.2, 0.1), (0.16, side * 0.18, 0.5), DEER_DARK, 0.02, Matrix.Rotation(-side * 0.5, 3, "X")))
         parts.append(ball(0.024, (0.31, side * 0.1, 0.43), lin("17120f"), detail=0))
+        parts.append(ball(0.009, (0.326, side * 0.115, 0.44), WHITE, detail=1))
+        parts.append(block((0.016, 0.132, 0.053), (0.181, side * 0.18, 0.5), DEER_LIGHT, 0.01,
+                           Matrix.Rotation(-side * 0.5, 3, "X")))
         if antlers:
-            horn = lin("d8c49a")
+            horn = lin("b47b44")
             parts.append(tube(0.026, 0.02, 0.34, (0.18, side * 0.06, 0.5), horn, sides=5, axis=Matrix.Rotation(-side * 0.6, 3, "X")))
             parts.append(tube(0.022, 0.008, 0.36, (0.18, side * 0.25, 0.77), horn, sides=5, axis=Matrix.Rotation(0.75, 3, "Y")))
             parts.append(tube(0.018, 0.006, 0.24, (0.18, side * 0.25, 0.77), horn, sides=5, axis=Matrix.Rotation(-0.5, 3, "Y")))

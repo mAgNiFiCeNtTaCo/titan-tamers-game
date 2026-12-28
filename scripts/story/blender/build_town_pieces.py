@@ -37,8 +37,8 @@ FOUNDATION = (0.36, 0.34, 0.33)
 STONE = (0.52, 0.5, 0.48)
 STONE_LIGHT = (0.68, 0.65, 0.6)
 WOOD = (0.36, 0.2, 0.09)
-WOOD_LIGHT = (0.66, 0.45, 0.24)
-GLASS = (0.55, 0.78, 0.95)
+WOOD_LIGHT = (0.5, 0.237, 0.079)
+GLASS = (0.206, 0.531, 0.66)
 METAL = (0.12, 0.12, 0.14)
 GOLD = (0.92, 0.66, 0.16)
 LAMP = (1.0, 0.86, 0.38)
@@ -54,10 +54,10 @@ APPLE = (0.86, 0.12, 0.08)
 
 # The two houses: same shape, their own colours.
 HOUSES = {
-    "house-red": {"walls": (0.93, 0.85, 0.66), "roof": (0.72, 0.16, 0.1), "roof_dark": (0.48, 0.09, 0.06),
-                  "shutter": (0.2, 0.46, 0.26), "mailbox": (0.2, 0.36, 0.72)},
-    "house-blue": {"walls": (0.96, 0.8, 0.62), "roof": (0.12, 0.3, 0.66), "roof_dark": (0.06, 0.17, 0.44),
-                   "shutter": (0.8, 0.56, 0.18), "mailbox": (0.76, 0.16, 0.1)},
+    "house-red": {"walls": (0.93, 0.85, 0.66), "roof": (0.645, 0.067, 0.039), "roof_dark": (0.24, 0.024, 0.022),
+                  "shutter": (0.019, 0.276, 0.204), "mailbox": (0.2, 0.36, 0.72)},
+    "house-blue": {"walls": (0.96, 0.8, 0.62), "roof": (0.037, 0.19, 0.523), "roof_dark": (0.015, 0.07, 0.235),
+                   "shutter": (0.825, 0.37, 0.036), "mailbox": (0.76, 0.16, 0.1)},
 }
 
 # House size in metres: footprint WALL_X by WALL_Y (Godot reads the same numbers from
@@ -358,7 +358,7 @@ def window(wall: Wall, a: float, z: float, look: dict, flower_box: bool) -> None
         # Two slats across each shutter.
         for dz in (-0.2, 0.2):
             wall.box((min(inner, outer) + 0.03, max(inner, outer) - 0.03), (0.04, 0.07), (z + dz - 0.03, z + dz + 0.03),
-                     look["shutter"])
+                     times(look["shutter"], 0.58))
     if not flower_box:
         return
     wall.box((a - 0.55, a + 0.55), (-0.02, 0.28), (z - 0.85, z - 0.62), WOOD_LIGHT, bevel=0.015)
@@ -448,6 +448,8 @@ def door_leaf(name: str) -> bpy.types.Object:
     for z0, z1 in ((0.2, 0.8), (1.0, 1.55)):
         p.box((width - 0.32, 0.035, z1 - z0), (width / 2.0, -DOOR_THICK - 0.0125, (z0 + z1) / 2.0), WOOD_LIGHT)
     p.blob(0.05, (width - 0.12, -DOOR_THICK - 0.04, 0.84), GOLD, detail=1)
+    p.box((0.34, 0.02, 0.073), (width / 2, -0.065, 0.90), GOLD)
+    p.box((0.236, 0.015, 0.029), (width / 2, -0.073, 0.90), HALL)
     ob = p.finish()
     ob.location = door_hinge()
     return ob
@@ -473,8 +475,13 @@ def roof(p: Piece, look: dict) -> float:
 
         slab((-hx, hx), (0.0, length), (0.0, ROOF_THICK), look["roof_dark"])
         # Rows of tiles, with dark gaps between them.
-        for u0 in (0.04, 0.6, 1.16, 1.72, 2.28):
-            slab((-hx + 0.03, hx - 0.03), (u0, min(u0 + 0.48, length - 0.05)), (0.13, 0.19), look["roof"])
+        for row, u0 in enumerate((0.04, 0.6, 1.16, 1.72, 2.28)):
+            # Stagger half a tile on alternate rows. Keep the shadow line between courses.
+            ends = [-hx + 0.03] + [(i - 3 + 0.5 * (row % 2)) * 0.78 for i in range(7)] + [hx - 0.03]
+            for i, (left, right) in enumerate(zip(ends, ends[1:])):
+                tint = 0.89 + 0.048 * ((row * 3 + i * 2) % 5)
+                slab((left + 0.008, right - 0.008), (u0, min(u0 + 0.523, length - 0.05)),
+                     (0.13, 0.19), times(look["roof"], tint))
         # The boards along the gable ends and the eave.
         for x0 in (-hx - 0.05, hx - 0.01):
             slab((x0, x0 + 0.06), (-0.02, length - 0.02), (-0.05, 0.22), TRIM)
@@ -487,9 +494,11 @@ def roof(p: Piece, look: dict) -> float:
 
 def chimney(p: Piece) -> None:
     x, y = 1.4, 1.0
-    p.box((0.56, 0.56, 1.35), (x, y, 3.2 + 1.35 / 2.0), STONE, bevel=0.02)
+    p.box((0.56, 0.56, 1.35), (x, y, 3.2 + 1.35 / 2.0), (0.383, 0.124, 0.062), bevel=0.02)
     p.box((0.6, 0.6, 0.08), (x, y, 4.14), STONE_LIGHT)
     p.box((0.68, 0.68, 0.12), (x, y, 4.56), STONE_LIGHT, bevel=0.02)
+    for z in (3.82, 3.98, 4.33):
+        p.box((0.566, 0.566, 0.017), (x, y, z), STONE_LIGHT)
     p.box((0.3, 0.3, 0.06), (x, y, 4.62), SOOT)
 
 
@@ -633,8 +642,8 @@ def crown(shape: Shape, seed: int, clumps: list, centre_z: float, reach: float, 
     first = len(shape.points)
     rng = random.Random(seed)
     for x, y, z, r, h, count, light in clumps:
-        shade = (0.009, 0.073, 0.044)
-        green = mix((0.024, 0.16, 0.048), sunny, light * 0.54)
+        shade = (0.025, 0.159, 0.076)
+        green = mix((0.037, 0.274, 0.104), sunny, light * 0.54)
         tuft(shape, rng, Vector((x, y, z)), r, h, count, shade, green, mix(green, sunny, 0.54 + light * 0.46))
     for i in range(first, len(shape.points)):
         p = shape.points[i]
@@ -646,7 +655,7 @@ def crown(shape: Shape, seed: int, clumps: list, centre_z: float, reach: float, 
         p.z = max(0.0, min(p.z, top))
         out = (p - UP * centre_z).normalized()
         shape.normals[i] = (out * 0.69 + shape.normals[i] * 0.31).normalized()
-        shape.colours[i] = times(shape.colours[i], 0.68 + 0.32 * soft(centre_z, top, p.z))
+        shape.colours[i] = times(shape.colours[i], 0.93 + 0.12 * soft(centre_z, top, p.z))
 
 
 def soft_puffs(shape: Shape, seed: int, puffs: list, height: float, deep: tuple, mid: tuple, sunny: tuple) -> None:
@@ -685,13 +694,32 @@ def soft_puffs(shape: Shape, seed: int, puffs: list, height: float, deep: tuple,
         shape.add([points[i] for i in used], [tuple(index[i] for i in f) for f in kept], colours, normals)
 
 
+def finish_foliage(shape: Shape, name: str) -> bpy.types.Object:
+    """Keep the existing canopy extents as leaf clusters change, with the trunk rooted at zero."""
+    bounds = {
+        "tree": (-1.20621, -1.19036, 0, 1.21, 1.20912, 3.895),
+        "tree-fruit": (-1.15843, -1.08123, 0, 1.21474, 1.19491, 3.24789),
+        "tree-pine": (-1.09218, -0.95263, 0, 1.12023, 0.92369, 4),
+        "bush": (-0.63406, -0.6464, 0, 0.68056, 0.65246, 0.78),
+    }[name]
+    for axis in range(3):
+        low = min(p[axis] for p in shape.points)
+        high = max(p[axis] for p in shape.points)
+        for p in shape.points:
+            if p[axis] < 0:
+                p[axis] *= bounds[axis] / low
+            else:
+                p[axis] *= bounds[axis + 3] / high
+    return shape.finish(name, palette())
+
+
 def bush_piece(name: str) -> bpy.types.Object:
     """The free-standing bush: seven soft leaf masses under painted leaves (soft_puffs), its outline broken by single
     leaves, with a few flowers."""
     shape = Shape()
     puffs = [(0.0, 0.02, 0.4, 0.42, 0.36), (-0.36, -0.12, 0.25, 0.3, 0.27), (0.35, -0.14, 0.24, 0.31, 0.26), (0.02, -0.36, 0.2, 0.3, 0.23),
              (0.27, 0.3, 0.27, 0.3, 0.27), (-0.27, 0.29, 0.29, 0.3, 0.28), (0.16, -0.1, 0.5, 0.27, 0.235)]
-    deep, mid, sunny = (0.055, 0.17, 0.035), (0.17, 0.4, 0.05), (0.36, 0.62, 0.08)
+    deep, mid, sunny = (0.007, 0.075, 0.031), (0.044, 0.277, 0.059), (0.23, 0.53, 0.058)
     soft_puffs(shape, 39, puffs, 0.77, deep, mid, sunny)
     rng = random.Random(40)
     for i in range(17):
@@ -700,14 +728,14 @@ def bush_piece(name: str) -> bpy.types.Object:
         r = 0.5 * math.sqrt(max(1.0 - (high / 0.9) ** 2, 0.0)) + 0.02
         leaf(shape, (r * math.cos(a), r * math.sin(a), high), a, rng.uniform(0.13, 0.17), 0.085, 0.05, 0.05, mix(deep, mid, 0.7),
              mix(mid, sunny, 0.4 + high * 0.8))
-    for at, size, turn, colour in [((-0.37, -0.2, 0.53), 0.1, 0.4, WHITE_FLOWER), ((0.2, -0.24, 0.73), 0.105, 0.8, (1.0, 0.58, 0.48)),
-                                    ((0.37, 0.2, 0.56), 0.09, 0.0, WHITE_FLOWER), ((-0.05, -0.55, 0.4), 0.095, 1.1, (1.0, 0.58, 0.48))]:
-        bloom(shape, at, size, 5, colour, (1.0, 0.49, 0.025), turn)
+    for at, size, turn, colour in [((-0.37, -0.2, 0.53), 0.1, 0.4, WHITE_FLOWER), ((0.2, -0.24, 0.73), 0.105, 0.8, (1.0, 0.065, 0.195)),
+                                    ((0.37, 0.2, 0.56), 0.09, 0.0, WHITE_FLOWER), ((-0.05, -0.55, 0.4), 0.095, 1.1, (1.0, 0.065, 0.195))]:
+        bloom(shape, at, size * 1.24, 5, colour, (1.0, 0.49, 0.025), turn)
     # As tall as TownPieces.BUSH_HEIGHT, flowers and all.
     top = max(p.z for p in shape.points)
     for p in shape.points:
         p.z *= 0.78 / top
-    return shape.finish(name, palette())
+    return finish_foliage(shape, name)
 
 
 def round_tree(name: str) -> bpy.types.Object:
@@ -727,7 +755,7 @@ def round_tree(name: str) -> bpy.types.Object:
         (0.03, -0.03, 3.47, 0.49, 0.39, 13, 1.0),
     ]
     crown(shape, 51, clumps, 2.33, 1.21, 3.895, (0.40, 0.75, 0.105))
-    return shape.finish(name, palette())
+    return finish_foliage(shape, name)
 
 
 def pine_tree(name: str) -> bpy.types.Object:
@@ -738,8 +766,8 @@ def pine_tree(name: str) -> bpy.types.Object:
     for k, (base, r, h, tips) in enumerate([(1.72, 1.15, 1, 8), (2.2, 0.95, 0.95, 6), (2.65, 0.75, 0.85, 5),
                                             (3.05, 0.55, 0.75, 4), (3.4, 0.34, 0.6, 3)]):
         points, colours, normals = [], [], []
-        dark = (0.006, 0.07, 0.055)
-        light = mix((0.064, 0.34, 0.09), (0.44, 0.69, 0.18), k / 5)
+        dark = (0.006, 0.091, 0.096)
+        light = mix((0.083, 0.51, 0.239), (0.39, 0.76, 0.233), k / 5)
         for shoulder in (False, True):
             for i in range(tips * 2):
                 tip = i % 2 == 0
@@ -747,7 +775,7 @@ def pine_tree(name: str) -> bpy.types.Object:
                 length = (0.71 if tip else 0.48) if shoulder else (1 if tip else 0.70)
                 z = (0.43 if tip else 0.47) if shoulder else (-0.07 if tip else 0.13)
                 points.append(d * r * length * (1 if k == 0 and tip and not shoulder else rng.uniform(0.91, 1.0)) + UP * (base + h * (z + rng.uniform(-0.04, 0.04))))
-                value = (0.58 if tip else 0.11) if shoulder else (1.0 if tip else 0.36)
+                value = (0.68 if tip else 0.29) if shoulder else (1.0 if tip else 0.36)
                 colours.append(mix(dark, light, value))
                 normals.append(d + UP * (0.86 if shoulder else 0.45))
         peak = len(points)
@@ -758,7 +786,7 @@ def pine_tree(name: str) -> bpy.types.Object:
         for i in range(tips * 2):
             faces.append((2 * tips + i, 2 * tips + (i + 1) % (2 * tips), peak))
         shape.add(points, faces, colours, normals)
-    return shape.finish(name, palette())
+    return finish_foliage(shape, name)
 
 
 def apple(shape: Shape, at: tuple, turn: float) -> None:
@@ -769,7 +797,7 @@ def apple(shape: Shape, at: tuple, turn: float) -> None:
         for i in range(5):
             d = radial(turn + math.tau * i / 5 + k * math.pi / 5)
             n = d * 0.9 + UP * (-0.48 if k == 0 else 0.45)
-            points.append(centre + n * 0.154)
+            points.append(centre + n * 0.181)
             normals.append(n)
             colours.append((0.45, 0.013, 0.024) if k == 0 else mix((0.95, 0.035, 0.02), (1, 0.51, 0.1), -d.x * 0.65))
     points.extend([centre - UP * 0.14, centre + UP * 0.12])
@@ -800,7 +828,9 @@ def fruit_tree(name: str) -> bpy.types.Object:
                       ((-0.24, -0.92, 2.42), 2.6), ((0.38, -0.62, 2.88), -0.22),
                       ((0.95, -0.35, 2.57), 2.84), ((0.5, 0.34, 3.07), -0.7)]:
         apple(shape, at, angle)
-    return shape.finish(name, palette())
+    for at, angle in [((-0.51, -0.79, 2.074), 0.9), ((0.48, -0.81, 2.199), -0.31)]:
+        apple(shape, at, angle)
+    return finish_foliage(shape, name)
 
 
 def export(built: bpy.types.Object | list, out_dir: str, blend_dir: str) -> None:

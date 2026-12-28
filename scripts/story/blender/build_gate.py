@@ -23,13 +23,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import piece_kit  # noqa: E402  (Blender runs this file as a script, so its folder is added by hand)
 from piece_kit import Piece  # noqa: E402
 
-FOUNDATION = (0.36, 0.34, 0.33)
-STONE = (0.52, 0.5, 0.48)
+FOUNDATION = (0.102, 0.142, 0.18)
+STONE = (0.32, 0.344, 0.34)
 STONE_LIGHT = (0.68, 0.65, 0.6)
-WOOD = (0.36, 0.2, 0.09)
-WOOD_LIGHT = (0.66, 0.45, 0.24)
-METAL = (0.12, 0.12, 0.14)
-SIGN_MARK = (0.95, 0.5, 0.12)
+WOOD = (0.16, 0.058, 0.021)
+WOOD_LIGHT = (0.51, 0.192, 0.046)
+METAL = (0.022, 0.043, 0.063)
+SIGN_MARK = (0.96, 0.53, 0.066)
+PINE = (0.013, 0.142, 0.129)
 
 POST_X = 1.92
 # The door's hinge line, just inside the post's inner face (1.92 - 0.3 = 1.62).
@@ -44,7 +45,8 @@ def door(p: Piece, side: float) -> None:
         x0 = 0.03 + i * 0.4
         mid = x0 + 0.185
         top = 2.15 - 0.32 * (mid / 1.63) ** 2
-        p.box((0.37, 0.1, top - 0.12), (side * mid, 0.0, (top + 0.12) / 2.0), WOOD_LIGHT, bevel=0.015, bone=bone)
+        p.box((0.37, 0.1, top - 0.12), (side * mid, 0.0, (top + 0.12) / 2.0),
+              tuple(v * (1.0 if i % 2 else 0.78) for v in WOOD_LIGHT), bevel=0.015, bone=bone)
     rails = (0.42, 1.67)
     for z in rails:
         p.box((1.55, 0.06, 0.15), (side * (0.03 + 1.55 / 2.0), -0.06, z), WOOD, bone=bone)
@@ -56,6 +58,9 @@ def door(p: Piece, side: float) -> None:
     for z in rails:
         p.box((0.42, 0.045, 0.08), (side * 1.36, -0.0925, z), METAL, bone=bone)
         p.cone(0.045, 0.045, 0.18, (side * HINGE_X, -0.09, z - 0.09), METAL, sides=6, bone=bone)
+        for x in (1.22, 1.48):
+            p.cone(0.032, 0.028, 0.024, (side * x, -0.11, z), SIGN_MARK, sides=6,
+                   axis=Matrix.Rotation(math.pi / 2, 3, "X"), bone=bone)
     # The latch bar on the left door's front.
     if side < 0:
         p.box((0.36, 0.06, 0.08), (-0.18, -0.05, 1.14), METAL, bone=bone)
@@ -73,12 +78,22 @@ def gate(name: str) -> object:
         for z in (1.0, 1.9):
             p.box((0.62, 0.58, 0.1), (x, 0.0, z), STONE_LIGHT)
         p.box((0.64, 0.58, 0.12), (x, 0.0, 2.66), STONE_LIGHT, bevel=0.02)
-        p.cone(0.42, 0.0, 0.3, (x, 0.0, 2.7), STONE, sides=4, turn=math.pi / 4.0)
+        p.cone(0.42, 0.0, 0.3, (x, 0.0, 2.7), PINE, sides=4, turn=math.pi / 4.0)
+        p.box((0.62, 0.57, 0.055), (x, 0, 2.56), SIGN_MARK)
+        p.box((0.61, 0.57, 0.11), (x, 0, 0.33), PINE)
+        p.box((0.205, 0.026, 0.205), (x, -0.285, 2.24), PINE, turn=Matrix.Rotation(math.pi / 4, 4, "Y"))
+        p.box((0.117, 0.023, 0.117), (x, -0.288, 2.24), SIGN_MARK, turn=Matrix.Rotation(math.pi / 4, 4, "Y"))
         door(p, side)
     p.box((3.4, 0.32, 0.25), (0.0, 0.0, 2.375), WOOD, bevel=0.02)
     p.box((1.7, 0.11, 0.55), (0.0, -0.155, 2.475), WOOD)
-    p.box((1.5, 0.05, 0.41), (0.0, -0.225, 2.475), WOOD_LIGHT)
-    p.cone(0.13, 0.13, 0.05, (0.0, -0.23, 2.475), SIGN_MARK, sides=12, axis=Matrix.Rotation(math.pi / 2.0, 3, "X"))
+    p.box((1.5, 0.05, 0.41), (0.0, -0.225, 2.475), PINE)
+    # Sunrise between two peaks on the lintel.
+    p.cone(0.117, 0.117, 0.021, (0, -0.244, 2.533), SIGN_MARK, sides=12, axis=Matrix.Rotation(math.pi / 2, 3, "X"))
+    for side in (-1, 1):
+        for slope in (-1, 1):
+            p.box((0.31, 0.027, 0.062), (side * 0.248 + slope * 0.106, -0.26, 2.46), STONE_LIGHT,
+                  turn=Matrix.Rotation(slope * 0.77, 4, "Y"))
+        p.box((0.204, 0.015, 0.038), (side * 0.595, -0.25, 2.375), SIGN_MARK)
     return p.finish()
 
 

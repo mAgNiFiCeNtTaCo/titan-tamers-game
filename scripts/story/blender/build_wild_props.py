@@ -24,28 +24,34 @@ import nature_kit as kit  # noqa: E402  (Blender runs this file as a script, so 
 import piece_kit  # noqa: E402
 from nature_kit import UP, Shape, mix, soft, times  # noqa: E402
 
-BARK = (0.2, 0.115, 0.06)
-BARK_LIGHT = (0.36, 0.225, 0.125)
+BARK = (0.116, 0.047, 0.022)
+BARK_LIGHT = (0.26, 0.109, 0.044)
 BARK_DARK = (0.07, 0.038, 0.022)
 WOOD_CUT = (0.72, 0.5, 0.26)
-WOOD_RING = (0.4, 0.24, 0.11)
+WOOD_RING = (0.24, 0.091, 0.023)
 STEM = (0.09, 0.22, 0.03)
 LEAF_LOW = (0.05, 0.15, 0.02)
-LEAF_HIGH = (0.3, 0.48, 0.08)
-REED_LOW = (0.08, 0.16, 0.03)
-REED_HIGH = (0.5, 0.56, 0.16)
-CATTAIL = (0.2, 0.085, 0.035)
-CATTAIL_LIGHT = (0.38, 0.18, 0.075)
-PETALS = [(0.93, 0.9, 0.84), (0.95, 0.6, 0.08), (0.88, 0.2, 0.42), (0.42, 0.3, 0.86), (0.93, 0.9, 0.84), (0.95, 0.42, 0.55)]
+LEAF_HIGH = (0.119, 0.385, 0.041)
+REED_LOW = (0.009, 0.071, 0.039)
+REED_HIGH = (0.271, 0.376, 0.042)
+CATTAIL = (0.071, 0.019, 0.012)
+CATTAIL_LIGHT = (0.26, 0.064, 0.012)
+PETALS = [(0.93, 0.9, 0.84), (1.0, 0.342, 0.019), (0.97, 0.036, 0.19), (0.248, 0.058, 0.794), (0.93, 0.9, 0.84), (0.87, 0.082, 0.265)]
 HEART = (0.95, 0.62, 0.08)
-TOADSTOOL = (0.72, 0.13, 0.07)
+TOADSTOOL = (0.79, 0.019, 0.008)
 TOADSTOOL_STEM = (0.8, 0.72, 0.58)
-CLIFF_TONES = ((0.055, 0.05, 0.068), (0.21, 0.188, 0.165), (0.4, 0.36, 0.3))
+CLIFF_TONES = ((0.021, 0.028, 0.051), (0.12, 0.127, 0.141), (0.32, 0.294, 0.242))
 TURF_LOW = (0.045, 0.13, 0.02)
-TURF_HIGH = (0.21, 0.36, 0.04)
+TURF_HIGH = (0.135, 0.326, 0.046)
 
 
 def finish(shape: Shape, name: str) -> object:
+    if name in ("rock-big", "rock-small"):
+        # Cool bounce at ground level, warm lichen on the faces looking upward.
+        for i, (p, c) in enumerate(zip(shape.points, shape.colours)):
+            r, g, b = c
+            gain = 0.48 + 0.38 * soft(0, 0.42, p.z)
+            shape.colours[i] = (r * gain * 0.73, g * gain * 0.91, b * (0.21 + gain))
     return shape.finish(name, piece_kit.palette())
 
 
@@ -92,7 +98,7 @@ def log(name: str) -> object:
             c = times(c, 0.45 + 0.55 * soft(0.0, 0.3, p.z))
             patch = noise.noise(Vector((x * 1.7, a, 0.0)) + offset)
             lie = soft(0.35, 0.6, math.sin(a) * 0.75 + patch * 0.8)
-            colours.append(mix(c, mix(kit.MOSS, kit.MOSS_LIGHT, 0.55 + ridge), lie))
+            colours.append(mix(c, mix(LEAF_LOW, LEAF_HIGH, 0.5 + ridge), lie))
     for k in range(rings - 1):
         for i in range(sides):
             j = (i + 1) % sides
@@ -128,6 +134,7 @@ def log(name: str) -> object:
     knob = [Vector((0.36, -0.1, 0.72)) + Vector((math.cos(2 * math.pi * i / 7), math.sin(2 * math.pi * i / 7), 0.0)) * 0.055 for i in range(7)]
     s.add(knob + [Vector((0.36, -0.1, 0.725))], [(i, (i + 1) % 7, 7) for i in range(7)], [WOOD_RING] * 7 + [WOOD_CUT], [UP] * 8)
     for x, y, tall, r in ((-0.52, -0.16, 0.13, 0.075), (-0.38, -0.2, 0.09, 0.055), (-0.64, -0.12, 0.08, 0.05)):
+        tall, r = tall + 0.063, min(r * 1.26, 0.262 - abs(y))
         foot = Vector((x, y, 0.36))
         kit.stem(s, foot, foot + UP * tall, r * 0.32, TOADSTOOL_STEM, sides=5)
         cap, cap_n, cap_c = [], [], []
@@ -150,7 +157,7 @@ def flowers(name: str) -> object:
     rng = random.Random(41)
     for i in range(12):
         kit.leaf(s, (rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), 0.0), 2.0 * math.pi * i / 12 + rng.uniform(-0.2, 0.2),
-                 rng.uniform(0.24, 0.4), rng.uniform(0.07, 0.1), rng.uniform(0.12, 0.2), 0.12, LEAF_LOW, LEAF_HIGH)
+                 rng.uniform(0.24, 0.4), rng.uniform(0.106, 0.154), rng.uniform(0.12, 0.2), 0.12, LEAF_LOW, LEAF_HIGH)
     for i in range(11):
         a = 2.4 * i + rng.uniform(-0.2, 0.2)
         r = 0.43 * math.sqrt((i + 0.5) / 11.0)
@@ -182,7 +189,7 @@ def reeds(name: str) -> object:
         tall = 0.92 + 0.11 * i
         kit.stem(s, (x, y, -0.1), (x * 1.5, y * 1.5, tall + 0.1), 0.01, REED_HIGH)
         points, colours, normals, faces = [], [], [], []
-        for ring, (z, rr) in enumerate(((-0.21, 0.018), (-0.17, 0.037), (-0.03, 0.037), (0.0, 0.016))):
+        for ring, (z, rr) in enumerate(((-0.21, 0.018), (-0.17, 0.048), (-0.03, 0.048), (0.0, 0.016))):
             for k in range(6):
                 t = 2.0 * math.pi * k / 6
                 d = Vector((math.cos(t), math.sin(t), 0.0))
@@ -235,9 +242,9 @@ def _block(s: Shape, rng: random.Random, low: tuple, high: tuple, front: float, 
                Vector((-0.8, -0.7, -0.4)), Vector((0, -0.8, -0.6)), Vector((0.8, -0.7, -0.4)), Vector((0.6, -0.5, 0.75)), Vector((0, -0.45, 0.9)), Vector((-0.6, -0.5, 0.75)),
                Vector((-1, 0, 0)), Vector((1, 0, 0)), UP, UP]
     edge = mix(body, light, 0.75)
-    moss = mix(kit.MOSS, kit.MOSS_LIGHT, 0.75)
-    top = mix(edge, moss, mossy)
-    colours = [mix(body, dark, 0.4), mix(body, dark, 0.22), mix(body, dark, 0.34), mix(body, light, 0.3), mix(body, light, 0.55), mix(body, light, 0.4),
+    moss = mix(TURF_LOW, TURF_HIGH, 0.74)
+    top = mix(edge, moss, min(1, mossy * 1.35))
+    colours = [mix(body, dark, 0.58), mix(body, dark, 0.38), mix(body, dark, 0.56), mix(body, light, 0.3), mix(body, light, 0.55), mix(body, light, 0.4),
                mix(body, dark, 0.92), mix(body, dark, 0.85), mix(body, dark, 0.92), mix(top, dark, 0.2), top, mix(top, dark, 0.2),
                dark, dark, mix(moss, dark, 0.35), mix(moss, dark, 0.35)]
     s.add(points, faces, colours, normals)
