@@ -255,7 +255,7 @@ def _hemlock(name: str, seed: int, height: float, tiers: int, wide: float) -> li
     for t in range(tiers):
         k = t / (tiers - 1)
         y = height * (0.17 + 0.75 * k)
-        reach = height * wide * (1.0 - k) ** 0.8 + height * 0.055
+        reach = height * wide * (1.0 - k) ** 0.69 + height * 0.084
         count = max(3, round(7 - 4 * k))
         a0 = t * 1.1 + p.rng.uniform(-0.2, 0.2)
         for s in range(count):
@@ -264,9 +264,9 @@ def _hemlock(name: str, seed: int, height: float, tiers: int, wide: float) -> li
             out = Vector((math.cos(a), math.sin(a), 0.0))
             y0 = y + p.rng.uniform(-0.08, 0.08)
             # Out and a little up, then hanging down at the tip.
-            path = [out * 0.04 + UP * (y0 + 0.02 * r), out * r * 0.55 + UP * (y0 + 0.05 * r), out * r + UP * (y0 - r * (0.24 + 0.1 * (1 - k)))]
-            tip = 0.62 + 0.42 * k
-            p.strip(path, Vector((-out.y, out.x, 0.0)), r * (0.98 + 0.25 * k), "bough-a" if s % 2 else "bough-b", (0.05 + 0.25 * k, tip))
+            path = [out * 0.04 + UP * (y0 + 0.02 * r), out * r * 0.55 + UP * (y0 + 0.132 * r), out * r + UP * (y0 - r * (0.24 + 0.1 * (1 - k)))]
+            tip = 0.71 + 0.36 * k
+            p.strip(path, Vector((-out.y, out.x, 0.0)), r * (1.07 + 0.34 * k), "bough-a" if s % 2 else "bough-b", (0.05 + 0.25 * k, tip))
     # The leader, bent over at its top as a hemlock's is.
     top = height * 0.9
     p.strip([Vector((0.02, 0, top)), Vector((0.08, 0.0, top + height * 0.1)), Vector((0.32, -0.05, top + height * 0.13))], Vector((0.0, 1.0, 0.0)), 0.42, "bough-a", (0.7, 1.0))
@@ -277,12 +277,12 @@ def _hemlock(name: str, seed: int, height: float, tiers: int, wide: float) -> li
 def hemlock() -> list:
     """A hemlock about 7.5 m tall: tiers of feathery boughs that hang at their tips (dark blue-green,
     light new growth) and the bent leader at its top."""
-    return _hemlock("Hemlock", 5, 7.5, 8, 0.27)
+    return _hemlock("Hemlock", 5, 7.5, 9, 0.242)
 
 
 def hemlock_young() -> list:
     """A young hemlock about 4.5 m tall, fuller for its size, for the gorge's understorey."""
-    return _hemlock("HemlockYoung", 15, 4.5, 6, 0.32)
+    return _hemlock("HemlockYoung", 15, 4.5, 7, 0.293)
 
 
 # ===================================================================== shrubs and small plants
@@ -301,9 +301,9 @@ def _bush(p: Plant, flowers: str, lift: float = 0.0) -> None:
         z = 0.95 - 0.09 * k
         d = Vector((math.sqrt(1 - z * z) * math.cos(a), math.sqrt(1 - z * z) * math.sin(a) - 0.12, z)).normalized()
         at = middle + Vector((d.x * 0.86, d.y * 0.82, d.z * 0.8))
-        s = p.rng.uniform(0.62, 0.8)
+        s = p.rng.uniform(0.79, 0.98)
         # Every head looks up, where it is seen from (a bush may be turned any way): edge on it would be a sliver.
-        p.card(at, d * 0.5 + UP * 0.95, Vector((p.rng.uniform(-0.6, 0.6), 0.5, 1.0)), (s, s), flowers,
+        p.card(at, d * 0.68 + UP * 0.86, Vector((p.rng.uniform(-0.6, 0.6), 0.5, 1.0)), (s, s), flowers,
                lambda c: ((c - middle).normalized() + UP * 0.2, 0.55 + 0.5 * (c.z - lift) / 1.2))
 
 

@@ -36,14 +36,19 @@ def bench_plank() -> list:
     """A plank bench facing south: three seat planks, a dark back, iron ends."""
     m = Model("BenchPlank")
     for k in range(3):
-        m.box((0.0, 0.45, -0.05 + k * 0.14), (1.6, 0.05, 0.12), PLANK[k])
+        m.box((0.0, 0.45, -0.05 + k * 0.14), (1.6, 0.05, 0.12), ["a9562d", "ba6631", "9c502a"][k])
     for k in range(2):
-        m.box((0.0, 0.72 + k * 0.17, -0.25), (1.6, 0.12, 0.04), "5a4a3a", pitch=-10.0)
+        m.box((0.0, 0.72 + k * 0.17, -0.25), (1.6, 0.14, 0.045), "195455", pitch=-10.0)
     for sx in (-0.7, 0.7):
-        m.box((sx, 0.22, 0.05), (0.06, 0.44, 0.06), IRON)
-        m.box((sx, 0.22, -0.18), (0.06, 0.44, 0.06), IRON)
-        m.box((sx, 0.65, -0.24), (0.06, 0.5, 0.05), IRON, pitch=-10.0)
+        m.box((sx, 0.305, 0.05), (0.06, 0.61, 0.06), IRON)
+        m.box((sx, 0.22, -0.19), (0.06, 0.44, 0.06), IRON)
+        m.box((sx, 0.65, -0.273), (0.06, 0.5, 0.05), IRON, pitch=0.0)
         m.box((sx, 0.62, -0.06), (0.06, 0.05, 0.42), IRON)
+        m.box((sx, 0.395, 0.047), (0.076, 0.065, 0.47), IRON)
+        m.box((sx, 0.662, -0.06), (0.077, 0.038, 0.45), "bf6d32")
+        for y in (0.72, 0.89):
+            m.quad([(sx - 0.037, y, -0.215), (sx, y - 0.037, -0.215),
+                    (sx + 0.037, y, -0.215), (sx, y + 0.037, -0.215)], "eaba57", two_sided=False)
     return [m.finish()]
 
 
@@ -76,12 +81,39 @@ def stone_planter() -> list:
     return [m.finish()]
 
 
+def hull(m: Model, y: float, length: float, height: float, colour: str) -> None:
+    """An upturned cedar canoe. Broad shoulders taper towards a narrow stem at each end."""
+    stem, rim = 0.012, 0.059
+    stations = [(-1, stem, 0.29), (-0.73, 0.25, 0.73), (-0.35, 0.367, 0.94), (0, 0.392, 1),
+                (0.35, 0.367, 0.94), (0.73, 0.25, 0.73), (1, stem, 0.29)]
+    m.paint = "grain"
+    for side in (-1, 1):
+        last = None
+        for t, width, rise in stations:
+            z = t * length
+            w = side * width
+            peak = height * rise
+            shoulder = peak * 0.76 if abs(t) < 1 else rim + (peak - rim) * 0.22
+            row = [(0, y, z), (w, y, z), (w, y + rim, z), (w * 0.78, y + shoulder, z), (0, y + peak, z)]
+            if last:
+                for i, tone in enumerate((DARK, "633723", colour, kit.mix(colour, "fff1c4", 0.15))):
+                    points = [last[i], row[i], row[i + 1], last[i + 1]]
+                    m.quad(points[::-side], tone, two_sided=False)
+                if side == 1:
+                    m.beam(last[-1], row[-1], 0.036, "74452d")
+            last = row
+    for end in (-1, 1):
+        z = end * length
+        left, right = -end * stem, end * stem
+        m.quad([(left, y, z), (right, y, z), (right, y + rim, z), (left, y + rim, z)], DARK, two_sided=False)
+        m.quad([(left, y + rim, z), (right, y + rim, z), (0, y + 0.29 * height, z)], colour, two_sided=False)
+    m.paint = ""
+
+
 def canoe() -> list:
-    """An upturned canoe 3.6 m long (along z), pale so a tint colours it; a dark keel line."""
+    """An upturned canoe 3.6 m long (along z), pale so a tint colours it."""
     m = Model("Canoe")
-    m.ball((0.0, 0.0, 0.0), 1.8, "f4ead8", squash=(0.22, 0.17, 1.0), segments=16)
-    m.box((0.0, 0.3, 0.0), (0.04, 0.02, 3.0), "c8bca4")
-    m.box((0.0, 0.03, 0.0), (0.84, 0.06, 2.6), "b0a48c")
+    hull(m, 0.0, 1.8, 0.31, "fff3dc")
     return [m.finish()]
 
 
@@ -94,10 +126,10 @@ def canoe_rack() -> list:
         for y in (0.45, 1.0, 1.55):
             m.box((0.0, y, z), (1.15, 0.08, 0.12), CEDAR_LIGHT)
     for k, col in enumerate(("d8642f", "e8c13a", "4f9a5a")):
-        y = 0.62 + k * 0.55
-        m.paint = "grain"  # painted wood: a green lump would wear the leaves
-        m.ball((0.0, y, 0.0), 1.6, col, squash=(0.23, 0.12, 1.0), segments=14)
-        m.paint = ""
+        hull(m, 0.49 + k * 0.55, 1.6, 0.35, col)
+    for z in (-1.1, 1.1):
+        for sx in (-0.5, 0.5):
+            m.box((sx, 1.78, z), (0.138, 0.095, 0.14), "1a555a")
     return [m.finish()]
 
 
@@ -236,13 +268,18 @@ def picnic_table() -> list:
     """A plank picnic table with two benches (seats along x)."""
     m = Model("PicnicTable")
     for k in range(4):
-        m.box((0.0, 0.74, -0.27 + k * 0.18), (1.8, 0.05, 0.16), PLANK[k % 3])
+        m.box((0.0, 0.74, -0.27 + k * 0.18), (1.8, 0.05, 0.16), ["964825", "b06330", "b2713c"][k % 3])
     for sz in (-0.65, 0.65):
-        m.box((0.0, 0.44, sz), (1.8, 0.05, 0.26), PLANK[1])
+        m.box((0.0, 0.44, sz), (1.8, 0.05, 0.26), "9e4f2a")
     for sx in (-0.7, 0.7):
         for d in (-1, 1):
-            m.beam((sx, 0.0, d * 0.7), (sx, 0.72, -d * 0.1), 0.07, CEDAR)
+            m.beam((sx, 0.0, d * 0.7), (sx, 0.72, -d * 0.1), 0.092, "275153")
         m.box((sx, 0.4, 0.0), (0.06, 0.06, 1.55), CEDAR)
+    # Woven red runner with cream borders over both ends.
+    m.box((0, 0.775, 0), (0.74, 0.017, 0.747), "b73330")
+    for side in (-1, 1):
+        m.box((0, 0.68, side * 0.367), (0.74, 0.19, 0.017), "a93128")
+        m.box((side * 0.29, 0.788, 0), (0.058, 0.012, 0.747), "fff0c6")
     return [m.finish()]
 
 
@@ -250,23 +287,37 @@ def herb_bed() -> list:
     """A cedar raised bed of herbs (along z)."""
     m = Model("HerbBed")
     m.box((0.0, 0.2, 0.0), (0.9, 0.4, 2.0), CEDAR)
-    m.box((0.0, 0.39, 0.0), (0.8, 0.02, 1.9), "4a3a2a")
+    m.box((0.0, 0.395, 0.0), (0.8, 0.02, 1.9), "4a3a2a")
+    for side in (-1, 1):
+        m.box((side * 0.414, 0.414, 0), (0.074, 0.071, 2), "c0783a")
+        m.box((0, 0.414, side * 0.963), (0.76, 0.071, 0.074), "cf8a4e")
     herbs = ["5e8a45", "7faa4c", "4f7a3c", "9ab86a"]
     for k in range(10):
         m.blob((-0.2 + (k % 2) * 0.4, 0.5, -0.8 + (k // 2) * 0.4), 0.17, herbs[k % 4], squash=(1.0, 0.8, 1.0), wobble=0.25, detail=0)
     for k in range(5):
-        m.ball((0.15 * (k % 2) - 0.05, 0.66, -0.7 + k * 0.35), 0.04, ["b48ae0", "f3ecef", "ffd640"][k % 3], segments=6)
+        x, z = 0.36 * (k % 2) - 0.18, -0.76 + k * 0.39
+        flower = ["a479ec", "fff9ee", "ff8951"][k % 3]
+        for petal in range(5):
+            angle = math.tau * petal / 5 + k
+            c, s = math.cos(angle), math.sin(angle)
+            m.quad([(x, 0.63, z), (x + c * 0.067 - s * 0.04, 0.65, z + s * 0.067 + c * 0.04),
+                    (x + c * 0.119, 0.661, z + s * 0.119),
+                    (x + c * 0.067 + s * 0.04, 0.65, z + s * 0.067 - c * 0.04)], flower, two_sided=False)
+        m.blob((x, 0.632, z), 0.049, "ffc324", detail=0)
     return [m.finish()]
 
 
 def rain_barrel() -> list:
     """A blue-grey rain barrel with a lid and a tap."""
     m = Model("RainBarrel")
-    m.cylinder((0.0, 0.0, 0.0), 0.32, 0.95, "7f8f9a", sides=12)
+    m.cylinder((0.0, 0.0, 0.0), 0.32, 0.95, "3c7685", sides=12)
     for y in (0.15, 0.78):
-        m.cylinder((0.0, y, 0.0), 0.33, 0.04, "5f6a70", sides=12)
-    m.cylinder((0.0, 0.95, 0.0), 0.3, 0.03, "6f7a80", sides=12)
-    m.box((0.0, 0.2, 0.34), (0.05, 0.05, 0.1), "c0c0c0")
+        m.cylinder((0.0, y, 0.0), 0.33, 0.04, "24434c", sides=12)
+    m.cylinder((0.0, 0.95, 0.0), 0.329, 0.043, "24434c", sides=12)
+    m.box((0.0, 0.2, 0.34), (0.067, 0.058, 0.11), "f2ac47")
+    m.cylinder((0, 0.99, 0), 0.277, 0.018, "538898", sides=10)
+    m.box((0, 1.02, 0), (0.246, 0.034, 0.045), IRON)
+    m.box((0, 0.17, 0.39), (0.047, 0.09, 0.051), "eeac42")
     return [m.finish()]
 
 
@@ -295,15 +346,20 @@ def bicycle() -> list:
 def heron_fountain() -> list:
     """A round river-stone basin with a grey heron statue spouting water."""
     m = Model("HeronFountain")
-    m.cylinder((0.0, 0.0, 0.0), 0.55, 0.45, "8d98a1", sides=14)
-    m.cylinder((0.0, 0.44, 0.0), 0.47, 0.02, "6fbfbf", sides=14)
+    m.cylinder((0.0, 0.0, 0.0), 0.49, 0.45, "546b79", sides=14)
+    m.cylinder((0.0, 0.44, 0.0), 0.47, 0.02, "21a5b6", sides=14)
+    m.cylinder((0, 0.375, 0), 0.55, 0.079, "e1c591", sides=14)
+    m.cylinder((0, 0, 0), 0.535, 0.084, "374857", sides=12)
     m.cylinder((0.0, 0.45, 0.0), 0.08, 0.35, "7f8a92", sides=8)
-    m.ball((0.0, 0.95, 0.0), 0.16, "9aa8b0", squash=(0.8, 1.0, 1.4), segments=8)
-    m.beam((0.0, 1.0, 0.12), (0.0, 1.35, 0.15), 0.05, "eef2f2")
-    m.ball((0.0, 1.38, 0.2), 0.06, "eef2f2", segments=6)
-    m.beam((0.0, 1.38, 0.24), (0.0, 1.33, 0.42), 0.02, "e8c13a")
-    for k in range(4):
-        m.box((0.0, 1.1 - k * 0.15, 0.45 + k * 0.04), (0.03, 0.12, 0.03), "bfe6ea")
+    m.ball((0.0, 0.95, 0.0), 0.18, "345d75", squash=(0.8, 1.0, 1.4), segments=8)
+    m.beam((0.0, 1.0, 0.12), (0.0, 1.35, 0.15), 0.076, "eef2f2")
+    m.ball((0.0, 1.38, 0.2), 0.088, "eef2f2", segments=6)
+    m.beam((0.0, 1.38, 0.24), (0.0, 1.31, 0.398), 0.038, "df8726")
+    m.beam((0, 1.31, 0.398), (0, 1.18, 0.43), 0.027, "82effa")
+    m.beam((0, 1.18, 0.43), (0, 0.46, 0.432), 0.032, "76dbe9")
+    m.beam((0, 1.433, 0.215), (0, 1.404, 0.018), 0.052, "15354c")
+    for side in (-1, 1):
+        m.ball((side * 0.071, 1.392, 0.239), 0.018, IRON, segments=6)
     for sx in (-0.05, 0.05):
         m.beam((sx, 0.78, 0.0), (sx, 0.5, 0.0), 0.02, "5a5850")
     return [m.finish()]
@@ -566,10 +622,12 @@ def trail_blaze() -> list:
     """A trail marker: a cedar post with a white blaze, a little roof and an arrow board."""
     m = Model("TrailBlaze", 48)
     m.box((0.0, 0.6, 0.0), (0.14, 1.2, 0.14), CEDAR)
-    m.box((0.0, 0.95, 0.072), (0.08, 0.16, 0.01), "f4f4ec")
-    m.slab([(-0.12, 1.22, 0.12), (0.12, 1.22, 0.12), (0.12, 1.28, -0.12), (-0.12, 1.28, -0.12)], 0.03, "5a3020")
-    m.box((0.18, 0.7, 0.08), (0.3, 0.1, 0.03), "e8dcc0")
-    m.quad([(0.33, 0.75, 0.095), (0.33, 0.65, 0.095), (0.42, 0.7, 0.095)], "e8dcc0")
+    m.box((0.0, 0.95, 0.072), (0.108, 0.213, 0.018), "f4f4ec")
+    m.slab([(-0.12, 1.22, 0.12), (0.12, 1.22, 0.12), (0.12, 1.28, -0.12), (-0.12, 1.28, -0.12)], 0.045, "ba4326")
+    m.box((0.18, 0.7, 0.08), (0.3, 0.148, 0.03), "e8dcc0")
+    m.quad([(0.33, 0.81, 0.095), (0.33, 0.59, 0.095), (0.42, 0.7, 0.095)], "e8dcc0")
+    m.box((0, 0.124, 0), (0.175, 0.248, 0.175), "224f48")
+    m.quad([(-0.047, 0.92, 0.086), (0.047, 0.92, 0.086), (0, 1.015, 0.086)], "16534b")
     return [m.finish()]
 
 
@@ -592,9 +650,12 @@ def lantern_post() -> list:
     m.box((0.0, 1.1, 0.0), (0.14, 2.2, 0.14), CEDAR)
     m.box((0.25, 2.1, 0.0), (0.55, 0.08, 0.08), CEDAR)
     m.beam((0.45, 2.06, 0.0), (0.45, 1.86, 0.0), 0.015, IRON)
-    m.box((0.45, 1.82, 0.0), (0.16, 0.05, 0.16), IRON)
-    m.box((0.45, 1.68, 0.0), (0.12, 0.22, 0.12), "ffcc77", slot=kit.GLOW)
-    m.box((0.45, 1.55, 0.0), (0.16, 0.04, 0.16), IRON)
+    m.box((0.45, 1.82, 0.0), (0.225, 0.064, 0.225), IRON)
+    m.box((0.45, 1.68, 0.0), (0.176, 0.22, 0.176), "ffad41", slot=kit.GLOW)
+    m.box((0.45, 1.55, 0.0), (0.213, 0.049, 0.213), IRON)
+    m.beam((0, 1.76, 0), (0.268, 2.1, 0), 0.067, "23545b")
+    m.box((0, 0.18, 0), (0.194, 0.36, 0.194), "23545b")
+    m.box((0, 2.17, 0), (0.181, 0.083, 0.181), "eea647")
     return [m.finish()]
 
 
@@ -606,12 +667,16 @@ def rowboat() -> list:
     for (az, aw), (bz, bw) in zip(hull, hull[1:]):
         for side in (-1, 1):
             m.slab([(side * aw, 0.0, az), (side * bw, 0.0, bz), (side * bw * 1.08, 0.36, bz), (side * aw * 1.08, 0.36, az)], 0.05, "f4ead8")
-    m.box((0.0, 0.03, 0.0), (0.8, 0.05, 2.0), "c8b494")
-    m.box((0.0, 0.25, -0.2), (1.1, 0.05, 0.18), "b0a48c")
-    m.box((0.0, 0.25, 0.6), (0.9, 0.05, 0.18), "b0a48c")
+            m.quad([(side * aw * 1.08, 0.365, az), (side * bw * 1.08, 0.365, bz),
+                    (side * max(0, bw * 1.08 - 0.064), 0.365, bz), (side * max(0, aw * 1.08 - 0.064), 0.365, az)], "724b32")
+        m.quad([(-aw, 0.065, az), (-bw, 0.065, bz), (bw, 0.065, bz), (aw, 0.065, az)], "aa7146")
+    m.box((0, 0.18, 1.295), (0.268, 0.36, 0.053), "f4ead8")
+    m.box((0.0, 0.25, -0.2), (1.16, 0.059, 0.23), "b0a48c")
+    m.box((0.0, 0.25, 0.6), (1.014, 0.059, 0.23), "b0a48c")
     m.box((0.0, 0.36, 1.2), (0.3, 0.05, 0.25), "b0a48c")
     for side in (-1, 1):
-        m.beam((side * 0.5, 0.34, -0.9), (side * 0.55, 0.36, 0.9), 0.04, "a08060")
+        m.beam((side * 0.49, 0.386, -0.9), (side * 0.5, 0.39, 0.9), 0.047, "8d562a")
+        m.box((side * 0.5, 0.397, 0.715), (0.119, 0.044, 0.329), "9a6034")
     return [m.finish()]
 
 

@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shell_kit as kit  # noqa: E402
 from shell_kit import GLOW, Model  # noqa: E402
 
-RED = ["9a3f2e", "8c3828", "a64634", "93402f"]
+RED = ["af3528", "923329", "bb4935", "ab392e"]
 SILVER = "a8a293"
 DARK = "6e5a46"
 CEDAR = "7a5636"
@@ -98,8 +98,13 @@ def bunting(m: Model, a: tuple, b: tuple, sag: float = 0.4, step: float = 0.38, 
         if prev is not None:
             m.beam(prev, p, 0.015, "f2ede2")
             mid = ((prev[0] + p[0]) / 2, (prev[1] + p[1]) / 2, (prev[2] + p[2]) / 2)
-            dx, dz = (p[0] - prev[0]) * 0.4, (p[2] - prev[2]) * 0.4
-            m.quad([(mid[0] - dx, mid[1], mid[2] - dz), (mid[0] + dx, mid[1], mid[2] + dz), (mid[0], mid[1] - 0.24, mid[2])],
+            dx, dz = (p[0] - prev[0]) * 0.43, (p[2] - prev[2]) * 0.43
+            drop = step * 0.93
+            # Keep the centre of the long market line clear for its hanging name board.
+            if length > 9 and abs(mid[0]) < 1.24:
+                prev = p
+                continue
+            m.quad([(mid[0] - dx, mid[1], mid[2] - dz), (mid[0] + dx, mid[1], mid[2] + dz), (mid[0], mid[1] - drop, mid[2] + 0.064)],
                    FLAGS[(i + seed) % len(FLAGS)])
         prev = p
 
@@ -131,6 +136,8 @@ def stone_row(m: Model, a: tuple, b: tuple, height: float, thick: float, palette
                 px = ax + ux * (t + w / 2) + nx * side * (thick / 2 - 0.05)
                 pz = az + uz * (t + w / 2) + nz * side * (thick / 2 - 0.05)
                 col = palette[m.rng.randrange(len(palette))]
+                # Cool wet stones at the foot, a warmer, drier course under the cap.
+                col = kit.mix(col, "374955" if c == 0 else "ce9c64", 0.39 if c == 0 else 0.12 * c)
                 y = h * (c + 0.5)
                 if round_stones:
                     m.blob((px, y, pz), min(w, h) * 0.62, col, squash=(w / min(w, h), 0.8, 0.7), wobble=0.12, detail=0)
@@ -142,7 +149,8 @@ def stone_row(m: Model, a: tuple, b: tuple, height: float, thick: float, palette
         w = min(m.rng.uniform(size * 0.9, size * 1.5), length - t)
         px, pz = ax + ux * (t + w / 2), az + uz * (t + w / 2)
         m.paint = "" if cap else "stone"  # a tan stone would pass for wood
-        m.box((px, height + 0.06, pz), (w - 0.03, 0.14, thick + 0.06), cap or palette[m.rng.randrange(len(palette))], yaw=yaw)
+        tint = kit.mix(cap or palette[m.rng.randrange(len(palette))], "304857", 0.58)
+        m.box((px, height + 0.074, pz), (w - 0.021, 0.176, thick + 0.09), tint, yaw=yaw)
         m.paint = ""
         t += w
 
@@ -169,7 +177,7 @@ def _bridge_wall(lo: Model, hi: Model, centre: tuple, size: tuple, hex_code: str
 
 def covered_bridge_parts() -> tuple:
     """The covered bridge over the Tide River: 14 m long (along z), red board walls with window slits, a
-    red shingle roof with moss and a silver ridge cap, stone abutments, dark mouths with cream trim and
+    red shingle roof with moss and a blue ridge cap, stone abutments, dark mouths with cream trim and
     a name board over each; close up: chalk drawings on the floor planks, swallows' nests under the
     eaves and a lemonade counter that closes the town mouth (the tamer stops there). Returns the two
     halves (below and above BRIDGE_SPLIT); lanterns at both mouths glow at night."""
@@ -190,13 +198,19 @@ def covered_bridge_parts() -> tuple:
     # drawings near the town mouth.
     for k in range(28):
         z = -half_l + 0.25 + k * 0.5
-        m.box((0.0, deck + 0.01, z), (half_w * 2 - 0.1, 0.02, 0.46), ["9a7650", "8a6644", "a8825a"][k % 3])
+        m.box((0.0, deck + 0.01, z), (half_w * 2 - 0.1, 0.02, 0.46), ["ad6738", "874829", "bc7942"][k % 3])
+    # Dark guides along the cart tracks frame the chalk games as the roof fades.
+    for side in (-1, 1):
+        m.box((side * 1.58, 0.738, 0), (0.22, 0.032, 13.9), "854328")
+        m.box((side * 1.43, 0.741, 0), (0.055, 0.028, 13.9), "deaa5a")
+
     def chalk(points: list, colour: str, closed: bool = True) -> None:
         for (ax, az), (bx, bz) in zip(points, points[1:] + points[:1] if closed else points[1:]):
             n = math.dist((ax, az), (bx, bz)) or 1.0
-            ox, oz = -(bz - az) / n * 0.022, (bx - ax) / n * 0.022
-            m.quad([(ax - ox, deck + 0.026, az - oz), (bx - ox, deck + 0.026, bz - oz), (bx + ox, deck + 0.026, bz + oz),
-                    (ax + ox, deck + 0.026, az + oz)], colour, two_sided=False)
+            ox, oz = -(bz - az) / n * 0.035, (bx - ax) / n * 0.035
+            # The deck hides the backs of the chalk strokes. Wind the visible faces upwards.
+            m.quad([(ax + ox, deck + 0.029, az + oz), (bx + ox, deck + 0.029, bz + oz),
+                    (bx - ox, deck + 0.029, bz - oz), (ax - ox, deck + 0.029, az - oz)], colour, two_sided=False)
     # A sun with its rays, a flower, and a hopscotch court.
     chalk([(-0.95 + 0.24 * math.cos(k / 10 * math.tau), -5.3 + 0.24 * math.sin(k / 10 * math.tau)) for k in range(10)], "f7e08a")
     for k in range(8):
@@ -222,6 +236,14 @@ def covered_bridge_parts() -> tuple:
             _bridge_wall(m, r, (x + side * 0.09, 2.55, z), (0.04, 0.32, 0.62), HALL)
             m.box((x + side * 0.1, 2.36, z), (0.06, 0.05, 0.72), CREAM)
         m.box((x + side * 0.09, deck + 0.1, 0.0), (0.06, 0.2, half_l * 2 + 0.02), DARK)
+        # A continuous belt rail below the cutaway and cream window surrounds.
+        m.box((side * 2.2, 2.27, 0), (0.255, 0.115, 14), "612d26")
+        for k in range(5):
+            z = -4.8 + k * 2.4
+            r.box((side * 2.32, 2.754, z), (0.085, 0.093, 0.9), CREAM)
+            for offset in (-0.35, 0.35):
+                _bridge_wall(m, r, (side * 2.32, 2.55, z + offset), (0.08, 0.41, 0.082), CREAM)
+        r.beam((side * 2.65, 3.31, -7.48), (side * 2.65, 3.31, 7.48), 0.16, "602d2b")
     # The two portal ends: boards round a dark mouth, cream trim, the gable and a name board.
     mouth_w, mouth_h = 3.3, 3.25
     for end in (-1, 1):
@@ -240,8 +262,14 @@ def covered_bridge_parts() -> tuple:
             r.box((x, (eave + top) / 2, z + end * 0.08), (0.06, top - eave, 0.03), RED[2])
         r.box((0.0, 4.05, z + end * 0.1), (2.7, 0.55, 0.06), CREAM, bevel=0.01)
         r.box((0.0, 4.05, z + end * 0.08), (2.82, 0.67, 0.04), "5a3020")
+        for sx in (-1, 1):
+            r.beam((sx * 2.7, 3.29, end * 7.47), (0, 5.7, end * 7.47), 0.155, CREAM)
+            r.beam((sx * 1.64, 2.86, z + end * 0.105), (sx * 0.83, 3.65, z + end * 0.105), 0.154, CREAM)
+            m.box((sx * 1.65, 0.94, z + end * 0.075), (0.24, 0.47, 0.22), "63332b")
+        r.box((0, 4.81, z + end * 0.13), (0.48, 0.48, 0.09), "ffd07a", roll=45)
+        r.box((0, 4.81, z + end * 0.18), (0.27, 0.27, 0.044), "206271", roll=45)
         yaw = 0.0 if end > 0 else 180.0
-        r.words("Shellport", (0.0, 4.05, z + end * 0.135), 0.32, "5a3020", 0.02, max_width=2.5, yaw=yaw)
+        r.words("Shellport", (0.0, 4.05, z + end * 0.135), 0.44, "5a3020", 0.02, max_width=2.5, yaw=yaw)
         if end > 0:
             _bridge_wall(m, r, (0.0, 2.0, z - end * 0.6), (mouth_w, deck + mouth_h, 0.05), HALL)
         # A lantern on each side of the mouth (iron bracket, warm glass that glows at night: each its own
@@ -250,11 +278,11 @@ def covered_bridge_parts() -> tuple:
             lamp = kit.LAMPS[(0 if end < 0 else 2) + li]
             lx = sx * (mouth_w / 2 + 0.3)
             m.box((lx, 2.1, z + end * 0.16), (0.05, 0.05, 0.22), IRON)
-            m.box((lx, 1.88, z + end * 0.26), (0.2, 0.06, 0.2), IRON)
-            m.box((lx, 1.72, z + end * 0.26), (0.15, 0.26, 0.15), GLASS, slot=lamp)
+            m.box((lx, 1.88, z + end * 0.26), (0.26, 0.085, 0.26), IRON)
+            m.box((lx, 1.72, z + end * 0.26), (0.19, 0.26, 0.19), GLASS, slot=lamp)
             m.box((lx, 1.57, z + end * 0.26), (0.19, 0.05, 0.19), IRON)
     r.box((0.0, (deck + eave) / 2 + 1.0, 0.0), (half_w * 2 - 0.2, 0.02, half_l * 2 - 1.3), HALL)
-    # The roof: red shingle rows with moss, a silver ridge cap, and swallows' nests under the eaves.
+    # The roof: red shingle rows with moss, a blue ridge cap, and swallows' nests under the eaves.
     rows, cols = 8, 7
     r.paint = "shingle"
     for side in (-1, 1):
@@ -276,7 +304,7 @@ def covered_bridge_parts() -> tuple:
         x = side * (half_w + 0.45) * (1 - t)
         y = eave - 0.3 + (ridge + 0.05 - eave + 0.3) * t + 0.04
         r.blob((x, y, z), r.rng.uniform(0.18, 0.34), MOSS[k % 3], squash=(1.3, 0.35, 1.0), wobble=0.3)
-    r.beam((0.0, ridge + 0.12, -half_l - 0.5), (0.0, ridge + 0.12, half_l + 0.5), 0.22, SILVER)
+    r.beam((0.0, ridge + 0.12, -half_l - 0.5), (0.0, ridge + 0.12, half_l + 0.5), 0.29, "4c6270")
     for side in (-1, 1):
         for z in (-5.2, -1.0, 3.6):
             r.blob((side * (half_w + 0.15), eave - 0.2, z), 0.13, "8a6a4a", squash=(0.8, 0.7, 1.2), wobble=0.2)
@@ -284,15 +312,17 @@ def covered_bridge_parts() -> tuple:
     cz = -half_l + 0.05
     m.box((0.0, 0.72, cz), (mouth_w - 0.1, 1.44, 1.25), CREAM)
     for k in range(9):
-        m.box((-1.5 + k * 0.375, 1.0, cz + 0.63), (0.18, 0.75, 0.02), ["e07aa6", "f2ede2"][k % 2])
-    m.box((0.0, 1.47, cz), (mouth_w, 0.06, 1.35), "c49a5a")
-    m.cylinder((-0.9, 1.5, cz + 0.2), 0.12, 0.3, "fff4b0", sides=10)
+        x = -1.5 + k * 0.375
+        m.box((x, 1.0, cz + 0.63), (0.18, 0.75, 0.02), "d64b4a")
+        m.box((x, 1.0, cz - 0.63), (0.18, 0.75, 0.02), "d64b4a")
+    m.box((0.0, 1.47, cz), (mouth_w, 0.06, 1.35), "a45732")
+    m.cylinder((-0.9, 1.5, cz + 0.2), 0.16, 0.3, "ffbd28", sides=10)
     m.cylinder((-0.9, 1.8, cz + 0.2), 0.05, 0.06, "e8c13a", sides=8)
     for k in range(4):
-        m.cylinder((-0.45 + k * 0.18, 1.5, cz + 0.35), 0.05, 0.13, "f4f0e4", sides=8)
+        m.cylinder((-0.45 + k * 0.18, 1.5, cz + 0.35), 0.071, 0.2, "fff7d0", sides=8)
     m.cylinder((0.8, 1.5, cz), 0.25, 0.22, "b08a5a", sides=10)
     for k in range(6):
-        m.ball((0.72 + (k % 3) * 0.08, 1.75, cz - 0.08 + (k // 3) * 0.14), 0.07, "c8352a", segments=8)
+        m.ball((0.72 + (k % 3) * 0.08, 1.75, cz - 0.08 + (k // 3) * 0.14), 0.096, "eb3722", segments=8)
     board(m, 0.0, 1.05, cz + 0.68, 1.46, 0.32, ["Bridge Days!"], colour="f2d56a", posts=0, size=0.2)
     return m, r
 
@@ -333,21 +363,29 @@ def mill_wheel() -> list:
             a0, a1 = k / segs * math.tau, (k + 1) / segs * math.tau
             p0 = (r * math.cos(a0), axle_y + r * math.sin(a0), zs)
             p1 = (r * math.cos(a1), axle_y + r * math.sin(a1), zs)
-            m.beam(p0, p1, 0.12, "5a4a3a")
+            m.beam(p0, p1, 0.17, "6b3421")
             q0 = (r * 0.82 * math.cos(a0), axle_y + r * 0.82 * math.sin(a0), zs)
             q1 = (r * 0.82 * math.cos(a1), axle_y + r * 0.82 * math.sin(a1), zs)
-            m.beam(q0, q1, 0.08, "5a4a3a")
+            m.beam(q0, q1, 0.105, "c77b38")
         for k in range(8):
             a = k / 8 * math.tau + 0.2
-            m.beam((0.0, axle_y, zs), (r * math.cos(a), axle_y + r * math.sin(a), zs), 0.09, DARK)
+            m.beam((0.0, axle_y, zs), (r * math.cos(a), axle_y + r * math.sin(a), zs), 0.15, "894327")
     for k in range(segs):
         a = (k + 0.5) / segs * math.tau
         c, s = math.cos(a), math.sin(a)
         m.beam((r * 0.8 * c, axle_y + r * 0.8 * s, -half), (r * 0.8 * c, axle_y + r * 0.8 * s, half), 0.06, DARK)
         m.slab([(r * 0.8 * c, axle_y + r * 0.8 * s, -half), (r * 0.8 * c, axle_y + r * 0.8 * s, half),
-                (r * 1.02 * c, axle_y + r * 1.02 * s, half), (r * 1.02 * c, axle_y + r * 1.02 * s, -half)], 0.04, "7a5636")
+                (r * 1.02 * c, axle_y + r * 1.02 * s, half), (r * 1.02 * c, axle_y + r * 1.02 * s, -half)], 0.063, "b86a32")
     m.cylinder((0.0, axle_y, -half - 0.3), 0.22, half * 2 + 0.35, IRON, axis="south", sides=12)
     m.cylinder((0.0, axle_y, -half - 0.4), 0.09, half * 2 + 0.6, "4a4a4e", axis="south", sides=8)
+    # Brass hub and pegs on the face of the wheel.
+    m.cylinder((0, axle_y, half), 0.37, 0.14, "d28833", axis="south", sides=16)
+    m.cylinder((0, axle_y, half + 0.14), 0.246, 0.09, "294553", axis="south", sides=12)
+    m.cylinder((0, axle_y, half + 0.23), 0.133, 0.045, "ffcc65", axis="south", sides=8)
+    for i in range(8):
+        a = i * math.pi / 4 + 0.2
+        m.cylinder((1.46 * math.cos(a), axle_y + 1.46 * math.sin(a), half + 0.045),
+                   0.085, 0.065, "ffd164", axis="south", sides=6)
     # Water spilling from the flume's end onto the top paddles and dripping off the west side.
     for k in range(4):
         x = -0.35 + k * 0.08
@@ -369,12 +407,12 @@ def mill_wheel() -> list:
         if along_z:
             m.span((ax - 0.35, ax + 0.35), (tb - 0.06, tb), (min(az, bz), max(az, bz)), CEDAR)
             for sx in (-0.35, 0.35):
-                m.span((ax + sx - 0.04, ax + sx + 0.04), (tb, tb + 0.4), (min(az, bz), max(az, bz)), SILVER)
+                m.span((ax + sx - 0.04, ax + sx + 0.04), (tb, tb + 0.4), (min(az, bz), max(az, bz)), "487c80")
             water.brook([(ax, az + (bz - az) * k / 8) for k in range(9)], [0.62] * 9, tb + 0.28)
         else:
             m.span((min(ax, bx), max(ax, bx)), (tb - 0.06, tb), (az - 0.35, az + 0.35), CEDAR)
             for sz in (-0.35, 0.35):
-                m.span((min(ax, bx), max(ax, bx)), (tb, tb + 0.4), (az + sz - 0.04, az + sz + 0.04), SILVER)
+                m.span((min(ax, bx), max(ax, bx)), (tb, tb + 0.4), (az + sz - 0.04, az + sz + 0.04), "487c80")
             water.brook([(ax + (bx - ax) * k / 3, az) for k in range(4)], [0.62] * 4, tb + 0.285)
     trough((fx, fz0), (fx, fz1 - 0.35))
     trough((fx - 0.35, fz1), (-0.25, fz1))
@@ -386,6 +424,9 @@ def mill_wheel() -> list:
     for px in (-1.6, -0.6):
         m.box((px, (tb - 0.06) / 2, 0.65), (0.14, tb - 0.06, 0.14), DARK)
         m.beam((px, tb - 0.1, 0.65), (px, tb - 0.1, fz1), 0.1, DARK)
+    m.box((-1.72, tb + 0.385, fz1 + 0.35), (2.9, 0.07, 0.12), "fbd083")
+    for x in (-2.86, -1.63, -0.52):
+        m.box((x, tb + 0.16, fz1 + 0.35), (0.11, 0.47, 0.104), "333943")
     # The blue sluice gate in the north wall with its crank wheel.
     sz = -11.05
     for px in (fx - 0.7, fx + 0.7):
@@ -425,9 +466,10 @@ def millrace() -> list:
         n = max(int((b - a) / 1.6), 1)
         for k in range(n + 1):
             z = a + (b - a) * k / n
-            m.box((rx, 0.6, z), (0.08, 1.0, 0.08), CEDAR)
-        m.box((rx, 1.08, (a + b) / 2), (0.07, 0.07, b - a), CEDAR)
-        m.box((rx, 0.62, (a + b) / 2), (0.05, 0.05, b - a), DARK)
+            m.box((rx, 0.6, z), (0.12, 1.0, 0.12), "265658")
+            m.box((rx, 1.18, z), (0.17, 0.14, 0.17), "efa84d")
+        m.box((rx, 1.08, (a + b) / 2), (0.11, 0.12, b - a), "a5512c")
+        m.box((rx, 0.62, (a + b) / 2), (0.075, 0.08, b - a), "704030")
     # The weir step (z 12 in the town = 11 here) with foam and a splash.
     m.span((-0.5, 0.5), (-0.02, 0.1), (10.9, 11.1), STONE[1])
     white = Model("RaceFoam")
@@ -457,34 +499,40 @@ def bandstand() -> list:
     m.cylinder((0.0, 0.0, 0.0), r_base, 0.45, "b8b0a2", sides=8, smooth=False)
     m.cylinder((0.0, 0.45, 0.0), r_base - 0.05, 0.05, "c9a77a", sides=8, smooth=False)
     for k in range(3):
-        m.box((r_base + 0.18 + k * 0.0, 0.11 + k * 0.15 - 0.0, 0.0), (0.36 - k * 0.12, 0.15 * (k + 1), 1.1), "b8b0a2")
+        m.box((r_base + 0.08 - 0.06 * k, 0.075 * (k + 1), 0.0), (0.36 - k * 0.12, 0.15 * (k + 1), 1.1), "b8b0a2")
     for k, (c, s) in enumerate(pts):
-        m.cylinder((c * r_post, 0.5, s * r_post), 0.06, 2.45, "ffffff", sides=8)
+        m.cylinder((c * r_post, 0.5, s * r_post), 0.08, 2.45, "ffffff", sides=8)
+        m.cylinder((c * r_post, 0.5, s * r_post), 0.104, 0.38, "166158", sides=6)
+        m.cylinder((c * r_post, 2.63, s * r_post), 0.085, 0.23, "e2a546", top=0.15, sides=6)
         c2, s2 = pts[(k + 1) % n]
         if k not in (7,):
-            m.beam((c * r_post, 1.4, s * r_post), (c2 * r_post, 1.4, s2 * r_post), 0.06, "ffffff")
+            m.beam((c * r_post, 1.4, s * r_post), (c2 * r_post, 1.4, s2 * r_post), 0.094, "216558")
             m.beam((c * r_post, 0.62, s * r_post), (c2 * r_post, 0.62, s2 * r_post), 0.05, "ffffff")
             for j in range(1, 6):
                 t = j / 6
                 bx, bz = c + (c2 - c) * t, s + (s2 - s) * t
-                m.box((bx * r_post, 1.0, bz * r_post), (0.03, 0.78, 0.03), "f4f0e4")
+                m.box((bx * r_post, 1.0, bz * r_post), (0.046, 0.78, 0.046), "f4f0e4")
         m.beam((c * r_post, 2.9, s * r_post), (c2 * r_post, 2.9, s2 * r_post), 0.1, "ffffff")
     # The roof: eight green panels, a gold finial; bunting from post to post under the eave.
     for k, (c, s) in enumerate(pts):
         c2, s2 = pts[(k + 1) % n]
-        m.quad([(c2 * r_roof, 2.93, s2 * r_roof), (c * r_roof, 2.93, s * r_roof), (0.0, 3.9, 0.0)], "d9d2bd", two_sided=True)
+        m.quad([(c2 * r_roof, 2.93, s2 * r_roof), (c * r_roof, 2.93, s * r_roof), (0.0, 3.68, 0.0)], "d9d2bd", two_sided=True)
         m.paint = "shingle"
         for row in range(4):
             t0, t1 = row / 4, min((row + 1) / 4 + 0.05, 1.0)
             low, high = r_roof * 1.03 * (1 - t0), r_roof * 1.03 * (1 - t1)
-            y0, y1 = 2.99 + t0 * 1.02, 2.96 + t1 * 1.02
+            y0, y1 = 2.99 + t0 * 0.8, 2.96 + t1 * 0.8
             m.slab([(c * low, y0, s * low), (c2 * low, y0, s2 * low), (c2 * high, y1, s2 * high), (c * high, y1, s * high)], 0.045,
-                   ["5f9068", "568560", "68996f"][(k + row * 2) % 3])
+                   ["16796b", "22625e", "349879"][(k + row * 2) % 3])
         m.paint = ""
-        m.beam((c * r_roof, 2.97, s * r_roof), (c2 * r_roof, 2.97, s2 * r_roof), 0.08, "3f6a4a")
+        m.beam((c * r_roof, 2.97, s * r_roof), (c2 * r_roof, 2.97, s2 * r_roof), 0.132, "164748")
+        m.beam((c * 2.01, 3.045, s * 2.01), (0, 3.84, 0), 0.071, "efbf62")
         bunting(m, (c * r_post, 2.8, s * r_post), (c2 * r_post, 2.8, s2 * r_post), sag=0.18, step=0.32, seed=k)
-    m.cylinder((0.0, 3.9, 0.0), 0.05, 0.25, "d9b45a", sides=8)
-    m.ball((0.0, 4.2, 0.0), 0.1, "d9b45a", segments=8)
+    m.cylinder((0, 3.67, 0), 0.43, 0.105, "18464b", sides=8)
+    m.cylinder((0, 3.775, 0), 0.33, 0.19, "fff4d5", sides=8)
+    m.cylinder((0, 3.965, 0), 0.478, 0.214, "167164", top=0.06, sides=8, smooth=False)
+    m.cylinder((0.0, 4.11, 0.0), 0.047, 0.18, "d9b45a", sides=8)
+    m.ball((0.0, 4.31, 0.0), 0.115, "d9b45a", segments=8)
     # A chair with a fiddle and a banjo, two music stands.
     m.box((0.2, 0.75, -0.3), (0.45, 0.06, 0.45), "8a5d32")
     for sx in (-0.18, 0.18):
@@ -499,7 +547,7 @@ def bandstand() -> list:
         m.cylinder((sx, 0.5, 0.4), 0.015, 0.95, IRON, sides=4)
         m.box((sx, 1.5, 0.4), (0.4, 0.3, 0.02), IRON, pitch=-20.0)
         m.box((sx, 1.5, 0.41), (0.32, 0.22, 0.01), "f4f0e4", pitch=-20.0)
-    board(m, 1.9, 0.8, 0.9, 1.0, 0.5, ["Bridge", "Days"], colour="e8c13a", ink="9a3f2e", yaw=-60.0, size=0.15)
+    board(m, 1.9, 0.8, 0.9, 1.0, 0.5, ["Bridge", "Days"], colour="e8c13a", ink="9a3f2e", yaw=-14.0, size=0.15)
     return [m.finish()]
 
 
@@ -508,7 +556,7 @@ def blockhouse() -> list:
     """The fort's two-storey blockhouse: a log lower storey, an overhanging upper one with loopholes,
     a shingle hip roof, a door on the west with a carved "Old Fort" board, and a woodpile."""
     m = Model("Blockhouse", 1780)
-    logs = ["8a6a46", "7a5a3a", "96764e"]
+    logs = ["9f5932", "84482c", "b16a36"]
     lo, up = 1.8, 2.2
     for c in range(9):
         y = 0.15 + c * 0.27
@@ -525,27 +573,36 @@ def blockhouse() -> list:
     m.box((0.0, 3.85, 0.0), (up * 2 - 0.1, 2.3, up * 2 - 0.1), "5a4630")
     for side in (-1, 1):
         for k in (-1, 1):
-            m.box((k * 1.0, 3.6, side * (up + 0.13)), (0.3, 0.14, 0.05), HALL)
-            m.box((side * (up + 0.13), 3.6, k * 1.0), (0.05, 0.14, 0.3), HALL)
+            m.box((k * 1.0, 3.6, side * (up + 0.13)), (0.52, 0.23, 0.083), HALL)
+            m.box((side * (up + 0.13), 3.6, k * 1.0), (0.083, 0.23, 0.52), HALL)
             m.box((k * 0.9, 1.6, side * (lo + 0.13)), (0.24, 0.12, 0.05), HALL)
+            m.box((k, 3.45, side * 2.38), (0.66, 0.09, 0.16), "ffc469")
+            m.box((side * 2.38, 3.45, k), (0.16, 0.09, 0.66), "ffc469")
+            m.beam((k * 1.55, 1.98, side * 1.88), (k * 1.55, 2.48, side * 2.21), 0.17, "5b3024")
+        # The fort's diamond banner hangs above the palisade.
+        m.box((0, 3.88, side * 2.36), (0.75, 1.62, 0.065), "164c78")
+        m.box((0, 3.92, side * 2.397), (0.75, 0.17, 0.02), CREAM)
+        m.box((0, 3.92, side * 2.42), (0.39, 0.39, 0.035), "ffbc38", roll=45)
+        m.beam((-0.51, 4.71, side * 2.37), (0.51, 4.71, side * 2.37), 0.086, "e8b768")
     # The hip roof (four shingle slopes) and a chimney-less cap.
     eave_y, top_y, ov = 4.95, 6.6, up + 0.45
     corners = [(-ov, -ov), (ov, -ov), (ov, ov), (-ov, ov)]
     m.paint = "shingle"
     for k in range(4):
         a, b = corners[k], corners[(k + 1) % 4]
+        m.beam((a[0], 4.945, a[1]), (b[0], 4.945, b[1]), 0.154, "213744")
         for r in range(5):
-            t0, t1 = r / 5, min((r + 1) / 5 + 0.06, 1.0)
+            t0, t1 = r / 5, min((r + 1) / 5, 1.0)
             pa0 = (a[0] * (1 - t0), eave_y + (top_y - eave_y) * t0, a[1] * (1 - t0))
             pb0 = (b[0] * (1 - t0), eave_y + (top_y - eave_y) * t0, b[1] * (1 - t0))
             pa1 = (a[0] * (1 - t1), eave_y + (top_y - eave_y) * t1, a[1] * (1 - t1))
             pb1 = (b[0] * (1 - t1), eave_y + (top_y - eave_y) * t1, b[1] * (1 - t1))
-            m.quad([pa0, pb0, pb1, pa1], ["80644a", "775d45", "8a6d50"][(r + k) % 3])
+            m.quad([pa0, pb0, pb1, pa1], ["395369", "304659", "4b6777"][(r + k) % 3])
     m.paint = ""
     # Split logs over the four hips hide where the courses meet.
     for sx, sz in corners:
-        m.beam((sx * 1.0, eave_y + 0.05, sz * 1.0), (0.0, top_y + 0.06, 0.0), 0.2, "6d543c", round_sides=6)
-    m.cylinder((0.0, top_y - 0.1, 0.0), 0.12, 0.3, "5f4f3f", sides=6)
+        m.beam((sx * 1.0, eave_y + 0.05, sz * 1.0), (0.0, top_y + 0.06, 0.0), 0.2, "193449", round_sides=6)
+    m.cylinder((0.0, top_y - 0.1, 0.0), 0.19, 0.31, "d19a4c", sides=6)
     # The west door, the "Old Fort" board over it, and the woodpile against the north wall.
     m.box((-lo - 0.12, 1.0, 0.0), (0.06, 1.9, 0.95), "4a3a2a")
     for k in range(4):
@@ -564,7 +621,7 @@ BENTS = [-19.2 + 3.2 * k for k in range(13) if abs(-19.2 + 3.2 * k) > 0.01 and a
 
 
 def trestle_parts() -> tuple:
-    """The old rail trestle across the gorge at z -42, its deck 6.2 m up: silver timber bents with
+    """The old rail trestle across the gorge at z -42, its deck 6.2 m up: dark timber bents with
     splayed legs and cross braces (none at x 0 and 3.2, where a deeper beam spans the trail), a dark
     deck of ties, two steel rails; close up: an old blue hand-car parked on the line and a bird's nest
     on a brace. The stone pads under each leg are their own blocking props (footing.glb). Returns its two
@@ -575,30 +632,34 @@ def trestle_parts() -> tuple:
     deck = 6.2
     for x in BENTS:
         for side in (-1, 1):
-            m.beam((x, 0.0, side * 1.6), (x, deck - 0.2, side * 0.85), 0.24, SILVER)
-            m.beam((x, 0.0, side * 0.45), (x, deck - 0.2, side * 0.35), 0.22, "9a9485")
+            m.beam((x, 0.0, side * 1.6), (x, deck - 0.2, side * 0.85), 0.28, "784934")
+            m.beam((x, 0.0, side * 0.45), (x, deck - 0.2, side * 0.35), 0.22, "4e392e")
         m.box((x, deck - 0.15, 0.0), (0.3, 0.26, 2.3), DARK)
         for y0, y1 in ((0.9, 3.2), (3.2, 5.6)):
             w0 = 1.55 - (1.55 - 0.85) * (y0 - 0.25) / (deck - 0.45)
             w1 = 1.55 - (1.55 - 0.85) * (y1 - 0.25) / (deck - 0.45)
-            m.beam((x + 0.14, y0, -w0), (x + 0.14, y1, w1), 0.12, "8f897a")
-            m.beam((x + 0.14, y0, w0), (x + 0.14, y1, -w1), 0.12, "8f897a")
-            m.box((x + 0.14, y1, 0.0), (0.12, 0.14, w1 * 2 + 0.1), "8f897a")
+            m.beam((x + 0.14, y0, -w0), (x + 0.14, y1, w1), 0.12, "aa6a41")
+            m.beam((x + 0.14, y0, w0), (x + 0.14, y1, -w1), 0.12, "aa6a41")
+            m.box((x + 0.14, y1, 0.0), (0.12, 0.14, w1 * 2 + 0.1), "aa6a41")
+        for z in (-0.93, 0.93):
+            m.box((x, 5.48, z), (0.345, 0.39, 0.36), "304958")
+        m.box((x, 5.95, 1.17), (0.31, 0.23, 0.07), "de9541")
     # The deck: stringers, a deep beam over the trail's span, ties and rails, a little walkway.
     for z in (-0.7, 0.7):
         d.box((0.0, deck, z), (42.0, 0.3, 0.3), "4a3e34")
     d.box((1.6, deck - 0.45, -0.8), (10.0, 0.9, 0.2), DARK)
     d.box((1.6, deck - 0.45, 0.8), (10.0, 0.9, 0.2), DARK)
-    for k in range(9):
+    for k in range(8):
         x = -3.2 + k * 1.2
-        d.beam((x, deck - 0.85, 0.82), (x + 0.6, deck - 0.05, 0.82), 0.08, SILVER)
+        d.beam((x, deck - 0.85, 0.94), (x + 0.6, deck - 0.05, 0.94), 0.11, "cf8b47")
+        d.beam((x + 0.6, deck - 0.05, 0.94), (x + 1.2, deck - 0.85, 0.94), 0.11, "cf8b47")
     for k in range(70):
         x = -20.7 + k * 0.6
-        d.box((x, deck + 0.2, 0.0), (0.24, 0.12, 2.2), ["3e342c", "4a3e34", "352d26"][k % 3])
+        d.box((x, deck + 0.2, 0.0), (0.31, 0.145, 2.2), ["713f27", "995b38", "503022"][k % 3])
     for z in (-0.55, 0.55):
-        d.box((0.0, deck + 0.3, z), (42.0, 0.09, 0.08), "6a6a70")
+        d.box((0.0, deck + 0.3, z), (42.0, 0.125, 0.11), "81979f")
     for z in (-1.12, 1.12):
-        d.box((0.0, deck + 0.7, z), (42.0, 0.07, 0.07), DARK)
+        d.box((0.0, deck + 0.7, z), (42.0, 0.086, 0.1), "b05b31")
         for k in range(15):
             d.box((-21.0 + k * 3.0, deck + 0.45, z), (0.07, 0.5, 0.07), DARK)
     # The blue hand-car at x -10 and a nest on a brace.
@@ -606,14 +667,18 @@ def trestle_parts() -> tuple:
     for k in range(6):
         d.box((hx - 0.625 + k * 0.25, deck + 0.64, 0.0), (0.23, 0.06, 1.4), ["9a7650", "8a6644"][k % 2])
     for sz in (-0.62, 0.62):
-        d.box((hx, deck + 0.53, sz), (1.55, 0.16, 0.1), "4a78a4")
+        d.box((hx, deck + 0.53, sz), (1.55, 0.16, 0.1), "165e9e")
     for sx in (-0.72, 0.72):
-        d.box((hx + sx, deck + 0.53, 0.0), (0.1, 0.16, 1.3), "4a78a4")
+        d.box((hx + sx, deck + 0.53, 0.0), (0.1, 0.16, 1.3), "165e9e")
     for sx in (-0.5, 0.5):
         for sz in (-0.55, 0.55):
             d.cylinder((hx + sx, deck + 0.42, sz - 0.04), 0.16, 0.08, IRON, axis="south", sides=10)
     d.box((hx, deck + 0.95, 0.0), (0.12, 0.6, 0.12), IRON)
     d.box((hx, 1.0 + deck + 0.25, 0.0), (1.1, 0.07, 0.07), IRON, roll=12.0)
+    for side in (-1, 1):
+        d.box((hx, deck + 0.71, side * 0.64), (1.5, 0.13, 0.11), "1762a4")
+        d.box((hx + side * 0.52, deck + 1.25 - side * 0.11, 0), (0.089, 0.086, 0.78), "ee9a22")
+        d.beam((hx + side * 0.35, deck + 0.65, 0), (hx, deck + 1.08, 0), 0.098, "1762a4")
     m.blob((BENTS[2] + 0.2, 3.35, 0.3), 0.18, "8a6a4a", squash=(1.0, 0.5, 1.0), wobble=0.25)
     for k in range(3):
         m.ball((BENTS[2] + 0.15 + k * 0.06, 3.45, 0.28), 0.03, "bfe0ee", segments=6)
@@ -646,9 +711,15 @@ def town_edges() -> list:
         # The wall's end by the opening: three courses, over its bare core.
         for c in range(3):
             m.box((side * 2.22, 0.25 + 0.5 * c, -16.0), (0.14, 0.46, 1.17), STONE[(c * 2 + side) % 6])
+        # Small clumps of saxifrage break the straight edge of the coping.
+        for index, x in enumerate((3.76, 7.45, 8.07, 12.2, 15.62, 18.4)):
+            for k in range(3):
+                m.blob((side * (x + 0.23 * k), 1.66 - k * 0.07, -15.47 + 0.056 * k),
+                       0.22, ("416d32", "779c32", "518833")[k], squash=(1.37, 0.78, 1.04), seed=92 * index + k)
+            m.blob((side * (x + 0.15), 1.79, -15.39), 0.089, "ffb52c" if index % 2 else CREAM, seed=index)
     # South: the river-stone wall (z 16), from the west edge to the bridge and on to the east edge.
-    stone_row(m, (-16.6, 16.0), (-2.25, 16.0), 1.5, 1.25, RIVER_STONE, size=0.85, courses=3, round_stones=True, south_only=True)
-    stone_row(m, (2.25, 16.0), (16.6, 16.0), 1.5, 1.25, RIVER_STONE, size=0.85, courses=3, round_stones=True, south_only=True)
+    stone_row(m, (-16.6, 16.0), (-2.25, 16.0), 1.5, 1.25, RIVER_STONE, size=1.04, courses=3, round_stones=True, south_only=True)
+    stone_row(m, (2.25, 16.0), (16.6, 16.0), 1.5, 1.25, RIVER_STONE, size=1.04, courses=3, round_stones=True, south_only=True)
     # The rhododendron banks west and east: an earth berm with a mossy, stony face.
     for side in (-1, 1):
         x = side * 16.0
@@ -656,9 +727,9 @@ def town_edges() -> list:
         m.box((x, 0.55, 0.0), (1.9, 1.1, 32.6), "5c7040")
         m.prism((x - 0.95, x + 0.95), 1.1, 1.55, (-16.3, 16.3), "4d6c3c")
         m.paint = ""
-        for k in range(40):
-            z = -15.6 + k * 0.8
-            m.blob((x - side * 0.95, 0.35, z), 0.32, ["4a5a36", "56683e", "5e8a45"][k % 3], squash=(0.7, 1.0, 1.3), wobble=0.2,
+        for k in range(30):
+            z = -15.6 + k * 1.07
+            m.blob((x - side * 0.95, 0.35, z), 0.32, ["4a5a36", "56683e", "5e8a45"][k % 3], squash=(0.7, 1.0, 1.69), wobble=0.2,
                    detail=0)
             if k % 3 == 0:
                 m.blob((x - side * 1.05, 0.12, z + 0.3), 0.16, RIVER_STONE[k % 6], squash=(1.0, 0.7, 1.0), wobble=0.2, detail=0)
@@ -671,24 +742,32 @@ def trail_arch() -> list:
     m = Model("TrailArch", 1602)
     for side in (-1, 1):
         m.cylinder((side * 2.75, 0.0, 0.0), 0.2, 3.4, "8a6a46", sides=8)
-        m.cylinder((side * 2.75, 1.5, 0.0), 0.26, 0.3, "7a5636", sides=8)
+        m.cylinder((side * 2.75, 1.5, 0.0), 0.24, 0.19, "164b43", sides=8)
+        m.cylinder((side * 2.75, 3.32, 0), 0.257, 0.175, "205645", top=0.13, sides=8)
+        m.cylinder((side * 2.75, 3.25, 0), 0.234, 0.088, "edaa43", sides=8)
+        m.cylinder((side * 2.75, 0, 0), 0.257, 0.46, "465359", sides=6)
     m.cylinder((-3.2, 3.15, 0.0), 0.18, 6.4, "8a6a46", axis="x", sides=8)
     m.cylinder((-3.0, 2.75, 0.0), 0.1, 6.0, "7a5636", axis="x", sides=6)
     for side in (-1, 1):
         m.beam((side * 2.75, 2.4, 0.0), (side * 1.9, 3.1, 0.0), 0.12, "7a5636")
-    m.box((0.0, 2.6, 0.15), (2.9, 0.55, 0.08), "f2e6c8", bevel=0.015)
-    m.box((0.0, 2.6, 0.1), (3.02, 0.67, 0.04), "7a5636")
-    m.words("Gorge Trail", (0.0, 2.6, 0.2), 0.34, "2f5a3c", 0.025, max_width=2.6)
+    m.box((0.0, 2.6, 0.15), (3.25, 0.68, 0.08), "f2e6c8", bevel=0.015)
+    m.box((0.0, 2.6, 0.1), (3.43, 0.83, 0.064), "164b43")
+    m.words("Gorge Trail", (0.0, 2.6, 0.2), 0.46, "0f4639", 0.025, max_width=2.82)
+    for side in (-1, 1):
+        m.box((side * 1.98, 2.85, 0.18), (0.51, 0.51, 0.05), "da6d2f", roll=45)
+        for row in range(2):
+            x, y = side * 1.98, 2.75 + row * 0.11
+            m.quad([(x - 0.14, y, 0.214), (x + 0.14, y, 0.214), (x, y + 0.2, 0.214)], CREAM)
     for k in range(3):
-        m.blob((-1.5 + k * 1.5, 3.4, 0.0), 0.22, "3a6a46", squash=(1.4, 0.5, 0.8), wobble=0.2)
+        m.blob((-1.5 + k * 1.5, 3.4, 0.0), 0.29, "3a6a46", squash=(1.4, 0.5, 0.8), wobble=0.2)
         m.ball((-1.4 + k * 1.5, 3.5, 0.15), 0.07, "e07aa6", segments=6)
     return [m.finish()]
 
 
 # ===================================================================== the gorge's walls and falls
 ## The gorge's rock: warm grey-brown storeys, each its own tone, with moss on every ledge.
-ROCK = ["8f8577", "9c907e", "857d72", "a3967f", "8b8a80"]
-CLIFF_MOSS = ["5f8a45", "6f9a4c", "547c40"]
+ROCK = ["746e64", "867462", "69666a", "998169", "747778"]
+CLIFF_MOSS = ["417938", "65952d", "397249"]
 
 
 def _soft(rng: random.Random, count: int, step: float) -> list:
@@ -745,10 +824,10 @@ def _cliff(m: Model, rng: random.Random, a: tuple, b: tuple, face: tuple, hmin: 
             lean, turn = rng.uniform(0.1, 0.4), rng.uniform(-0.25, 0.25)
             base = kit.colour(ROCK[rng.randrange(len(ROCK))])
             moss = kit.colour(CLIFF_MOSS[rng.randrange(3)])
-            hang = rng.uniform(0.1, 0.75)
+            hang = rng.uniform(0.21, 0.94)
             slide = rng.random()
             rows = []
-            for up, tuck, dim, grown in ((0.0, 0.0, 0.66 if level == 0 else 0.74, 0.0), (0.55, 0.0, 0.98, 0.0),
+            for up, tuck, dim, grown in ((0.0, 0.0, 0.53 if level == 0 else 0.62, 0.0), (0.55, 0.0, 0.98, 0.0),
                                          (0.88, 0.06, 1.08, hang), (1.0, 0.3, 1.06, 0.9)):
                 row = []
                 for k, deep in ((0.0, 1.3), (0.09, 0.16), (0.5, -0.1), (0.91, 0.16), (1.0, 1.3)):
@@ -853,6 +932,15 @@ def gorge_cliffs() -> list:
     for k in range(5):
         m.boulder((fx0 + 0.9 + k * 1.15, top * 0.47, -57.75), 0.75, ROCK[k % 5], squash=(1.1, 0.5, 1.0))
         m.boulder((fx0 + 0.9 + k * 1.15, top - 0.3, -58.4), 0.8, ROCK[(k + 2) % 5], squash=(1.1, 0.45, 1.0))
+    # Moss clings to cracks on the two wet shoulders of the falls.
+    for side in (-1, 1):
+        ledges = ((1.26, -57.0), (4.37, -57.29)) if side < 0 else ((0.98, -56.9), (3.5, -57.22), (6.51, -57.13))
+        for y, z in ledges:
+            x = mid + side * 3.45
+            for i in range(5):
+                a = i * 1.31
+                m.blob((x + 0.385 * math.cos(a), y + 0.23 * math.sin(a), z + 0.12 * math.sin(a)),
+                       0.39, CLIFF_MOSS[i % 3], squash=(1.27, 0.74, 0.97), wobble=0.21, seed=108 + i)
     # Boulders at the falls' foot and fallen ones under the cliffs, outside the wild area's edge (x +-19.5, z -55.5).
     for x, z, r in ((-10.9, -56.2, 0.8), (-5.1, -56.3, 0.85), (-9.7, -55.9, 0.4), (-6.5, -55.9, 0.36), (-12.0, -56.1, 0.5), (-4.0, -56.1, 0.45),
                     (-20.7, -47.6, 0.85), (-20.5, -31.0, 0.75), (-20.1, -23.4, 0.6), (20.5, -27.4, 0.75), (20.8, -34.6, 0.9), (20.6, -47.4, 0.8),
@@ -899,7 +987,7 @@ def market() -> list:
     "Apples" with striped awnings and goods on their counters, the apple-butter kettle on its tripod
     over a glowing fire, and a line of bunting over the stalls on two poles."""
     m = Model("Market", 2026)
-    stalls = [(-3.4, "e07aa6", "Quilts"), (0.0, "e8c13a", "Honey"), (3.4, "9a3f2e", "Apples")]
+    stalls = [(-3.4, "ce4177", "Quilts"), (0.0, "ee921a", "Honey"), (3.4, "c93522", "Apples")]
     for x, col, name in stalls:
         m.box((x, 0.5, 0.2), (2.3, 1.0, 0.7), "b08a5a")
         m.box((x, 1.02, 0.2), (2.4, 0.05, 0.8), "c49a5a")
@@ -913,11 +1001,19 @@ def market() -> list:
             c = col if k % 2 == 0 else CREAM
             m.slab([(x - 1.3 + k * 0.325, 2.45, -0.7), (x - 1.3 + (k + 1) * 0.325, 2.45, -0.7),
                     (x - 1.3 + (k + 1) * 0.325, 2.05, 0.95), (x - 1.3 + k * 0.325, 2.05, 0.95)], 0.03, c)
-        for k in range(9):
-            m.box((x - 1.2 + k * 0.3, 2.0, 0.96), (0.2, 0.2, 0.02), col if k % 2 else CREAM, roll=45.0)
+            # Each stripe continues into a scallop, edged by a dark binding.
+            left = x - 1.3 + k * 0.325
+            m.quad([(left, 1.95, 0.963), (left + 0.325, 1.95, 0.963),
+                    (left + 0.325, 2.075, 0.963), (left, 2.075, 0.963)], c)
+            m.quad([(left, 1.95, 0.963), (left + 0.082, 1.85, 0.963),
+                    (left + 0.243, 1.85, 0.963), (left + 0.325, 1.95, 0.963)], c)
+        m.box((x, 2.065, 0.97), (2.63, 0.05, 0.055), "6b3a2c")
+        for y in (0.13, 0.87):
+            m.box((x, y, 0.58), (2.34, 0.116, 0.056), col)
+        m.box((x, 0.52, 0.568), (1.54, 0.51, 0.048), "56322a")
         # The name on the counter's front: under the awning's edge the bunting would hang before it.
         m.box((x, 0.52, 0.59), (1.4, 0.4, 0.05), "f4ead0")
-        m.words(name, (x, 0.52, 0.62), 0.24, "3a2a1a", 0.015, max_width=1.25)
+        m.words(name, (x, 0.52, 0.62), 0.33, "3a2a1a", 0.015, max_width=1.25)
     # Goods: folded quilts, honey jars, apple crates.
     q = ["e07aa6", "f3ecef", "c95a8a", "3d8fa0", "f5b8d0"]
     for k in range(6):
@@ -929,14 +1025,14 @@ def market() -> list:
     for k in range(10):
         x = -0.85 + (k % 5) * 0.4
         z = 0.05 + (k // 5) * 0.32
-        m.cylinder((x, 1.05, z), 0.08, 0.17, "e8a82a", sides=8)
-        m.cylinder((x, 1.22, z), 0.085, 0.04, "f2ede2", sides=8)
+        m.cylinder((x, 1.05, z), 0.116, 0.25, "e78014", sides=6)
+        m.cylinder((x, 1.3, z), 0.11, 0.053, "fff5c0", sides=6)
     for k in range(3):
         cx = 2.75 + k * 0.65
         m.box((cx, 1.15, 0.2), (0.55, 0.22, 0.45), "a07a4a")
         for j in range(6):
-            m.ball((cx - 0.15 + (j % 3) * 0.15, 1.3, 0.1 + (j // 3) * 0.18), 0.075, ["c8352a", "d94a2f", "9cc43a"][(j + k) % 3],
-                   segments=8)
+            m.ball((cx - 0.15 + (j % 3) * 0.15, 1.3, 0.1 + (j // 3) * 0.18), 0.093, ["c8352a", "d94a2f", "9cc43a"][(j + k) % 3],
+                   segments=6)
     # The kettle on its tripod over a glowing fire, at (14.2, -12.6) = (5.9, -0.4) here.
     kx, kz = 5.9, -0.4
     for k in range(3):
@@ -959,8 +1055,9 @@ def market() -> list:
         m.cylinder((px, 0.0, 1.9), 0.06, 3.3, "8a6a46", sides=6)
         m.ball((px, 3.35, 1.9), 0.08, "d9b45a", segments=6)
     bunting(m, (-4.8, 3.2, 1.9), (4.8, 3.2, 1.9), sag=0.5)
-    m.box((0.0, 2.68, 1.9), (1.8, 0.4, 0.04), "f4ead0")
-    m.words("Bridge Days!", (0.0, 2.68, 1.93), 0.22, "9a3f2e", 0.015, max_width=1.65)
+    m.box((0, 2.68, 1.864), (2.46, 0.63, 0.06), "ffd475")
+    m.box((0, 2.68, 1.9), (2.34, 0.52, 0.04), "16504d")
+    m.words("Bridge Days!", (0.0, 2.68, 1.93), 0.35, CREAM, 0.015, max_width=2.1)
     return [m.finish()]
 
 
@@ -1000,9 +1097,14 @@ def town_dressing() -> list:
         lantern_post(m, x, z, slot=slot)
     # Bunting across Main Street at z -3.2 on two poles.
     for px in (-2.1, 2.1):
-        m.cylinder((px, 0.0, -3.2), 0.06, 3.6, "8a6a46", sides=6)
-        m.ball((px, 3.65, -3.2), 0.08, "d9b45a", segments=6)
-    bunting(m, (-2.1, 3.45, -3.2), (2.1, 3.45, -3.2), sag=0.35, step=0.34, seed=2)
+        m.cylinder((px, 0.0, -3.2), 0.085, 3.6, "23534e", sides=6)
+        m.ball((px, 3.65, -3.2), 0.138, "ffb937", segments=6)
+        for y in (0.19, 3.22):
+            m.cylinder((px, y, -3.2), 0.115, 0.21, "e6953b", sides=6)
+    bunting(m, (-2.1, 3.45, -3.2), (2.1, 3.45, -3.2), sag=0.39, step=0.46, seed=2)
+    for px in (-2.1, 2.1):
+        m.box((px, 2.8, -3.09), (0.36, 0.66, 0.076), "b53426")
+        m.box((px, 2.84, -3.04), (0.188, 0.188, 0.042), "ffd760", roll=45)
     # The signpost's arms over the shared post (the kit draws the post and its panel).
     sx, sz = SIGNPOST
     m.cylinder((sx, 0.0, sz - 0.35), 0.07, 3.0, "8a6a46", sides=6)
@@ -1130,12 +1232,12 @@ def gorge_dressing() -> list:
     m.box((mx, 1.35, mz + 0.05), (1.4, 0.9, 0.05), "e8dcc0")
     m.box((mx, 1.35, mz + 0.03), (1.5, 1.0, 0.04), CEDAR)
     m.slab([(mx - 0.75, 1.85, mz + 0.35), (mx + 0.75, 1.85, mz + 0.35), (mx + 0.75, 1.95, mz - 0.2), (mx - 0.75, 1.95, mz - 0.2)], 0.04, "7a5636")
-    m.box((mx - 0.25, 1.3, mz + 0.085), (0.12, 0.7, 0.01), "6fbfbf")
+    m.box((mx - 0.25, 1.3, mz + 0.085), (0.144, 0.7, 0.01), "2687aa")
     m.box((mx + 0.15, 1.3, mz + 0.085), (0.06, 0.7, 0.01), "b9ad94")
     m.box((mx + 0.4, 1.35, mz + 0.085), (0.25, 0.2, 0.01), "8a6a46")
     m.box((mx - 0.25, 1.62, mz + 0.085), (0.4, 0.06, 0.01), "f2ede2")
     m.ball((mx + 0.15, 1.05, mz + 0.09), 0.04, "e2524f", segments=6)
-    m.words("You are here", (mx, 1.7, mz + 0.085), 0.09, "3a2a1a", 0.008, max_width=0.6)
+    m.words("You are here", (mx, 1.7, mz + 0.085), 0.14, "18392f", 0.012, max_width=0.94)
     # The gorge river's and the pool's banks: gravel shores and stones, thick here and thin there; the shoals'
     # crossing stays clear.
     white = Model("GorgeFoam")
@@ -1163,18 +1265,21 @@ def gorge_dressing() -> list:
     board(m, 4.8, 1.0, -40.4, 0.95, 0.36, ["Old Rail Line"], posts=2, size=0.15)
     # The fort: flag pole, campfire ring, cooking tripod, gate sign.
     fx, fz = 10.0, -27.5
-    m.cylinder((fx, 0.0, fz), 0.07, 5.2, "8a6a46", sides=6)
-    # The flag blows out over the yard: a blue cloth in soft folds with a cream band and star, swallow-tailed.
+    m.cylinder((fx, 0.0, fz), 0.093, 5.2, "593a2b", sides=6)
+    # A swallow-tailed blue flag with a cream band blows out over the yard.
     folds = 7
     def fly(k: int, up: float) -> tuple:
         t = k / folds
-        return (fx + 0.07 + 1.35 * t, 4.95 - up * (0.85 - 0.12 * t) - 0.16 * t * t, fz + 0.2 * t + 0.13 * math.sin(t * 7.5) * t ** 0.5)
+        return (fx + 0.07 + 1.72 * t, 4.95 - up * (1.08 - 0.12 * t) - 0.16 * t * t, fz + 0.2 * t + 0.13 * math.sin(t * 7.5) * t ** 0.5)
     for k in range(folds):
-        for u0, u1, hue in ((0.0, 0.36, "3d6fa0"), (0.36, 0.64, "f2ede2"), (0.64, 1.0, "3d6fa0")):
+        for u0, u1, hue in ((0.0, 0.36, "194f85"), (0.36, 0.64, "f2ede2"), (0.64, 1.0, "194f85")):
             if k == folds - 1 and hue == "f2ede2":
                 continue
             m.quad([fly(k, u1), fly(k + 1, u1), fly(k + 1, u0), fly(k, u0)], hue)
-    m.ball((fx, 5.25, fz), 0.07, "d9b45a", segments=6)
+    # A gold diamond on the hoist matches the blockhouse colours.
+    m.quad([(fx + 0.57, 4.08, fz + 0.144), (fx + 0.89, 4.42, fz + 0.144),
+            (fx + 0.57, 4.76, fz + 0.144), (fx + 0.25, 4.42, fz + 0.144)], "ffbb35")
+    m.ball((fx, 5.25, fz), 0.149, "d9b45a", segments=6)
     cx, cz = 7.0, -31.5
     for k in range(9):
         a = k / 9 * math.tau
@@ -1235,17 +1340,28 @@ def old_mill_ruins() -> list:
                 m.box((x + rng.uniform(-0.04, 0.04), y, z + rng.uniform(-0.04, 0.04)), (0.48, 0.3, 0.55),
                       STONE[(k * 3 + row * 5 + seed) % 6], yaw=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) * -1.0,
                       bevel=0.03)
-            m.blob((x, h + 0.08, z), 0.3, MOSS[(k + seed) % 3], squash=(1.2, 0.35, 1.1), wobble=0.3, detail=0)
+            m.blob((x, rows * 0.32 + 0.02, z), 0.3, MOSS[(k + seed) % 3], squash=(1.2, 0.55, 1.1), wobble=0.3, detail=0)
     wall((rx - 2.6, rz - 2.9), (rx - 0.6, rz - 2.9), 2.0, 2.3, 0)
     wall((rx + 0.6, rz - 2.9), (rx + 2.9, rz - 2.9), 2.3, 1.9, 1)
     m.box((rx, 0.7, rz - 2.9), (1.25, 1.4, 0.55), STONE[2], bevel=0.03)
-    m.box((rx, 2.15, rz - 2.9), (1.3, 0.2, 0.6), "7a6f60")
     wall((rx + 2.9, rz - 2.6), (rx + 2.9, rz + 0.4), 1.8, 0.9, 2)
     wall((rx + 2.9, rz + 0.9), (rx + 2.9, rz + 2.6), 0.6, 0.3, 3)
     wall((rx - 2.6, rz - 2.6), (rx - 2.6, rz - 0.8), 0.9, 0.4, 4)
+    for side in (-1, 1):
+        m.box((rx + side * 0.65, 1.52, rz - 2.9), (0.24, 0.32, 0.68), "776d5d")
+    # Stone arch over the broken window, with a pale keystone and ivy trailing from both shoulders.
+    for k in range(9):
+        a = math.pi * (k + 0.5) / 9
+        m.box((rx + 0.74 * math.cos(a), 1.635 + 0.56 * math.sin(a), rz - 2.89),
+              (0.33 if k == 4 else 0.286, 0.254, 0.69), "c9935b" if k == 4 else "756755", roll=-math.degrees(a))
     for k in range(9):
         x = rx - 2.3 + k * 0.42
-        drop = rng.uniform(0.6, 1.5)
+        if abs(x - rx) < 0.55:
+            continue
+        drop = rng.uniform(0.48, 1.45)
+        for i in range(5):
+            m.blob((x + (-1) ** i * 0.068, 2.14 - i * drop * 0.21, rz - 2.57), 0.185 - i * 0.018,
+                   ["387036", "73a436", "589137"][(i + k) % 3], squash=(1.13, 1.15, 0.65), wobble=0.28)
         m.beam((x, 2.25, rz - 2.6), (x + rng.uniform(-0.1, 0.1), 2.25 - drop, rz - 2.6), 0.05, MOSS[k % 3])
         m.blob((x, 2.25 - drop, rz - 2.58), 0.12, LEAF[k % 3], squash=(1.0, 1.3, 0.6), wobble=0.3, detail=0)
     # The fallen wheel against the east wall: a broken rim, spokes and mossy paddles.
@@ -1254,13 +1370,13 @@ def old_mill_ruins() -> list:
         a0, a1 = k / 12 * math.tau, (k + 1) / 12 * math.tau
         p0 = (wx - 0.1 * math.cos(a0), wy + 1.0 * math.sin(a0), wz + 1.0 * math.cos(a0))
         p1 = (wx - 0.1 * math.cos(a1), wy + 1.0 * math.sin(a1), wz + 1.0 * math.cos(a1))
-        m.beam(p0, p1, 0.12, CEDAR)
+        m.beam(p0, p1, 0.155, "7a4026")
         if k % 2 == 0:
-            m.box(p0, (0.08, 0.3, 0.45), DARK, pitch=math.degrees(-a0))
-    for k in range(4):
-        a = k / 4 * math.pi + 0.3
-        m.beam((wx, wy, wz), (wx - 0.1 * math.cos(a), wy + 0.95 * math.sin(a), wz + 0.95 * math.cos(a)), 0.07, DARK)
-    m.cylinder((wx - 0.15, wy, wz), 0.14, 0.4, IRON, sides=8, axis="x")
+            m.box(p0, (0.19, 0.32, 0.48), "91502c", pitch=math.degrees(-a0))
+    for k in range(8):
+        a = k / 4 * math.pi
+        m.beam((wx, wy, wz), (wx - 0.1 * math.cos(a), wy + 0.95 * math.sin(a), wz + 0.95 * math.cos(a)), 0.102, "613522")
+    m.cylinder((wx - 0.15, wy, wz), 0.239, 0.52, "715034", sides=8, axis="x")
     # A millstone on its side, half sunk, and fallen beams.
     m.cylinder((rx - 0.6, 0.0, rz + 0.4), 0.62, 0.28, "9b9184", sides=14, axis="south")
     m.cylinder((rx - 0.6, 0.0, rz + 0.45), 0.12, 0.3, "6d675e", sides=8, axis="south")
@@ -1271,7 +1387,7 @@ def old_mill_ruins() -> list:
     m.beam((rx + 0.9, 0.0, rz - 1.7), (rx + 1.0, 1.8, rz - 1.6), 0.07, "7a5636")
     for k in range(5):
         a = k / 5 * math.tau
-        m.blob((rx + 1.0 + 0.35 * math.cos(a), 1.75 + (k % 2) * 0.25, rz - 1.6 + 0.35 * math.sin(a)), 0.32, ["6e9a48", "5f8a3a"][k % 2],
+        m.blob((rx + 1.0 + 0.35 * math.cos(a), 1.75 + (k % 2) * 0.25, rz - 1.6 + 0.35 * math.sin(a)), 0.4, ["829f25", "538335"][k % 2],
                squash=(1.0, 0.7, 1.0), wobble=0.25, detail=0)
     board(m, rx - 2.9, 0.75, rz + 1.6, 0.9, 0.36, ["Old Mill"], posts=1, size=0.14, yaw=-30.0)
     return [m.finish()]
@@ -1286,10 +1402,11 @@ def gorge_scenes() -> list:
     dx, dz = DOCK
     for k in range(9):
         x = dx + 0.2 - k * 0.3
-        m.box((x, 0.42, dz), (0.27, 0.06, 1.3), ["9a7650", "8a6644", "a8825a"][k % 3], yaw=rng.uniform(-2, 2))
+        m.box((x, 0.42, dz), (0.294, 0.077, 1.33), ["ac6537", "905232", "ba743f"][k % 3], yaw=rng.uniform(-2, 2))
     for x in (dx + 0.1, dx - 2.3):
         for sz in (-0.6, 0.6):
-            m.cylinder((x, -0.4, dz + sz), 0.08, 1.15, "5a4a38", sides=6)
+            m.cylinder((x, -0.4, dz + sz), 0.097, 0.997, "5a3628", sides=6)
+            m.cylinder((x, 0.587, dz + sz), 0.111, 0.077, "e8ad62", sides=6)
     m.box((dx - 1.05, 0.33, dz - 0.6), (2.6, 0.1, 0.08), DARK)
     m.box((dx - 1.05, 0.33, dz + 0.6), (2.6, 0.1, 0.08), DARK)
     bx, bz = dx - 2.6, dz + 1.3
@@ -1297,12 +1414,15 @@ def gorge_scenes() -> list:
     for (ax, aw), (cx, cw) in zip(hull, hull[1:]):
         for side in (-1, 1):
             m.slab([(bx + ax, 0.05, bz + side * aw), (bx + cx, 0.05, bz + side * cw), (bx + cx, 0.38, bz + side * cw * 1.08),
-                    (bx + ax, 0.38, bz + side * aw * 1.08)], 0.05, "3d7f8f")
-    m.box((bx, 0.08, bz), (2.0, 0.06, 0.8), "7a5636")
-    m.box((bx, 0.3, bz), (0.12, 0.05, 0.95), "9a7650")
-    m.box((bx + 0.6, 0.3, bz), (0.12, 0.05, 0.75), "9a7650")
-    m.box((bx, 0.4, bz), (2.4, 0.04, 0.04), CREAM)
-    m.beam((bx - 0.3, 0.35, bz + 0.1), (bx + 0.9, 0.7, bz + 0.6), 0.04, "c49a5a")
+                    (bx + ax, 0.38, bz + side * aw * 1.08)], 0.05, "165963")
+            m.beam((bx + ax, 0.39, bz + side * aw * 1.08), (bx + cx, 0.39, bz + side * cw * 1.08), 0.067, "f5c476")
+        m.quad([(bx + ax, 0.1, bz - aw), (bx + ax, 0.1, bz + aw),
+                (bx + cx, 0.1, bz + cw), (bx + cx, 0.1, bz - cw)], "985631", two_sided=False)
+    m.box((bx, 0.3, bz), (0.21, 0.06, 1.104), "9a7650")
+    m.box((bx + 0.6, 0.3, bz), (0.21, 0.06, 0.919), "9a7650")
+    m.box((bx - 0.63, 0.3, bz), (0.19, 0.06, 0.91), "cd8c47")
+    m.beam((bx - 0.3, 0.35, bz + 0.1), (bx + 0.85, 0.49, bz + 0.6), 0.055, "ffc05a")
+    m.box((bx + 0.84, 0.49, bz + 0.6), (0.39, 0.058, 0.136), "dc5329", yaw=-23)
     m.beam((bx + 1.2, 0.36, bz), (dx - 2.3, 0.45, dz + 0.6), 0.02, "e8dcc0")
     # --- the step where the falls' pool spills into the river: stones with foam between, over the seam of
     # the two waters.
@@ -1326,24 +1446,26 @@ def rope_bridge() -> list:
         m.boulder((x, 0.35, ROPE_Z), 0.95, ROCK[1], CLIFF_MOSS[1], squash=(1.1, 0.8, 1.1), detail=3)
         m.boulder((x + 0.75, 0.1, ROPE_Z + 0.55), 0.42, ROCK[3], detail=1)
         for sz in (-0.55, 0.55):
-            m.beam((x, 0.6, ROPE_Z + sz), (x, h + 1.2, ROPE_Z + sz), 0.16, CEDAR)
-        m.beam((x, h + 1.05, ROPE_Z - 0.6), (x, h + 1.05, ROPE_Z + 0.6), 0.12, CEDAR)
+            m.beam((x, 0.6, ROPE_Z + sz), (x, h + 1.2, ROPE_Z + sz), 0.194, "793c27")
+            for y in (h - 0.06, h + 0.98):
+                m.box((x, y, ROPE_Z + sz), (0.236, 0.19, 0.236), "ce8c3e")
+        m.beam((x, h + 1.05, ROPE_Z - 0.6), (x, h + 1.05, ROPE_Z + 0.6), 0.156, "b94326")
     steps = 18
     def rope_y(t: float, top: float) -> float:
         return top - sag * 4.0 * t * (1.0 - t)
     for sz, top in ((-0.5, h), (0.5, h), (-0.55, h + 1.0), (0.55, h + 1.0)):
         for k in range(steps):
             t0, t1 = k / steps, (k + 1) / steps
-            m.beam((xa + (xb - xa) * t0, rope_y(t0, top), ROPE_Z + sz), (xa + (xb - xa) * t1, rope_y(t1, top), ROPE_Z + sz), 0.04,
-                   "c4a676")
+            m.beam((xa + (xb - xa) * t0, rope_y(t0, top), ROPE_Z + sz), (xa + (xb - xa) * t1, rope_y(t1, top), ROPE_Z + sz), 0.073,
+                   "ba813f")
     for k in range(1, steps * 2):
         t = k / (steps * 2)
         x = xa + (xb - xa) * t
         y = rope_y(t, h) + 0.02
-        m.box((x, y, ROPE_Z), (0.22, 0.04, 1.05), ["9a7650", "8a6644", "a8825a", "7a5636"][k % 4], yaw=rng.uniform(-3, 3))
+        m.box((x, y, ROPE_Z), (0.353, 0.079, 1.09), ["a76235", "8c442a", "b76b3b", "763b27"][k % 4], yaw=rng.uniform(-3, 3))
         if k % 3 == 0:
             for sz in (-0.52, 0.52):
-                m.beam((x, y, ROPE_Z + sz), (x, rope_y(t, h + 1.0), ROPE_Z + sz * 1.05), 0.02, "c4a676")
+                m.beam((x, y, ROPE_Z + sz), (x, rope_y(t, h + 1.0), ROPE_Z + sz * 1.05), 0.046, "af733a")
     return [m.finish()]
 
 
@@ -1354,22 +1476,29 @@ def swimming_hole() -> list:
     rng = random.Random(209)
     # --- the rope swing from the leaning sycamore over the swimming hole.
     sx, sz = SWING
-    m.beam((sx - 0.4, 5.4, sz), (sx, 1.3, sz), 0.035, "c4a676")
-    m.box((sx, 1.27, sz), (0.55, 0.06, 0.16), "8a6a46")
+    m.beam((sx - 0.4, 5.4, sz), (sx, 1.3, sz), 0.056, "b88447")
+    m.box((sx, 1.27, sz), (0.65, 0.093, 0.22), "b94a28")
     m.ball((sx - 0.02, 1.4, sz), 0.07, "c4a676", segments=6)
     m.beam((sx - 0.45, 5.4, sz - 0.1), (sx + 0.4, 5.5, sz + 0.1), 0.1, "ddd6c4")
     # --- the beaver lodge: a dome of sticks and mud half in the water against the west bank.
     lx, lz = LODGE
-    m.blob((lx, 0.0, lz), 1.1, "5a4630", squash=(1.25, 0.75, 1.0), wobble=0.25, floor=0.0, fade="3a2c1e")
-    for k in range(34):
+    m.blob((lx, 0.0, lz), 1.1, "483327", squash=(1.25, 0.75, 1.0), wobble=0.25, floor=0.0, fade="3a2c1e")
+    for k in range(29):
         a = rng.uniform(0.0, math.tau)
         up = rng.uniform(0.05, 0.75)
         r = math.sqrt(max(1.0 - (up / 0.8) ** 2, 0.05))
-        c = (lx + 1.3 * r * math.cos(a), up, lz + 1.05 * r * math.sin(a))
+        c = (lx + 1.205 * r * math.cos(a), up, lz + 0.982 * r * math.sin(a))
         b = rng.uniform(0, math.tau)
-        m.beam((c[0] - 0.4 * math.cos(b), c[1] + rng.uniform(-0.1, 0.1), c[2] - 0.4 * math.sin(b)),
-               (c[0] + 0.4 * math.cos(b), c[1] + rng.uniform(-0.1, 0.1), c[2] + 0.4 * math.sin(b)), 0.05,
-               ["7a5636", "8a6a46", "5a4a38", "a08a6a"][k % 4])
+        m.beam((c[0] - 0.314 * math.cos(b), c[1] + rng.uniform(-0.1, 0.1), c[2] - 0.314 * math.sin(b)),
+               (c[0] + 0.314 * math.cos(b), c[1] + rng.uniform(-0.1, 0.1), c[2] + 0.314 * math.sin(b)), 0.086,
+               ["874c28", "bc773b", "64452b", "a86c33"][k % 4])
+    # Branches over the roof and new willow tips caught between the sticks.
+    for k in range(9):
+        a = k * 2.4
+        x, z = math.cos(a), math.sin(a)
+        m.beam((lx + 1.32 * x, 0.15, lz + 1.04 * z), (lx + 0.15 * x, 0.83, lz + 0.15 * z), 0.104, "9a5b30")
+        if k % 2:
+            m.blob((lx + 1.19 * x, 0.27, lz + 0.92 * z), 0.215, "78983b", squash=(1.36, 0.66, 1))
     return [m.finish()]
 
 
@@ -1434,24 +1563,29 @@ def spring_brook() -> list:
         return (BRIDGE_AT[0] + ex * across + TRAIL_WAY[0] * along, y, BRIDGE_AT[1] + ez * across + TRAIL_WAY[1] * along)
     yaw = -math.degrees(math.asin(TRAIL_WAY[0]))
     for k in range(9):
-        m.box(spot(rng.uniform(-0.04, 0.04), -1.0 + k * 0.25, 0.075), (3.9, 0.05, 0.215), ["9a7048", "8c6440", "a87a50", "7e5a3a"][k * 3 % 4],
+        m.box(spot(rng.uniform(-0.04, 0.04), -1.0 + k * 0.25, 0.075), (3.9, 0.05, 0.232), ["b86536", "9b4d29", "b96331", "a45329"][k * 3 % 4],
               yaw=yaw + rng.uniform(-1.0, 1.0))
     for side in (-1, 1):
         m.beam(spot(side * 1.75, -1.15, 0.03), spot(side * 1.75, 1.15, 0.03), 0.12, "4a3626")
         for end in (-1, 1):
             tall = 1.75 if side == end else 1.0
-            m.box(spot(side * 2.0, end * 1.0, tall / 2), (0.15, tall, 0.15), CEDAR, yaw=yaw)
+            m.box(spot(side * 2.0, end * 1.0, tall / 2), (0.18, tall, 0.18), "265657", yaw=yaw)
+            m.box(spot(side * 2, end, tall - 0.045), (0.25, 0.106, 0.25), "edb253", yaw=yaw)
             m.box(spot(side * 2.0, end * 1.0, 0.08), (0.3, 0.16, 0.3), STONE[1], yaw=yaw)
-        m.beam(spot(side * 2.0, -1.0, 0.86), spot(side * 2.0, 1.0, 0.86), 0.09, "8a6a46")
-        m.beam(spot(side * 2.0, -1.0, 0.48), spot(side * 2.0, 1.0, 0.48), 0.06, "8a6a46")
+        m.beam(spot(side * 2.0, -1.0, 0.86), spot(side * 2.0, 1.0, 0.86), 0.124, "b33a26")
+        m.beam(spot(side * 2.0, -1.0, 0.48), spot(side * 2.0, 1.0, 0.48), 0.077, "87321c")
+        for along in (-0.68, -0.34, 0.0, 0.34, 0.68):
+            m.box(spot(side * 2, along, 0.67), (0.069, 0.38, 0.069), CREAM, yaw=yaw)
         # A lantern on the tall post, each its own glow surface so it lights its own pool.
-        m.box(spot(side * 2.0, side * 1.0, 1.98), (0.22, 0.34, 0.22), "ffb54a", yaw=yaw, slot=kit.LAMPS[0 if side < 0 else 1])
+        m.box(spot(side * 2.0, side * 1.0, 1.98), (0.263, 0.34, 0.263), "ffb54a", yaw=yaw, slot=kit.LAMPS[0 if side < 0 else 1])
         m.box(spot(side * 2.0, side * 1.0, 1.79), (0.28, 0.05, 0.28), IRON, yaw=yaw)
-        m.cylinder(spot(side * 2.0, side * 1.0, 2.15), 0.17, 0.16, IRON, top=0.03, sides=6)
+        m.cylinder(spot(side * 2.0, side * 1.0, 2.15), 0.218, 0.18, IRON, top=0.03, sides=6)
     # The toy waterwheel: bright paddles on an axle between two forked sticks.
     wx, wz = -3.2, -26.8
     for sz in (-0.5, 0.5):
-        m.beam((wx, 0.0, wz + sz), (wx, 0.5, wz + sz), 0.06, "8a6a46")
+        m.beam((wx, 0.0, wz + sz), (wx, 0.5, wz + sz), 0.077, "87321c")
+        for along in (-0.68, -0.34, 0.0, 0.34, 0.68):
+            m.box(spot(side * 2, along, 0.67), (0.069, 0.38, 0.069), CREAM, yaw=yaw)
     m.beam((wx, 0.46, wz - 0.55), (wx, 0.46, wz + 0.55), 0.05, "5a4630")
     for k in range(6):
         a = k / 6 * math.tau
@@ -1498,9 +1632,11 @@ def _lantern_string(m: Model, z: float) -> None:
     """A string of paper lanterns over Main Street at `z` between two cedar posts, amber and teal by
     turns, high enough to walk under."""
     for x in (-2.2, 2.2):
-        m.box((x, 1.75, z), (0.13, 3.5, 0.13), CEDAR)
+        m.box((x, 1.75, z), (0.146, 3.5, 0.146), "205456")
         m.box((x, 0.1, z), (0.3, 0.2, 0.3), STONE[0])
-        m.box((x, 3.52, z), (0.2, 0.06, 0.2), "6b4a30")
+        m.box((x, 3.52, z), (0.265, 0.1, 0.265), "d9953f")
+        for y in (0.34, 2.98):
+            m.box((x, y, z), (0.174, 0.16, 0.174), "e3ab54")
 
     def sag(x: float) -> float:
         return 3.4 - 0.45 * (1.0 - (x / 2.2) ** 2)
@@ -1509,10 +1645,12 @@ def _lantern_string(m: Model, z: float) -> None:
         m.beam((a, sag(a), z), (b, sag(b), z), 0.025, "3a2c1e")
     for k in range(7):
         x = -1.65 + k * 0.55
-        y = sag(x) - 0.2
+        y = sag(x) - 0.214
         teal = k % 2 == 1
-        m.cylinder((x, y - 0.13, z), 0.13, 0.26, "3fe8c8" if teal else "ffa83a", sides=7, slot=kit.FOX if teal else GLOW)
-        m.cylinder((x, y + 0.13, z), 0.09, 0.05, "3a2c1e", sides=6)
+        m.cylinder((x, y - 0.16, z), 0.184, 0.32, "13c6b5" if teal else "ff8122", sides=7, slot=kit.FOX if teal else GLOW)
+        m.cylinder((x, y + 0.16, z), 0.132, 0.063, "47262a", sides=6)
+        m.cylinder((x, y - 0.213, z), 0.124, 0.058, "74312a", sides=6)
+        m.box((x, y - 0.272, z), (0.048, 0.136, 0.048), "f9af29")
 
 
 def _lantern_light(m: Model, x: float, z: float, reach: float = 1.9) -> None:
@@ -1624,21 +1762,35 @@ def boardwalk() -> list:
     ground showing in thin gaps, dark stringer edges, a few new pale planks and darker wet ones."""
     m = Model("Boardwalk", 2401)
     rng = random.Random(401)
-    tones = ["9a7048", "8c6440", "a87a50", "7e5a3a", "946a44"]
+    tones = ["9d5531", "a45d34", "ad6537", "905033", "ab6139"]
     z, end, half = 15.9, -15.9, 1.3
     while z > end:
         w = rng.uniform(0.2, 0.26)
         tone = tones[rng.randrange(len(tones))]
         r = rng.random()
         if r < 0.05:
-            tone = "c49a6a"
+            tone = "c7874d"
         elif r < 0.1:
-            tone = "5e4430"
-        m.box((rng.uniform(-0.03, 0.03), 0.012, z - w / 2), (half * 2 - rng.uniform(0.0, 0.08), 0.024, w - 0.03), tone,
-              yaw=rng.uniform(-0.8, 0.8))
+            tone = "80452b"
+        m.box((rng.uniform(-0.03, 0.03), 0.012, z - w / 2), (half * 2 - rng.uniform(0.0, 0.08), 0.024, w - 0.019), tone,
+              yaw=rng.uniform(-0.29, 0.29))
+        # Planks sit on grade. Only their upper faces and two long edges are exposed.
+        plank = m.parts[-1].data
+        bm = bmesh.new()
+        bm.from_mesh(plank)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.9 or abs(f.normal.x) > 0.9], context="FACES")
+        bm.to_mesh(plank)
+        bm.free()
         z -= w
     for sx in (-1, 1):
-        m.box((sx * (half + 0.06), 0.015, 0.0), (0.12, 0.03, 31.8), "4a3626")
+        m.box((sx * (half + 0.06), 0.015, 0.0), (0.12, 0.03, 31.8), "44302b")
+        for i in range(16):
+            z = (i - 7.5) * 1.98
+            m.box((sx * 1.196, 0.029, z), (0.156, 0.017, 1.95), "d8944b" if i % 2 else "c88242")
+            for offset in (-0.86, 0.86):
+                x = sx * 1.197
+                m.quad([(x - 0.045, 0.041, z + offset), (x, 0.041, z + offset + 0.045),
+                        (x + 0.045, 0.041, z + offset), (x, 0.041, z + offset - 0.045)], IRON, two_sided=False)
     return [m.finish()]
 
 

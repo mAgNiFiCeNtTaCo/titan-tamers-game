@@ -33,12 +33,12 @@ CREAM = "f2ede2"
 CREAM_TRIM = "e9e0c8"
 IRON = "2b2b2e"
 GOLD = "d9b45a"
-SILVER = "a8a293"
-DARK_TIMBER = "6e5a46"
-CEDAR = ["7a5636", "6b4a30", "86603e", "7e5a3a"]
+SILVER = "89aeaf"
+DARK_TIMBER = "614137"
+CEDAR = ["994d35", "7c3c30", "b75d3e", "a85332"]
 STONE = ["9b9184", "8d98a1", "a49a8b", "857c71", "b39a7a"]
 MORTAR = "5f6a70"
-GLASS = "ffcc77"
+GLASS = "ffba56"
 
 
 def door_parts(m: Model, door: tuple, height: float, frame: str, depth: float) -> None:
@@ -452,7 +452,7 @@ def millworks(m: Model, y: float) -> None:
 # ===================================================================== the Mill Gym
 def gym() -> list:
     """The Mill Gym: an old timber grist mill on a stone base, its gable to the camera, a hoist hood
-    (lucam) over the big double door with a rope, pulley and sack, a blue "Mill Gym" board with a wave
+    (lucam) over the big double door with a rope, pulley and sack, a blue "Mill Gym" board with a water drop
     crest, flour dust on the sill and a small handprint on the door. The wheel stands outside it (its
     own landmark, mill-wheel.glb)."""
     m = Model("Gym", 1216)
@@ -489,10 +489,19 @@ def gym() -> list:
         m.box((3.8 * s, 3.18, z_front + 0.04), (0.19, 3.62, 0.13), DARK_TIMBER)
         flowers(m, s * 2.55, 1.59, z_front, 5)
     m.box((dx, 2.684, z_front + 0.08), (2.03, 0.165, 0.18), PINE)
+    # Braced water-blue timber bays. Keep the braces above the upper windows.
+    m.box((0, 4.77, z_front + 0.057), (7.75, 0.19, 0.12), DARK_TIMBER)
+    for side in (-1, 1):
+        m.beam((side * 3.45, 4.8, z_front + 0.06), (side * 1.04, 6.63, z_front + 0.06), 0.18, DARK_TIMBER)
+        m.beam((side * 1.03, 5.3, z_front + 0.57), (side * 0.64, 4.8, z_front + 0.04), 0.14, PINE)
+        m.box((side * 3.89, 3.56, -0.14), (0.13, 0.17, 7.42), DARK_TIMBER)
+        for wz in (-1.9, 1.3):
+            for off in (-0.61, 0.61):
+                m.box((side * 3.912, 2.78, wz + off), (0.08, 1.15, 0.32), "22617b")
     # Eight small cream-framed windows: two low and two high at the front, two on each side.
     for wx in (-2.55, 2.55):
         window(m, wx, 1.75, 2.75, z_front, 0.7, CREAM, CREAM_TRIM)
-    for wx in (-2.0, 2.0):
+    for wx in (-2.26, 2.26):
         window(m, wx, 3.55, 4.4, z_front, 0.62, CREAM, CREAM_TRIM)
     for side, face in ((x_wall, "east"), (-x_wall, "west")):
         for wz in (-1.9, 1.3):
@@ -511,7 +520,17 @@ def gym() -> list:
     m.prism((-1.15, 1.15), 6.75, 7.55, (lz0, lz1 + 0.15), SILVER)
     for side in (-1, 1):
         m.slab([(side * 1.25, 6.68, lz0), (side * 1.25, 6.68, lz1 + 0.2), (0.0, 7.6, lz1 + 0.2), (0.0, 7.6, lz0)], 0.06, CEDAR[1])
-    vane(m, lz1 - 0.03)
+        m.beam((side * 1.26, 6.68, lz1 + 0.22), (0, 7.6, lz1 + 0.22), 0.14, CREAM)
+        m.box((side * 0.69, 5.99, lz1), (0.14, 1.25, 0.12), DARK_TIMBER)
+    m.box((0, 6.63, lz1 + 0.03), (2.19, 0.16, 0.15), DARK_TIMBER)
+    vane(m, lz1 + 0.117)
+    for side in (-1, 1):
+        # Painted shutters on the two loft windows.
+        for edge in (-1, 1):
+            x = side * 2.26 + edge * 0.607
+            m.box((x, 3.975, 3.643), (0.327, 1.04, 0.085), "22617b")
+            for y in (3.63, 4.32):
+                m.box((x, y, 3.691), (0.328, 0.073, 0.021), "164459")
     m.span((-1.05, 1.05), (5.25, 5.38), (lz0, lz1 + 0.1), DARK_TIMBER)
     m.beam((0.0, 6.4, lz0), (0.0, 6.4, lz1 + 0.35), 0.12, DARK_TIMBER)
     m.cylinder((-0.04, 6.22, lz1 + 0.3), 0.14, 0.08, IRON, axis="x", sides=10)
@@ -520,12 +539,15 @@ def gym() -> list:
     m.blob((0.0, 5.0, lz1 + 0.3), 0.26, "e8e0cc", squash=(0.85, 1.25, 0.8), wobble=0.08, detail=1)
     m.box((0.0, 5.32, lz1 + 0.3), (0.12, 0.08, 0.12), "c9b98f")
     # The blue sign board with a carved wave crest, under the lucam.
-    m.box((0.0, 3.15, z_front + 0.05), (2.5, 0.72, 0.08), "3d6fa0", bevel=0.02)
-    m.box((0.0, 3.15, z_front + 0.03), (2.66, 0.86, 0.04), CREAM_TRIM)
-    m.words("Mill Gym", (0.22, 3.15, z_front + 0.09), 0.42, CREAM, 0.009, max_width=1.75)
-    m.cylinder((-0.98, 3.15, z_front + 0.09), 0.26, 0.04, CREAM, axis="south", sides=14)
-    for k in range(3):
-        m.ball((-1.1 + 0.12 * k, 3.1 + 0.04 * (k % 2), z_front + 0.14), 0.07, "3d8fa0", squash=(1.2, 0.6, 0.4), segments=8)
+    m.box((0, 3.24, z_front + 0.09), (3.36, 0.94, 0.12), "174774")
+    m.box((0, 3.24, z_front + 0.04), (3.52, 1.08, 0.09), HONEY)
+    m.words("Mill Gym", (0.4, 3.24, z_front + 0.16), 0.59, LINEN, max_width=2.28)
+    m.cylinder((-1.16, 3.24, z_front + 0.15), 0.4, 0.06, LINEN, axis="south", sides=16)
+    # A glint inside the river drop.
+    m.ball((-1.16, 3.18, z_front + 0.22), 0.219, AQUA, squash=(1, 1, 0.2), segments=10)
+    m.quad([(-1.37, 3.22, z_front + 0.23), (-0.95, 3.22, z_front + 0.23),
+            (-1.16, 3.56, z_front + 0.23)], AQUA, two_sided=False)
+    m.beam((-1.29, 3.18, z_front + 0.26), (-1.22, 3.08, z_front + 0.26), 0.043, LINEN)
     # The stone sill before the door, dusted with flour.
     m.span((dx - dw / 2 - 0.25, dx + dw / 2 + 0.25), (0.0, 0.12), (z_front, z_front + 0.38), STONE[0])
     for k in range(6):
@@ -557,11 +579,11 @@ def gym() -> list:
 # ===================================================================== the River Shop
 def shop() -> list:
     """The River Shop: a paddle-and-tackle outfitter in forest-green board and batten with a tall
-    flat false front (cream trim), a silver tin roof, a porch on cream posts, a canoe
+    flat false front (cream trim), a blue tin roof, a porch on cream posts, a canoe
     hung under the east eave; close up: a carved spotted trout over the door, fishing flies pinned in
     the window and a bell on a spring over the door."""
     m = Model("Shop", 1217)
-    green, green_dark = "2f5a3c", "24472f"
+    green, green_dark = "146456", "133e39"
     x0, x1, z_back, z_front = -2.95, 2.95, -2.1, 1.687
     plinth, eave, ridge = 0.25, 3.2, 4.3
     dx, wall, dw = DOOR["shop"]
@@ -591,9 +613,21 @@ def shop() -> list:
     m.span((-1.4, 1.4), (4.85, 4.97), (ff_z - 0.02, z_front + 0.08), CREAM)
     for xs in ((-1.42, -1.3), (1.3, 1.42)):
         m.span(xs, (4.45, 4.9), (ff_z - 0.02, z_front + 0.06), CREAM)
-    # The name board.
-    m.box((0.0, 3.72, z_front + 0.05), (4.4, 0.78, 0.07), "1f3d29", bevel=0.02)
-    m.words("River Shop", (0.0, 3.72, z_front + 0.09), 0.5, CREAM, 0.03, max_width=4.0)
+    # The name board, flanked by a pair of paddles, and a trout above it.
+    m.box((0, 3.72, z_front + 0.028), (4.56, 0.92, 0.06), HONEY)
+    for side in (-1, 1):
+        x = side * 2.63
+        m.beam((x - side * 0.14, 3.2, 1.79), (x + side * 0.14, 4.37, 1.79), 0.053, HONEY)
+        m.box((x + side * 0.072, 4.04, 1.79), (0.2, 0.48, 0.07), "f39b39", roll=side * 13)
+        m.box((x + side * 0.09, 4.11, 1.83), (0.21, 0.084, 0.02), LINEN, roll=side * 13)
+    m.ball((0, 4.69, 1.75), 0.58, "ffad3e", squash=(1, 0.26, 0.08), segments=10)
+    m.quad([(-0.43, 4.69, 1.75), (-0.83, 4.85, 1.75), (-0.83, 4.53, 1.75)], CORAL)
+    m.box((0.365, 4.73, 1.79), (0.065, 0.065, 0.02), IRON, roll=45)
+
+    m.box((0.0, 3.72, z_front + 0.05), (4.4, 0.78, 0.07), "0f3840", bevel=0.02)
+    m.words("River Shop", (0.0, 3.72, z_front + 0.09), 0.68, LINEN, 0.03, max_width=4.0)
+    m.quad([(-0.24, 4.73, 1.802), (0.078, 4.73, 1.802), (-0.18, 4.864, 1.802)], CORAL)
+    m.quad([(-0.1, 4.685, 1.81), (0.16, 4.685, 1.81), (-0.048, 4.556, 1.81)], CORAL)
     # The big display window: glass, frame and pinned fishing flies.
     m.span((win_x0, win_x1), (win_y0, win_y1), (z_front - 0.06, z_front - 0.03), GLASS, slot=GLOW)
     for xs in ((win_x0 - 0.1, win_x0), (win_x1, win_x1 + 0.1), (-1.08, -1.02)):
@@ -601,14 +635,14 @@ def shop() -> list:
     m.span((win_x0 - 0.1, win_x1 + 0.1), (win_y1, win_y1 + 0.1), (z_front - 0.03, z_front + 0.05), CREAM)
     m.span((win_x0 - 0.2, win_x1 + 0.2), (win_y0 - 0.1, win_y0), (z_front - 0.03, z_front + 0.15), CREAM)
     flies = ["e8742f", "e8c13a", "3d8fa0", "e07aa6", "9a3f2e", "f3ecef"]
-    for k in range(12):
-        fx = win_x0 + 0.2 + (k % 6) * 0.4 + (0.1 if k >= 6 else 0.0)
-        fy = 1.5 + (0.38 if k < 6 else 0.0)
-        m.box((fx, fy, z_front - 0.01), (0.07, 0.04, 0.02), flies[k % len(flies)])
-        m.quad([(fx, fy, z_front), (fx + 0.066, fy - 0.045, z_front), (fx + 0.05, fy, z_front)], "e8e4c6", two_sided=False)
+    for k in range(8):
+        fx = win_x0 + 0.32 + (k % 4) * 0.65
+        fy = 1.38 + (0.63 if k < 4 else 0.0)
+        m.ball((fx, fy, z_front - 0.006), 0.112, flies[k % len(flies)], squash=(1.05, 0.52, 0.18), segments=6)
+        m.quad([(fx - 0.07, fy, z_front), (fx - 0.18, fy + 0.08, z_front), (fx - 0.18, fy - 0.08, z_front)], "923e23", two_sided=False)
     door_parts(m, DOOR["shop"], door_h, CREAM, 0.15)
-    tin = ("afbfbe", "c8d3d0", "c0cbc9", "b4c5c6")
-    gable_tin(m, z_back - 0.25, ff_z - 0.02, 3.2, 3.13, ridge + 0.06, tin, "788f95", 8)
+    tin = ("5f8994", "7ca9ac", "84aaab", "649499")
+    gable_tin(m, z_back - 0.25, ff_z - 0.02, 3.2, 3.13, ridge + 0.06, tin, "2d5064", 8)
     # The porch: a deck, cream posts and a tin shed roof.
     m.span((-3.15, 3.2), (0.0, 0.22), (z_front, 2.25), "9a7650")
     for k in range(12):
@@ -617,7 +651,18 @@ def shop() -> list:
     for px in (-2.95, 0.55, 2.55):
         m.span((px - 0.07, px + 0.07), (0.22, 2.78), (2.05, 2.19), CREAM)
     m.span((-3.15, 3.2), (2.72, 2.86), (2.02, 2.22), CREAM)
-    tin_slope(m, -3.22, 3.22, (2.36, 2.86), (z_front, 3.08), tin, "788f95", CREAM_TRIM, 10, across=True)
+    tin_slope(m, -3.22, 3.22, (2.36, 2.86), (z_front, 3.08), tin, "2d5064", CREAM_TRIM, 10, across=True)
+    # Scalloped striped canvas over the tackle display.
+    for i in range(14):
+        x = -3.22 + (i + 0.5) * 0.46
+        colour = "db522e" if i % 2 else LINEN
+        m.quad([(x - 0.23, 2.76, 2.46), (x + 0.23, 2.76, 2.46),
+                (x + 0.23, 2.89, 2.46), (x - 0.23, 2.89, 2.46)], colour)
+        m.quad([(x - 0.23, 2.76, 2.46), (x - 0.14, 2.66, 2.46),
+                (x + 0.14, 2.66, 2.46), (x + 0.23, 2.76, 2.46)], colour)
+    for x in (-1.74, -0.36):
+        m.box((x, 1.55, z_front + 0.015), (0.055, 1.4, 0.08), CREAM)
+    m.box((-1.05, 1.79, z_front + 0.03), (2.6, 0.065, 0.07), CREAM)
     # The carved trout over the door, painted with spots.
     tx, ty, tz = dx, 2.55, z_front + 0.07
     m.ball((tx, ty, tz), 0.42, "9aa86a", squash=(1.0, 0.3, 0.12), segments=12)
@@ -692,9 +737,24 @@ def inn() -> list:
     m.span((x0, x1), (top, 3.48), (z_back, z_front - 0.08), logs[1])
     m.prism((x0, x1), 3.48, ridge_y, (z_back - 0.08, z_front - 0.02), logs[0], along="x")
     for foot in ((2.23, 2.72), (-2.23, 3.4)):
-        tin_slope(m, -2.85, 2.85, foot, (ridge_z, ridge_y), ("589167", "56885d", "65996c", "50835b"),
-                  "366349", "865a38", 11, across=True)
-    m.beam((-2.94, ridge_y + 0.09, ridge_z), (2.94, ridge_y + 0.09, ridge_z), 0.2, "396849")
+        tin_slope(m, -2.85, 2.85, foot, (ridge_z, ridge_y), ("277960", "24746a", "399171", "2a8063"),
+                  "144946", "64392c", 11, across=True)
+    m.beam((-2.94, ridge_y + 0.09, ridge_z), (2.94, ridge_y + 0.09, ridge_z), 0.2, "133f42")
+    # A small sleeping loft over the porch. The dormer cheeks run into the main slope.
+    mid, face = 0.56, 1.49
+    m.box((mid, 3.67, 0.745), (1.78, 0.95, 1.49), "713f2d")
+    m.prism((mid - 0.89, mid + 0.89), 4.14, 4.73, (0, face), "b56538")
+    for side in (-1, 1):
+        x = mid + side * 1.08
+        m.slab([(x, 4.04, -0.41), (x, 4.04, 1.66), (mid, 4.77, 1.66), (mid, 4.77, -0.41)], 0.07, "174e49")
+        m.beam((x, 4.04, 1.66), (mid, 4.77, 1.66), 0.13, LINEN)
+        m.box((mid + side * 0.805, 3.73, 1.52), (0.12, 0.86, 0.1), HONEY)
+    m.box((mid, 4.11, 1.54), (1.85, 0.09, 0.12), HONEY)
+    window(m, mid, 3.45, 3.97, face, 1.14, LINEN, HONEY)
+    m.box((mid, 4.35, 1.53), (0.22, 0.22, 0.08), GOLD, roll=45)
+    for side in (-1, 1):
+        m.box((side * 2.52, 2.843, -0.54), (0.166, 0.27, 3.17), "74432c")
+        m.box((side * 2.51, 3.395, -0.55), (0.13, 0.111, 3.08), HONEY)
     # The windows and the door's frame.
     for a, b, lo, hi in (openings[0], openings[2]):
         window(m, (a + b) / 2, lo + 0.06, hi - 0.06, z_front - 0.1, b - a - 0.12, "e8dcc0", "8a5d32")
@@ -733,6 +793,8 @@ def inn() -> list:
     posts = (-2.75, -0.35, 1.55, 2.75)
     for px in posts:
         m.cylinder((px, 0.28, 2.05), 0.12, 2.42, "8a5d32", sides=8)
+        m.cylinder((px, 0.3, 2.05), 0.148, 0.24, "1e4741", sides=6)
+        m.cylinder((px, 2.35, 2.05), 0.143, 0.11, HONEY, sides=6)
     m.cylinder((-2.95, 2.7, 2.05), 0.13, 5.9, "a7743f", axis="x", sides=8)
     for a, b in ((-2.75, -0.35), (1.55, 2.75)):
         m.cylinder((a, 1.15, 2.05), 0.06, b - a, "a7743f", axis="x", sides=6)
@@ -753,13 +815,18 @@ def inn() -> list:
         m.span((cxr - 0.25, cxr + 0.25), (0.55, 0.62), (cz2 - 0.22, cz2 + 0.22), "6b5034")
         m.slab([(cxr - 0.24, 0.65, cz2 - 0.24), (cxr + 0.24, 0.65, cz2 - 0.24), (cxr + 0.24, 1.05, cz2 - 0.3),
                 (cxr - 0.24, 1.05, cz2 - 0.3)], 0.04, "6b5034")
+    for side in (-1, 1):
+        m.beam((0.6 + side * 0.95, 2, 2.05), (0.6 + side * 0.38, 2.7, 2.05), 0.11, HONEY)
+    # Cream piping along the two hems of the quilt.
+    for y in (0.557, 1.15):
+        m.box((-1.51, y, 2.152), (2.078, 0.039, 0.023), LINEN)
     # The paddle-shaped sign hanging from the porch beam, and a lantern by the door.
-    px, py, pz = 2.15, 2.15, 2.12
+    px, py, pz = 2.15, 2.09, 2.2
     for sx in (-0.35, 0.35):
         m.beam((px + sx, 2.6, pz), (px + sx, py + 0.24, pz), 0.02, IRON)
-    m.ball((px, py, pz), 0.62, "c49a5a", squash=(1.0, 0.36, 0.06), segments=12)
+    m.ball((px, py, pz), 0.69, "ffd283", squash=(1.0, 0.45, 0.06), segments=12)
     m.box((px + 0.72, py, pz), (0.42, 0.07, 0.07), "a7743f")
-    m.words("River Inn", (px, py + 0.05, pz + 0.04), 0.2, "3a2a1a", 0.007, max_width=0.95)
+    m.words("River Inn", (px, py + 0.06, pz + 0.045), 0.26, "3a2a1a", 0.007, max_width=1.16)
     m.words("Rest here.", (px, py - 0.13, pz + 0.04), 0.1, "3a2a1a", 0.007, max_width=0.6)
     m.box((dx + 0.75, 1.75, z_front - 0.03), (0.16, 0.26, 0.14), IRON)
     m.box((dx + 0.75, 1.75, z_front + 0.0), (0.12, 0.18, 0.12), GLASS, slot=GLOW)
@@ -769,7 +836,7 @@ def inn() -> list:
             d.span((0.05, w - 0.05), (y, y + 0.1), (0.06, 0.085), "6b4428")
         d.span((0.25, w - 0.25), (1.35, 1.85), (0.06, 0.075), GLASS, slot=GLOW)
         d.cylinder((w - 0.14, 1.0, 0.07), 0.04, 0.05, IRON, axis="south", sides=8)
-    return [m.finish(), door_leaf(DOOR["inn"], door_h, "8a5d32", "7a5030", 0.25, leaf_extra)]
+    return [m.finish(), door_leaf(DOOR["inn"], door_h, "286353", "205249", 0.25, leaf_extra)]
 
 
 # ===================================================================== the Clinic
@@ -779,7 +846,7 @@ def clinic() -> list:
     "Medical Center" board; close up: a chalk heart and "Get well!" drawn on the ramp and a first-aid
     box hung by the door."""
     m = Model("Clinic", 1219)
-    blue, teal, heart = "7fa6c4", "3d8fa0", "e2524f"
+    blue, teal, heart = "347da6", "127482", "d82248"
     x_wall, z_back, z_front = 2.45, -2.9, 2.0
     plinth, eave, ridge = 0.4, 3.4, 5.5
     dx, wall, dw = DOOR["clinic"]
@@ -806,7 +873,7 @@ def clinic() -> list:
         y += 0.22
     for side in (-1, 1):
         m.span((side * x_wall - 0.08, side * x_wall + 0.08), (plinth, eave), (z_front - 0.02, z_front + 0.06), "ffffff")
-    border(m, "clinic", x_wall, plinth, z_back, eave, "b7d9d0")
+    border(m, "clinic", x_wall, plinth, z_back, eave, "348493")
     m.box((0, 2.76, z_front + 0.07), (1.57, 0.14, 0.15), teal)
     # Windows with teal shutters (front, both sides).
     for wx in (-1.55, 1.55):
@@ -821,12 +888,18 @@ def clinic() -> list:
             window(m, wz, 1.3, 2.5, side, 0.75, "ffffff", "ffffff", facing=face, panes=3)
     door_parts(m, DOOR["clinic"], door_h, "ffffff", 0.15)
     # The sky-blue tin roof, its seams, and the cupola with the trout weathervane.
-    sky = (blue, "8ebad3", "85afcc", "95bfd9")
-    gable_tin(m, z_back - 0.3, z_front + 0.3, x_wall + 0.29, eave - 0.2, ridge + 0.065, sky, "557fa1", 10)
+    sky = (blue, "488db5", "4a9bc0", "559dc3")
+    gable_tin(m, z_back - 0.3, z_front + 0.3, x_wall + 0.29, eave - 0.2, ridge + 0.065, sky, "15456d", 10)
     cy = ridge - 0.3
     m.span((-0.42, 0.42), (cy, cy + 0.95), (-0.85, -0.01), CREAM)
     for k in range(4):
         m.span((-0.3, 0.3), (cy + 0.25 + k * 0.15, cy + 0.3 + k * 0.15), (-0.01, 0.02), "8a9aa8")
+    for side in (-1, 1):
+        for wz in (-1.5, 0.6):
+            for offset in (-0.65, 0.65):
+                m.box((side * 2.49, 1.9, wz + offset), (0.075, 1.46, 0.31), teal)
+    m.box((0, cy + 0.92, -0.43), (1.09, 0.13, 1.1), "15456d")
+    m.box((0, cy + 0.36, -0.43), (0.94, 0.105, 0.94), teal)
     pyramid_top = cy + 1.65
     for a, b in (((-0.55, -1.0), (0.55, -1.0)), ((0.55, -1.0), (0.55, 0.15)), ((0.55, 0.15), (-0.55, 0.15)), ((-0.55, 0.15), (-0.55, -1.0))):
         m.quad([(a[0], cy + 0.95, a[1]), (b[0], cy + 0.95, b[1]), (0.0, pyramid_top, -0.42)], blue)
@@ -838,10 +911,11 @@ def clinic() -> list:
     m.quad([(-0.38, vy, -0.42), (-0.62, vy + 0.16, -0.42), (-0.62, vy - 0.16, -0.42)], GOLD)
     m.ball((0.24, vy + 0.03, -0.39), 0.03, IRON, segments=6)
     # The heart sign on the gable and the "Medical Center" board over the porch.
-    m.cylinder((0.0, 4.98, z_front + 0.02), 0.32, 0.05, "ffffff", axis="south", sides=16)
-    for sx in (-0.1, 0.1):
-        m.ball((sx, 5.03, z_front + 0.08), 0.12, heart, squash=(1.0, 1.0, 0.35), segments=8)
-    m.box((0.0, 4.93, z_front + 0.08), (0.2, 0.2, 0.06), heart, yaw=0.0, roll=45.0)
+    m.cylinder((0, 4.72, 1.99), 0.557, 0.423, "164974", axis="south", sides=22)
+    m.cylinder((0, 4.72, 2.413), 0.5, 0.05, LINEN, axis="south", sides=22)
+    for sx in (-0.155, 0.155):
+        m.ball((sx, 4.82, 2.473), 0.196, heart, squash=(1, 1, 0.35), segments=8)
+    m.box((0, 4.683, 2.478), (0.412, 0.412, 0.065), heart, roll=45)
     # The porch: a deck before the door, steps west, a ramp east, white posts and a blue roof.
     m.span((-1.35, 1.35), (0.0, plinth), (z_front, 2.97), "c9c2b4")
     for k, (xa, ya) in enumerate(((-1.95, 0.27), (-2.5, 0.135))):
@@ -851,7 +925,7 @@ def clinic() -> list:
     m.span((ramp_x0, ramp_x1), (0.0, 0.03), (z_front + 0.05, 2.95), "a8a090")
     m.beam((ramp_x0, plinth + 0.85, 2.92), (ramp_x1, 0.85, 2.92), 0.05, "ffffff")
     for rx in (ramp_x0 + 0.05, ramp_x1 - 0.05):
-        m.span((rx - 0.03, rx + 0.03), (0.0, plinth + 0.85), (2.89, 2.95), "ffffff")
+        m.span((rx - 0.03, rx + 0.03), (0.0, 0.85 + (plinth if rx < 2 else 0)), (2.89, 2.95), "ffffff")
     # Chalk on the ramp: a heart and "Get well!".
     rk = (plinth - 0.02) / (ramp_x1 - ramp_x0)
     for k in range(10):
@@ -864,10 +938,10 @@ def clinic() -> list:
             max_width=1.05)
     for px in (-1.25, 1.25):
         m.span((px - 0.06, px + 0.06), (plinth, 3.0), (2.8, 2.92), "ffffff")
-    tin_slope(m, -1.55, 1.55, (3.06, 3.0), (z_front, 3.25), sky, "6696b3", CREAM_TRIM, 6, across=True)
-    m.box((0.0, 3.85, z_front + 0.05), (2.3, 0.5, 0.06), "ffffff", bevel=0.015)
-    m.box((0.0, 3.85, z_front + 0.02), (2.42, 0.62, 0.04), "2e5e8e")
-    m.words("Medical Center", (0.0, 3.85, z_front + 0.08), 0.26, "2e5e8e", 0.025, max_width=2.1)
+    tin_slope(m, -1.55, 1.55, (3.06, 3.0), (z_front, 3.25), sky, "15456d", CREAM_TRIM, 6, across=True)
+    m.box((0, 3.735, 2.052), (2.96, 0.58, 0.06), "164974")
+    m.box((0, 3.735, 2.02), (3.08, 0.7, 0.045), HONEY)
+    m.words("Medical Center", (0, 3.735, 2.085), 0.38, LINEN, 0.025, max_width=2.74)
     # The first-aid box by the door (white, a red heart on it).
     m.box((-1.0, 1.45, z_front + 0.07), (0.34, 0.28, 0.12), "ffffff", bevel=0.01)
     for sx in (-0.03, 0.03):
