@@ -11,6 +11,7 @@ Run from the repo root, Blender 4.2 or newer (made with 5.3):
 Each tree stands with its origin at the foot of its trunk; place.gd sizes and turns each copy.
 """
 
+import math
 import os
 import random
 import sys
@@ -18,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hollow_kit import *  # noqa: E402,F401,F403
 import hollow_kit as K  # noqa: E402
+import hollow_trim as T  # noqa: E402
 
 BUDGETS = K.budgets("trees")
 
@@ -34,14 +36,34 @@ PINE = [K.hexc("24402E"), K.hexc("2E4E38"), K.hexc("1C3426")]
 
 def crown(p: object, blobs: list, colours: list, seed: int) -> None:
     """Leaf blobs [(x, up, south, radius)], each a colour of `colours`, a little lumpy."""
+    p.smooth = True
     rng = random.Random(seed)
     for i, (x, y, z, r) in enumerate(blobs):
-        p.gball(r, (x, y, z), colours[i % len(colours)], detail=2, wobble=0.18, seed=rng.randrange(1000),
+        p.gball(r, (x, y, z), colours[i % len(colours)], detail=2, wobble=0.13, seed=rng.randrange(1000),
                 squash=0.85)
+        # Broken dabs of colour over the sunny side, cooler shadows towards the trunk.
+        mesh = p.parts[-1][0].data
+        paint = mesh.color_attributes["Color"].data
+        base = colours[i % len(colours)]
+        shadow = K.mix(base, hexc("581D33"), 0.65)
+        highlight = hexc("FFB538") if colours is OAK_LEAVES else hexc("FFDA54")
+        sun = K.mix(base, hexc("FF5121") if colours is MAPLE_LEAVES else highlight, 0.4)
+        for loop in mesh.loops:
+            v = mesh.vertices[loop.vertex_index].co
+            t = (v.z - y) / r
+            patch = math.sin(6 * v.x + 4 * v.y) * math.cos(5 * v.z - 3 * v.y)
+            paint[loop.index].color = (*K.mix(shadow, sun, min(1, max(0, 0.5 + 0.53 * t + 0.23 * patch))), 1)
+        # Small sprays break the outline at the edges of each main leaf mass.
+        if i % 2 == 0:
+            continue
+        a = i * 2.4
+        p.gball(r * 0.39, (x + 0.76 * r * math.sin(a), y + 0.23 * r, z + 0.76 * r * math.cos(a)),
+                K.mix(base, sun, 0.66), detail=1, squash=0.76, wobble=0.12, seed=i)
 
 
 def trunk(p: object, height: float, radius: float, colour: tuple, branches: list = ()) -> None:
     p.gcyl(radius, radius * 0.6, height, (0, 0, 0), colour, sides=6)
+    p.gcyl(radius * 1.58, radius * 0.88, radius * 3.25, (0, 0, 0), colour, sides=6)
     for a, b in branches:
         p.gbeam(a, b, radius * 0.7, colour, sides=4)
 
@@ -53,7 +75,7 @@ def oak(name: str) -> object:
                                ((0, 2.3, 0), (0.1, 3.2, -1.0))])
     crown(p, [(0, 3.9, 0, 1.6), (1.1, 3.6, 0.4, 1.1), (-1.1, 3.7, -0.3, 1.15), (0.3, 3.5, -1.1, 1.0),
               (-0.3, 3.4, 1.1, 1.0), (0.2, 4.9, 0.1, 1.1)], OAK_LEAVES, 61)
-    return p.finish()
+    return T.finish(p)
 
 
 def maple(name: str) -> object:
@@ -62,7 +84,7 @@ def maple(name: str) -> object:
     trunk(p, 3.2, 0.16, BARK, [((0, 2.2, 0), (0.6, 3.2, 0.2)), ((0, 2.5, 0), (-0.5, 3.4, -0.2))])
     crown(p, [(0, 3.6, 0, 1.2), (0.55, 4.3, 0.2, 0.9), (-0.5, 4.4, -0.2, 0.9), (0.1, 5.0, 0, 0.75),
               (0.2, 3.3, 0.6, 0.8), (-0.3, 3.4, -0.6, 0.8)], MAPLE_LEAVES, 11)
-    return p.finish()
+    return T.finish(p)
 
 
 def pear(name: str) -> object:
@@ -70,7 +92,7 @@ def pear(name: str) -> object:
     p = K.KPiece(name)
     trunk(p, 1.6, 0.1, BARK)
     crown(p, [(0, 2.0, 0, 0.8), (0, 2.7, 0, 0.62), (0.35, 1.9, 0.2, 0.55), (-0.35, 2.1, -0.2, 0.55)], PEAR_LEAVES, 21)
-    return p.finish()
+    return T.finish(p)
 
 
 def poplar(name: str) -> object:
@@ -79,7 +101,7 @@ def poplar(name: str) -> object:
     trunk(p, 6.5, 0.2, BARK)
     crown(p, [(0, 5.2, 0, 1.0), (0.3, 6.3, 0.1, 0.95), (-0.25, 7.2, -0.1, 0.85), (0.1, 8.1, 0, 0.7),
               (0.4, 5.6, -0.4, 0.7), (-0.4, 6.0, 0.4, 0.7)], POPLAR_LEAVES, 31)
-    return p.finish()
+    return T.finish(p)
 
 
 def sycamore(name: str) -> object:
@@ -91,7 +113,7 @@ def sycamore(name: str) -> object:
         p.gbox((0.25, 0.3, 0.05), (0.0, y, 0.2), K.hexc("9C9484"), turn_deg=y * 70.0)
     crown(p, [(1.2, 4.8, 0.2, 1.1), (-1.1, 5.0, -0.3, 1.1), (0.2, 5.6, -0.8, 1.0), (0.1, 5.9, 0.4, 1.0),
               (0, 6.5, 0, 0.8)], SYCAMORE_LEAVES, 41)
-    return p.finish()
+    return T.finish(p)
 
 
 def hickory(name: str) -> object:
@@ -100,7 +122,7 @@ def hickory(name: str) -> object:
     trunk(p, 3.4, 0.18, K.hexc("5E554C"), [((0, 2.6, 0), (0.7, 3.5, 0)), ((0, 2.8, 0), (-0.6, 3.6, 0.3))])
     crown(p, [(0, 4.2, 0, 1.4), (0.8, 4.0, 0.3, 1.0), (-0.8, 4.3, -0.2, 1.0), (0.2, 5.2, 0.1, 1.0),
               (-0.2, 3.8, 0.8, 0.8)], HICKORY_LEAVES, 51)
-    return p.finish()
+    return T.finish(p)
 
 
 def pine_dark(name: str) -> object:
@@ -108,8 +130,19 @@ def pine_dark(name: str) -> object:
     p = K.KPiece(name)
     trunk(p, 1.6, 0.16, BARK)
     for i, (y, r, h) in enumerate([(1.0, 1.7, 2.4), (2.4, 1.35, 2.2), (3.7, 1.0, 2.0), (4.9, 0.65, 2.6)]):
-        p.gcyl(r, 0.05, h, (0, y, 0), PINE[i % 3], sides=8)
-    return p.finish()
+        # A notched skirt, warmer needles on the ends of the boughs.
+        points = [(0, y + h, 0), (0, y, 0)]
+        colors = [hexc("477451"), hexc("172941")]
+        faces = []
+        for j in range(12):
+            a = math.tau * j / 12 + i * 0.7
+            reach = r * (1 if j % 2 else 0.74)
+            points.append((reach * math.sin(a), y + (0 if j % 2 else 0.32), reach * math.cos(a)))
+            colors.append(PINE[i % 3] if j % 2 else hexc("1B3442"))
+            k = (j + 1) % 12 + 2
+            faces.extend([(j + 2, k, 0), (k, j + 2, 1)])
+        p.gmesh(points, faces, colors)
+    return T.finish(p)
 
 
 BUILDERS = {

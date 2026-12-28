@@ -19,14 +19,15 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hollow_kit import *  # noqa: E402,F401,F403
 import hollow_kit as K  # noqa: E402
+import hollow_trim as T  # noqa: E402
 
 
 def double_lamp(name):
     """Iron lamp post, 3.4 m, two globe lamps on a scrolled cross arm, a banner arm with a maple pennant."""
     p = K.KPiece(name)
     p.gcyl(0.22, 0.18, 0.35, (0, 0, 0), K.IRON, sides=8)
-    p.gcyl(0.13, 0.13, 0.12, (0, 0.35, 0), K.IRON_LIGHT, sides=8)
-    p.gcyl(0.07, 0.055, 2.75, (0, 0.47, 0), K.IRON, sides=8)
+    p.gcyl(0.17, 0.16, 0.12, (0, 0.35, 0), T.COPPER, sides=8)
+    p.gcyl(0.07, 0.055, 2.94, (0, 0.47, 0), K.IRON, sides=8)
     p.gcyl(0.09, 0.09, 0.08, (0, 1.6, 0), K.IRON_LIGHT, sides=8)
     p.gbox((1.0, 0.06, 0.06), (0, 3.0, 0), K.IRON)
     # the two globes stand within LampPools.LAMP_SIZE (1.3 m) together, so the post gets its pool of light; their
@@ -35,14 +36,19 @@ def double_lamp(name):
         p.gbeam((0.0, 2.75, 0), (s * 0.42, 3.0, 0), 0.04, K.IRON)
         p.gcyl(0.06, 0.08, 0.1, (s * 0.47, 3.0, 0), K.IRON, sides=8)
         p.gball(0.15, (s * 0.47, 3.23, 0), K.AMBER, detail=1, glow="ember")
-        p.gcyl(0.03, 0.09, 0.08, (s * 0.47, 3.36, 0), K.IRON, sides=8)
+        p.gcyl(0.14, 0.035, 0.095, (s * 0.47, 3.35, 0), T.PETROL, sides=8)
         p.halo((s * 0.47, 3.25, 0.1), 0.75, K.LAMP, sides=10)
     p.gball(0.06, (0, 3.42, 0), K.BRASS, detail=1)
     # banner arm and a pennant (maple and cream)
     p.gbox((0.04, 0.04, 0.7), (0, 2.45, 0.35), K.IRON)
     p.gprism([(-0.02, 2.4), (0.02, 2.4), (0.02, 1.7), (-0.02, 1.8)], 0.55, 0.65, K.MAPLE)
     p.gbox((0.05, 0.12, 0.5), (0, 2.25, 0.42), K.CREAM)
-    return p.finish()
+    T.band(p, 0, 0, 2.93, 0.115, 0.14, T.GILT, 8)
+    for side in (-1, 1):
+        T.band(p, side * 0.47, 0, 3.08, 0.105, 0.06, T.GILT, 8)
+        p.gmesh([(side * 0.026, y, z) for y, z in ((1.84, 0.37), (2.01, 0.49), (2.16, 0.37), (2.01, 0.25))],
+                [(0, 1, 2, 3)], [T.GILT] * 4)
+    return T.finish(p)
 
 
 def station_clock(name):
@@ -93,15 +99,18 @@ def market_stall(name, stripe=K.MAPLE):
     p = K.KPiece(name)
     for x in (-1.25, 1.25):
         for z in (-0.65, 0.65):
-            p.gbox((0.08, 2.3, 0.08), (x, 1.15, z), K.WOOD_DARK)
+            height = 2.58 if z < 0 else 2.27
+            p.gbox((0.08, height, 0.08), (x, height / 2, z), K.WOOD_DARK)
     p.gbox((2.5, 0.08, 1.2), (0, 0.85, 0.1), K.WOOD)
     p.gbox((2.5, 0.8, 0.06), (0, 0.42, 0.68), K.WOOD_LIGHT)
     for i in range(6):
         x = -1.15 + i * 0.46
-        p.gbox((0.46, 0.05, 1.7), (x + 0.23, 2.45 - 0.0, 0.05), stripe if i % 2 == 0 else K.CREAM,
-               tilt=K.Matrix.Rotation(math.radians(-14), 4, "X"))
+        p.gbox((0.46, 0.055, 1.7), (x, 2.42, 0.05), stripe if i % 2 == 0 else K.CREAM,
+               tilt=K.Matrix.Rotation(math.radians(14), 4, "X"))
+        p.gmesh([(x + u, y, 0.892) for u, y in ((-0.23, 2.035), (-0.13, 1.96), (0.13, 1.96), (0.23, 2.035))],
+                [(0, 1, 2, 3)], [stripe if i % 2 == 0 else K.CREAM] * 4)
         # scalloped valance
-        p.gbox((0.46, 0.18, 0.03), (x + 0.23, 2.12, 0.88), stripe if i % 2 == 0 else K.CREAM)
+        p.gbox((0.46, 0.2, 0.03), (x, 2.12, 0.88), stripe if i % 2 == 0 else K.CREAM)
     rng = random.Random(7)
     for i in range(3):
         x = -0.85 + i * 0.85
@@ -118,7 +127,11 @@ def market_stall(name, stripe=K.MAPLE):
         p.halo((x, 1.9, 1.06), 0.6, K.FIRE_HOT, sides=8)
     p.gfan((0, 1.3, 0.62), (1.3, 0, 0), (0, 0.25, -0.5), K.LAMP_DEEP, sides=10)
     p.pool(0, 1.5, 1.7, 1.0, K.mix(K.DARK, K.LAMP_DEEP, 0.9))
-    return p.finish()
+    for x in (-0.16, 0.16):
+        p.gbeam((x, 2, 0.75), (x, 2.26, 0.75), 0.025, K.IRON, sides=3)
+    for i in range(8):
+        T.panel(p, (i - 3.5) * 0.31, 0.42, 0.714, 0.302, 0.75, K.WOOD_DARK, K.WOOD_LIGHT)
+    return T.finish(p)
 
 
 def apple_crates(name):
@@ -187,13 +200,19 @@ def planter(name):
     p = K.KPiece(name)
     p.gbox((0.9, 0.12, 0.9), (0, 0.06, 0), K.STONE_DARK, bevel=0.02)
     p.gcyl(0.4, 0.46, 0.45, (0, 0.12, 0), K.STONE, sides=8)
-    p.gcyl(0.48, 0.48, 0.06, (0, 0.55, 0), K.STONE_DARK, sides=8)
+    p.gcyl(0.48, 0.48, 0.06, (0, 0.55, 0), T.PETROL, sides=8)
     for i in range(7):
         a = i * 2 * math.pi / 7
         r = 0.0 if i == 0 else 0.25
         p.gball(0.16, (r * math.cos(a), 0.68, r * math.sin(a)), K.MUM_COLOURS[i % 3], detail=1, squash=0.7, seed=i,
                 wobble=0.1)
-    return p.finish()
+    T.band(p, 0, 0, 0.49, 0.463, 0.07, T.COPPER, 8)
+    for i in range(7):
+        a = i * math.tau / 7
+        x, z = 0.26 * math.cos(a), 0.26 * math.sin(a)
+        p.gmesh([(x, 0.59, z), (x - z * 0.38, 0.68, z + x * 0.38), (x * 1.8, 0.74, z * 1.8),
+                 (x + z * 0.38, 0.68, z - x * 0.38)], [(0, 1, 2, 3)], [K.BOX_GREEN, K.LEAF_GREEN, K.OLIVE, K.LEAF_GREEN])
+    return T.finish(p)
 
 
 def bike_rack(name):
@@ -252,7 +271,17 @@ def curved_bench(name):
         z = radius - math.sqrt(radius ** 2 - x ** 2)
         p.gbox((0.12, 0.42, 0.5), (x, 0.21, z), K.STONE, bevel=0.02)
         p.gbox((0.05, 0.45, 0.05), (x, 0.65, z - 0.24), K.IRON)
-    return p.finish()
+    for i in range(n):
+        a = math.radians(-14 + 28 * (i + 0.5) / n)
+        x, z = radius * math.sin(a), radius * (1 - math.cos(a))
+        right = K.Vector((math.cos(a), 0, math.sin(a)))
+        for j in range(3):
+            p.gpane((x, 0.48, z + (j - 1) * 0.15), right * 0.162, (0, 0, -0.068), K.WOOD, hexc("D29458"))
+        p.gpane((x, 0.72, z - 0.21), right * 0.162, (0, 0.13, 0), K.WOOD_DARK, hexc("AF643A"))
+    for x in (-0.85, 0.85):
+        p.gbeam((x, 0.7, -0.145), (x, 0.7, 0.22), 0.055, T.PETROL, sides=5)
+        p.gbeam((x, 0.7, 0.22), (x, 0.47, 0.22), 0.055, T.COPPER, sides=5)
+    return T.finish(p)
 
 
 def ticket_booth(name):
@@ -427,16 +456,17 @@ def brazier(name):
         a = i * 2 * math.pi / 3
         p.gbeam((0.32 * math.cos(a), 0, 0.32 * math.sin(a)), (0.18 * math.cos(a), 0.8, 0.18 * math.sin(a)), 0.05, K.IRON)
     p.gcyl(0.2, 0.38, 0.28, (0, 0.75, 0), K.IRON, sides=10)
-    p.gcyl(0.39, 0.39, 0.04, (0, 1.02, 0), K.IRON_LIGHT, sides=10)
-    p.gcyl(0.33, 0.33, 0.04, (0, 0.98, 0), K.EMBER, sides=10, glow="ember")
-    p.gcyl(0.16, 0.02, 0.34, (-0.03, 1.0, 0), K.EMBER, sides=6, glow="ember")
-    p.gcyl(0.1, 0.01, 0.26, (0.12, 1.0, 0.06), K.EMBER, sides=5, glow="ember")
+    p.gcyl(0.39, 0.39, 0.04, (0, 1.02, 0), T.COPPER, sides=10)
+    p.gcyl(0.33, 0.33, 0.04, (0, 1.025, 0), K.FIRE, sides=10, glow="ember")
+    p.gcyl(0.196, 0.02, 0.46, (-0.055, 1.03, 0), K.EMBER, sides=6, glow="ember")
+    p.gcyl(0.122, 0.01, 0.33, (0.12, 1.03, 0.06), K.GOLD, sides=5, glow="ember")
     # the fire round them at night: three tongues and a wide halo in deep ember
     for (x, h, w) in ((-0.1, 0.62, 0.2), (0.12, 0.5, 0.17), (0.0, 0.85, 0.15)):
         p.gfan((x, 1.0 + h * 0.5, 0.1), (w, 0, 0), (x * 0.4, h * 0.6, -h * 0.5), K.FIRE, sides=8, core=0.5, mid=0.7)
     p.halo((0, 1.25, 0.15), 1.25, K.FIRE_DEEP)
     p.pool(0, 0.1, 1.7, 1.5, K.mix(K.DARK, K.FIRE, 0.45))
-    return p.finish()
+    p.gcyl(0.085, 0.0, 0.22, (-0.07, 1.055, 0.16), K.GOLD, sides=5, glow="ember")
+    return T.finish(p)
 
 
 def anvil_stump(name):
@@ -583,7 +613,10 @@ def stone_urn(name):
     for i in range(5):
         a = i * 2 * math.pi / 5
         p.gball(0.07, (0.18 * math.cos(a), 1.02, 0.18 * math.sin(a)), K.MAPLE if i % 2 else hexc("F2E6F0"), detail=0)
-    return p.finish()
+    T.band(p, 0, 0, 0.35, 0.15, 0.07, T.COPPER, 10)
+    T.band(p, 0, 0, 0.81, 0.336, 0.05, T.PETROL, 10)
+    T.lozenge(p, 0, 0.17, 0.253, 0.11, 0.12, T.GILT)
+    return T.finish(p)
 
 
 def parterre(name):
@@ -650,15 +683,20 @@ def trail_arch(name):
         p.gcyl(0.16, 0.14, 3.3, (x, 0.4, 0), K.WOOD_DARK, sides=8)
         p.gbeam((x, 2.4, 0), (x * 0.75, 3.15, 0), 0.1, K.WOOD_DARK)
     p.gbox((4.7, 0.2, 0.22), (0, 3.25, 0), K.WOOD_DARK, bevel=0.03)
-    p.gbox((2.8, 0.55, 0.08), (0, 2.85, 0.08), K.WOOD_LIGHT, bevel=0.02)
-    p.gtext("Ash Trail", 0.3, (0, 2.85, 0.123), K.SOOT)
+    p.gbox((2.8, 0.55, 0.08), (0, 2.85, 0.08), T.PETROL, bevel=0.02)
+    p.gtext("Ash Trail", 0.36, (0, 2.85, 0.123), K.CREAM)
     p.gbox((2.9, 0.06, 0.1), (0, 3.14, 0.09), K.WOOD_DARK)
     for x in (-1.3, 1.3):
         p.gbeam((x, 3.15, 0.08), (x, 3.1, 0.08), 0.02, K.IRON, sides=3)
     # oak leaves on the beam ends
     for x in (-2.3, 2.3):
         p.gball(0.3, (x, 3.4, 0), K.OAK, detail=1, squash=0.7, wobble=0.2, seed=int(x * 10))
-    return p.finish()
+    for side in (-1, 1):
+        for y in (0.42, 3.03):
+            T.band(p, side * 2.05, 0, y, 0.18, 0.14, T.COPPER, 8)
+        T.lozenge(p, 1.12 * side, 2.84, 0.126, 0.12, 0.18, T.GILT)
+    p.gbox((2.84, 0.055, 0.115), (0, 2.58, 0.08), T.GILT)
+    return T.finish(p)
 
 
 def dock(name):
@@ -684,27 +722,33 @@ def cattails(name):
         r = rng.uniform(0.05, 0.3)
         x, z = r * math.cos(a), r * math.sin(a)
         p.blade(tuple(K.g(x, -0.05, z)), (0.2 * math.cos(a), -0.2 * math.sin(a)), rng.uniform(0.7, 1.0), 0.06,
-                hexc("4E5A28"), hexc("B0A050"))
+                hexc("244B39"), hexc("DBB449"))
     for i in range(3):
         a = i * 2.1
         x, z = 0.12 * math.cos(a), 0.12 * math.sin(a)
         tall = 1.0 + 0.1 * i
         p.gcyl(0.01, 0.01, tall, (x, -0.05, z), hexc("4E5A28"), sides=3)
-        p.gcyl(0.035, 0.035, 0.18, (x, tall - 0.3, z), hexc("5A3420"), sides=5)
-    return p.finish()
+        p.gcyl(0.047, 0.04, 0.24, (x, tall - 0.3, z), hexc("8E4220"), sides=5)
+        p.gcyl(0.025, 0.0, 0.09, (x, tall - 0.075, z), K.GOLD, sides=3)
+    return T.finish(p)
 
 
 def asters(name):
     p = K.KPiece(name)
     rng = random.Random(13)
-    cols = [hexc("8E7AC8"), hexc("B9A6E0"), hexc("F2E6C8")]
+    cols = [hexc("6F4AB7"), hexc("A961C6"), hexc("FFECC1")]
     for i in range(5):
         a = i * 2 * math.pi / 5 + rng.uniform(-0.3, 0.3)
         r = rng.uniform(0.05, 0.3)
         x, z = r * math.cos(a), r * math.sin(a)
         tall = rng.uniform(0.25, 0.4)
         p.blade(tuple(K.g(x, 0, z)), (0.0, 0.0), tall, 0.03, K.LEAF_GREEN, K.LEAF_GREEN)
-        p.gcyl(0.08, 0.0, 0.05, (x, tall, z), cols[i % 3], sides=5)
+        points = [(x, tall, z)]
+        for j in range(12):
+            b = j * math.pi / 6
+            reach = 0.103 if j % 2 else 0.047
+            points.append((x + reach * math.sin(b), tall + reach * 0.32, z + reach * math.cos(b)))
+        p.gmesh(points, [(0, 1 + j, 1 + (j + 1) % 12) for j in range(12)], [T.GILT] + [cols[i % 3]] * 12)
     return p.finish()
 
 
@@ -716,7 +760,15 @@ def leaf_litter(name):
     for i in range(10):
         x, z = rng.uniform(-0.5, 0.5), rng.uniform(-0.4, 0.4)
         s = rng.uniform(0.09, 0.14)
-        p.gbox((s, 0.006, s * 0.7), (x, 0.012 + i * 0.0015, z), cols[i % 4], turn_deg=rng.uniform(0, 180))
+        a = rng.uniform(0, math.tau)
+        outline = [(0, -1), (-0.28, -0.4), (-0.87, -0.52), (-0.64, 0), (-0.95, 0.28),
+                   (-0.16, 0.53), (0, 0.95), (0.16, 0.53), (0.95, 0.28), (0.64, 0), (0.87, -0.52), (0.28, -0.4)]
+        y = 0.011 + i * 0.002
+        pts = [(x + s * (u * math.cos(a) - v * math.sin(a)), y, z + s * (v * math.cos(a) + u * math.sin(a)))
+               for u, v in outline]
+        col = cols[i % 4]
+        p.gmesh([(x, y + 0.001, z)] + pts, [(0, j + 1, (j + 1) % 12 + 1) for j in range(12)],
+                [K.mix(col, K.GOLD, 0.6)] + [col] * 6 + [T.shade(col, 0.78)] * 6)
     return p.finish()
 
 
@@ -736,7 +788,10 @@ def fence_rail(name):
         p.gbox((0.12, 1.1, 0.12), (x, 0.55, 0), K.WOOD_DARK)
     for y in (0.45, 0.85):
         p.gbox((2.1, 0.09, 0.07), (0, y, 0), K.WOOD, tilt=K.Matrix.Rotation(0.02, 4, "Y"))
-    return p.finish()
+    for x in (-1, 1):
+        T.panel(p, x, 0.99, 0.062, 0.12, 0.09, T.COPPER, T.GILT)
+        T.panel(p, x, 0.84, 0.063, 0.05, 0.05, T.INK)
+    return T.finish(p)
 
 
 # ---------------------------------------------------------------- Ash Trail
@@ -823,8 +878,13 @@ def fern(name):
         a = i * 2 * math.pi / 8 + rng.uniform(-0.2, 0.2)
         x, z = 0.05 * math.cos(a), 0.05 * math.sin(a)
         p.blade(tuple(K.g(x, 0.02, z)), (0.4 * math.cos(a), -0.4 * math.sin(a)), rng.uniform(0.35, 0.5), 0.12,
-                hexc("4E6230"), hexc("8A8A3A") if i % 3 else hexc("B07A2E"))
-    return p.finish()
+                hexc("1C523B"), hexc("A0BE38") if i % 3 else hexc("DF9622"))
+        for sign in (-1, 1):
+            tip = (0.29 * math.cos(a) - sign * 0.13 * math.sin(a), 0.25,
+                   0.29 * math.sin(a) + sign * 0.13 * math.cos(a))
+            p.gmesh([(0, 0.035, 0), tip, (x * 4, 0.22, z * 4)], [(0, 1, 2) if sign == 1 else (0, 2, 1)],
+                    [K.BOX_GREEN, K.OLIVE, K.LEAF_GREEN])
+    return T.finish(p)
 
 
 def mushroom_log(name):
@@ -918,7 +978,10 @@ def camp_lantern(name):
     p.gcyl(0.08, 0.0, 0.06, (0.25, 1.14, 0), K.IRON, sides=4)
     p.gcyl(0.07, 0.07, 0.02, (0.25, 0.97, 0), K.IRON, sides=6)
     p.halo((0.25, 1.06, 0.08), 0.65, K.LAMP, sides=10)
-    return p.finish()
+    p.gbeam((0.25, 1.18, 0), (0.25, 1.28, 0), 0.022, T.COPPER, sides=4)
+    T.band(p, 0, 0, 1.18, 0.049, 0.07, T.COPPER, 5)
+    p.gbox((0.17, 0.025, 0.17), (0.25, 1.14, 0), T.PETROL)
+    return T.finish(p)
 
 
 BUILDERS = {

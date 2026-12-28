@@ -29,13 +29,14 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hollow_kit as K  # noqa: E402
+import hollow_trim as T  # noqa: E402
 from hollow_kit import hexc  # noqa: E402
 
-ROOF_SLATE = hexc("4E4248")
-SHINGLE = hexc("6A4A3A")
+ROOF_SLATE = hexc("303952")
+SHINGLE = hexc("482537")
 CLAPBOARD = hexc("EEE8DA")
 WHITE_BRICK = hexc("ECE6DA")
-SHUTTER_BLACK = hexc("2A2C30")
+SHUTTER_BLACK = hexc("244861")
 
 BUDGETS = K.budgets("buildings")
 HEIGHTS = {"shop": 6.3, "gym": 7.5, "home": 7.0, "medical": 6.7}
@@ -87,7 +88,7 @@ def pane(p, centre, across, up, light=(K.LAMP, K.LAMP_DEEP), glow=True):
     """A window's glass: the sky in it by day; at night the lamplight inside, strongest low down (a "Beam" a
     hair before it: K.LAMP is warm, a "Glow" pane this big would be a white block)."""
     out = K.Vector(across).cross(K.Vector(up)).normalized()
-    p.gpane(centre, across, up, K.PANE_LOW, K.PANE_TOP)
+    p.gpane(centre, across, up, T.INK, T.GLASS)
     if glow:  # two layers: one "Beam" alone is dimmer than a lit window
         for k in (1, 2):
             p.gpane(tuple(K.Vector(centre) + out * 0.003 * k), across, up, light[0], light[1], glow="Beam")
@@ -142,7 +143,16 @@ def door_leaf(name, width, height, color, knob=K.BRASS, panels=None, rivets=Fals
                 d.gbox((0.04, 0.04, 0.02), (x, 0.25 + i * (height - 0.5) / 4, t + 0.01), K.IRON_LIGHT)
         d.gbox((width - 0.1, 0.06, 0.02), (width / 2, height * 0.5, t + 0.01), K.IRON_LIGHT)
     d.gball(0.04, (width - 0.12, height * 0.48, t + 0.04), knob, detail=0)
-    return d.finish()
+    T.panel(d, width / 2, 0.11, t + 0.004, width - 0.1, 0.065, T.COPPER, T.GILT)
+    if rivets:
+        # A split brass flame in the steel door.
+        for sign in (-1, 1):
+            x = width / 2 + sign * 0.14
+            T.lozenge(d, x, 1.25, t + 0.027, 0.13, 0.34, T.COPPER)
+        T.lozenge(d, width / 2, 1.48, t + 0.029, 0.12, 0.42, T.GILT)
+    else:
+        T.lozenge(d, width / 2, 0.52, t + 0.018, 0.1, 0.14, K.BRASS)
+    return T.finish(d)
 
 
 # ---------------------------------------------------------------- the Forge Town Shop
@@ -166,9 +176,19 @@ def shop(info):
     for x in (-hx + 0.1, hx - 0.1):
         p.gbox((0.2, top - y0, wall - hall_back), (x, (top + y0) / 2, (wall + hall_back) / 2), K.BRICK)
     front_with_door(p, -hx, hx - 0.5, wall, door_x, door_w, door_top, y0, top, K.BRICK)
+    T.masonry(p, (-hx, 2.67, wall + 0.006), (5.7, 0, 0), 1.8, K.BRICK, 10, 15)
+    for sign in (-1, 1):
+        T.masonry(p, (sign * (hx + 0.005), y0, wall if sign == 1 else back),
+                  (0, 0, -sign * (wall - back)), top - y0, K.BRICK, 19, 9)
+        p.gbox((0.12, 0.18, wall - back), (sign * hx, 2.6, (wall + back) / 2), K.BRICK_DARK)
+        p.gbox((0.15, 0.19, wall - back), (sign * hx, top, (wall + back) / 2), K.STONE)
+    for x in (-2.2, -0.75, 0.75):
+        p.gbox((1.06, 0.095, 0.18), (x, 4.16, wall + 0.07), K.STONE)
+        T.panel(p, x, 4.16, wall + 0.165, 0.16, 0.12, T.COPPER, T.GILT)
     # brick string courses and a stone cornice
     for y in (0.9, 2.6):
-        p.gbox((2 * hx + 0.04, 0.1, 0.04), (0, y, wall + 0.02), K.BRICK_DARK)
+        for left, right in ((-hx, door_x - 0.65), (door_x + 0.65, hx)):
+            p.gbox((right - left, 0.1, 0.04), ((left + right) / 2, y, wall + 0.02), K.BRICK_DARK)
     p.gbox((2 * hx + 0.1, 0.18, 0.3), (0, top - 0.05, wall - 0.05), K.STONE)
     # the stepped false front over the street
     steps = [(-hx, top), (-hx, 5.1), (-1.9, 5.1), (-1.9, 5.6), (-0.9, 5.6), (-0.9, 6.05), (0.9, 6.05),
@@ -178,20 +198,29 @@ def shop(info):
     for x0, x1, y in ((-hx, -1.9, 5.1), (-1.9, -0.9, 5.6), (0.9, 1.9, 5.6), (1.9, hx - 0.5, 5.1)):
         p.gbox((x1 - x0 + 0.06, 0.1, 0.32), ((x0 + x1) / 2, y + 0.05, wall - 0.1), K.STONE)
     # rooftop board "SHOP" on the false front
-    p.gbox((1.7, 0.5, 0.06), (0, 5.55, wall + 0.05), K.CREAM)
-    p.gtext("SHOP", 0.3, (0, 5.55, wall + 0.083), K.MAPLE)
+    p.gbox((1.8, 0.52, 0.06), (0, 5.55, wall + 0.05), T.PETROL)
+    p.gtext("SHOP", 0.39, (0, 5.55, wall + 0.083), K.CREAM)
     p.gbox((1.8, 0.06, 0.07), (0, 5.82, wall + 0.05), K.GOLD)
     p.gbox((1.8, 0.06, 0.07), (0, 5.28, wall + 0.05), K.GOLD)
     # flat roof behind it, a chimney at the back
     p.gbox((2 * hx, 0.12, wall - back), (0, top + 0.06, (wall + back) / 2), ROOF_SLATE)
     p.gbox((0.6, 1.3, 0.6), (-2.0, top + 0.65, back + 0.6), K.BRICK_DARK)
     p.gbox((0.7, 0.1, 0.7), (-2.0, top + 1.3, back + 0.6), K.SOOT)
+    # Copper flashings and a bank of glazed roof lights behind the stepped parapet.
+    for i in range(9):
+        p.gbox((0.045, 0.045, wall - back), (-2.8 + 0.7 * i, top + 0.135, (wall + back) / 2), T.INK)
+    p.gbox((2.95, 0.16, 1.32), (0, 4.85, -0.65), T.COPPER)
+    for i in range(4):
+        p.gpane((-1.05 + 0.7 * i, 4.94, -0.65), (0.307, 0, 0), (0, 0, -0.57), T.PETROL, hexc("88C9D5"))
+    p.gbox((0.43, 0.02, 0.43), (-2, 5.96, back + 0.6), T.INK)
+    for s in (-1, 1):
+        T.lozenge(p, 1.41 * s, 5.34, wall + 0.01, 0.17, 0.2, T.GILT)
     # the rounded corner turret (east), up past the false front's shoulder
     tx, tz, tr = hx - 0.55, wall - 0.55, 0.5
     p.gcyl(tr, tr, 5.0 - y0, (tx, y0, tz), K.BRICK, sides=12)
     p.gcyl(tr + 0.05, tr + 0.05, 0.12, (tx, 2.6, tz), K.STONE, sides=12)
     p.gcyl(tr + 0.08, tr + 0.08, 0.15, (tx, 5.0, tz), K.STONE, sides=12)
-    p.gcyl(tr + 0.08, 0.0, 1.0, (tx, 5.15, tz), K.COPPER, sides=12)
+    p.gcyl(tr + 0.08, 0.0, 1.0, (tx, 5.15, tz), T.JADE, sides=12)
     p.gball(0.07, (tx, 6.17, tz), K.GOLD, detail=0)
     for (a, y) in ((-30, 1.5), (-30, 3.5), (20, 3.5)):
         r = math.radians(a)
@@ -221,9 +250,15 @@ def shop(info):
     n = 10
     for i in range(n):
         x = ax0 + (ax1 - ax0) * (i + 0.5) / n
-        p.gbox(((ax1 - ax0) / n + 0.005, 0.04, 0.5), (x, 2.55, wall + 0.25), K.MAPLE if i % 2 == 0 else K.CREAM,
-               tilt=K.Matrix.Rotation(math.radians(-22), 4, "X"))
-        p.gbox(((ax1 - ax0) / n + 0.005, 0.16, 0.03), (x, 2.38, wall + 0.5), K.MAPLE if i % 2 == 0 else K.CREAM)
+        p.gbox(((ax1 - ax0) / n + 0.005, 0.055, 0.55), (x, 2.55, wall + 0.25), K.MAPLE if i % 2 == 0 else K.CREAM,
+               tilt=K.Matrix.Rotation(math.radians(22), 4, "X"))
+        p.gbox(((ax1 - ax0) / n + 0.005, 0.15, 0.03), (x, 2.385, wall + 0.5), K.MAPLE if i % 2 == 0 else K.CREAM)
+        col = T.WINE if i % 2 == 0 else K.STONE
+        p.gprism([(x - 0.26, 2.32), (x - 0.17, 2.23), (x, 2.19), (x + 0.17, 2.23),
+                  (x + 0.26, 2.32)], 0.03, wall + 0.514, col)
+    p.gbox((ax1 - ax0, 0.045, 0.05), ((ax0 + ax1) / 2, 2.44, wall + 0.5), T.GILT)
+    for i in range(7):
+        T.panel(p, wx0 + 0.2 + i * (ww - 0.4) / 6, 1.95, wall + 0.185, 0.04, 0.04, K.GOLD)
     # the door: frame, brass bell bracket, step
     door_frame(p, door_x, door_w, door_top, wall, y0, K.CREAM)
     p.gbox((0.04, 0.04, 0.35), (door_x + 0.2, door_top + 0.25, wall + 0.17), K.BRASS)
@@ -242,7 +277,7 @@ def shop(info):
     side_window(p, hx, 3.5, -0.8, 0.7, 1.0, 1)
     side_window(p, hx, 1.6, -0.8, 0.7, 1.0, 1)
     p.gbox((0.08, top, 0.08), (-hx + 0.08, top / 2, wall + 0.06), K.IRON)
-    body = p.finish()
+    body = T.finish(p)
     leaf = door_leaf("Door", door_w, door_top - y0, K.MAPLE, panels=[(door_w / 2, 0.45, door_w * 0.6, 0.5)],
                      glass=True)
     return body, leaf, (door_x - door_w / 2, y0, wall - 0.08 - 0.06)
@@ -277,6 +312,20 @@ def gym(info):
     front_with_door(p, -hx, hx, wall, door_x, door_w, door_top, y0, low, K.SOOT)
     p.gbox((2 * hx, top - low, 0.2), (0, (top + low) / 2, wall - 0.1), K.BRICK)
     p.gbox((2 * hx + 0.06, 0.14, 0.06), (0, low, wall + 0.03), K.STONE)
+    T.masonry(p, (-hx, low, wall + 0.005), (2 * hx, 0, 0), 2.5, K.BRICK, 12, 18)
+    for sign in (-1, 1):
+        for bottom, colour, end in ((y0, K.SOOT, wall), (low, K.BRICK, wall - 0.1)):
+            T.masonry(p, (sign * (hx + 0.005), bottom, end if sign == 1 else back),
+                      (0, 0, -sign * (end - back)), 2.4, colour, 10, 15, 0.26)
+        p.gbox((0.1, 0.16, 7.3), (sign * hx, low, -0.15), K.STONE_DARK)
+        for x in (2.2 * sign, (hx - 0.15) * sign):
+            for y in (0.42, 2.57, 4.82):
+                p.gbox((0.49, 0.18, 0.23), (x, y, wall + 0.09), T.COPPER if y == 2.57 else K.STONE)
+        x = 1.51 * sign
+        for dx in (-0.63, 0.63):
+            T.panel(p, x + dx, 1.35, wall + 0.145, 0.07, 2.28, T.COPPER, T.GILT)
+        for y in (0.7, 1.3, 1.9):
+            T.lozenge(p, x, y, wall + 0.144, 0.27, 0.18, T.COPPER)
     # brick pilasters and the side walls' arched windows
     for x in (-hx + 0.15, -2.2, 2.2, hx - 0.15):
         p.gbox((0.35, top - y0, 0.14), (x, (top + y0) / 2, wall + 0.07), K.BRICK_DARK)
@@ -296,7 +345,11 @@ def gym(info):
             side_window(p, sgn * hx, 3.7, z, 1.0, 1.3, sgn, frame=K.STONE, light=FORGE_LIGHT)
     # the round furnace window over the door, ember (raised over the name board on the lintel)
     p.gcyl(0.75, 0.75, 0.08, (door_x, FURNACE_Y, wall), K.IRON, sides=16, axis="south")
-    p.gcyl(0.62, 0.62, 0.1, (door_x, FURNACE_Y, wall + 0.005), hexc("5A2A1C"), sides=16, axis="south")
+    p.gcyl(0.62, 0.62, 0.1, (door_x, FURNACE_Y, wall + 0.005), hexc("D44617"), sides=16, axis="south")
+    for i in range(12):
+        a = math.tau * i / 12
+        T.lozenge(p, 0.685 * math.sin(a), FURNACE_Y + 0.685 * math.cos(a), wall + 0.088, 0.041, 0.048, T.GILT)
+    p.gfan((0, FURNACE_Y, wall + 0.106), (0.61, 0, 0), (0, 0.61, 0), T.GILT, glow=False, core=0.38, mid=0.7)
     # the furnace roaring behind it: a fire's light over the whole round, hottest low in the middle
     p.gfan((door_x, FURNACE_Y, wall + 0.108), (0.62, 0, 0), (0, 0.62, 0), K.FIRE, sides=16, core=0.97, mid=0.75)
     p.gfan((door_x, FURNACE_Y - 0.2, wall + 0.112), (0.42, 0, 0), (0, 0.38, 0), K.FIRE_HOT, sides=10)
@@ -331,6 +384,12 @@ def gym(info):
         zn = zs - tooth
         p.gbox((2 * hx + 0.1, 0.1, L), (0, top + rise / 2, (zs + zn) / 2), ROOF_SLATE,
                tilt=K.Matrix.Rotation(ang, 4, "X"))
+        # Raised copper standing seams between banks of skylights.
+        for i in range(5):
+            x = (i - 2) * hx / 2
+            p.gbox((0.075, 0.06, L), (x, top + rise / 2 + 0.085, (zs + zn) / 2),
+                   T.COPPER, tilt=K.Matrix.Rotation(ang, 4, "X"))
+        p.gbox((2 * hx, 0.12, 0.14), (0, top, zs), T.COPPER)
         for i in range(4):
             x = -hx + (i + 0.5) * (2 * hx) / 4
             # each skylight: an iron curb, six small panes between bars, the hall's firelight in them (the
@@ -369,6 +428,9 @@ def gym(info):
         p.gcyl(0.62 - 0.02 * (y - 6), 0.62 - 0.02 * (y - 6), 0.18, (cx, y, cz), K.IRON, sides=12)
     p.gcyl(0.52, 0.52, 0.2, (cx, 10.9, cz), K.SOOT, sides=12)
     p.gcyl(0.38, 0.38, 0.04, (cx, 11.1, cz), K.EMBER, sides=12, glow="ember")
+    for y in (7.42, 9.52, 10.78):
+        T.band(p, cx, cz, y, 0.62 - 0.03 * (y - 6), 0.095, T.GILT)
+    T.band(p, cx, cz, 9.83, 0.498, 0.37, K.STONE)
     # firelight on the chimney's throat and down its shoulders
     p.gfan((cx, 10.3, cz + 0.6), (0.8, 0, 0), (0, 0.85, 0), K.FIRE, sides=12)
     # the anvil sign on chains from an iron arm (east of the door), "Bram" on its face
@@ -388,7 +450,7 @@ def gym(info):
     p.gtext("Forge Gym", 0.26, (door_x, BOARD_Y, wall + 0.173), K.GOLD, glow=True)
     p.gbox((2.5, 0.05, 0.07), (door_x, BOARD_Y + 0.22, wall + 0.14), K.GOLD)
     p.gbox((2.5, 0.05, 0.07), (door_x, BOARD_Y - 0.22, wall + 0.14), K.GOLD)
-    body = p.finish()
+    body = T.finish(p)
     leaf = door_leaf("Door", door_w, door_top - y0, K.IRON, knob=K.BRASS, rivets=True)
     return body, leaf, (door_x - door_w / 2, y0, wall - 0.08 - 0.06)
 
@@ -424,12 +486,15 @@ def inn(info):
     # gable roof, ridge along x, shingles
     ridge = 6.65
     p.groof(-hx - 0.3, hx + 0.3, wall + 0.35, back - 0.2, eave - 0.05, ridge, SHINGLE)
-    p.groof_rows(-hx - 0.3, hx + 0.3, wall + 0.35, back - 0.2, eave - 0.05, ridge, hexc("7E5A48"), K.SOOT, rows=6)
-    for k in range(5):
-        y = eave + 0.15 + k * 0.25
-        zf = wall + 0.35 - (y - eave) / (ridge - eave) * (wall + 0.35 - (wall + back) / 2)
-        p.gbox((2 * hx + 0.6, 0.03, 0.05), (0, y + 0.02, zf + 0.01), hexc("5A3E30"),
-               tilt=K.Matrix.Rotation(math.radians(-50), 4, "X"))
+    T.shingles(p, hx + 0.3, wall + 0.35, back - 0.2, eave - 0.05, ridge, hexc("914333"), 11, 6)
+    for s in (-1, 1):
+        for z in (0.43, -1.36):
+            for y in (1.4, 3.52):
+                side_window(p, s * hx, y, z, 0.6, 1.05, s)
+        for y in (2.6, 5.28):
+            p.gbox((0.12, 0.16, wall - back), (s * hx, y, (wall + back) / 2), T.PETROL)
+        T.masonry(p, (s * (hx + 0.375), 0.12, -0.14 if s == 1 else -0.84),
+                  (0, 0, -s * 0.7), 6.55, K.BRICK, 26, 2, 0.6)
     # gable ends (clapboard triangles) under the roof
     for sgn in (-1, 1):
         bm = K.bmesh.new()
@@ -442,7 +507,7 @@ def inn(info):
     for sgn in (-1, 1):
         x = sgn * (hx + 0.12)
         p.gbox((0.5, 7.0 - 0.2, 0.7), (x, (7.0 - 0.2) / 2, (wall + back) / 2), K.BRICK)
-        p.gbox((0.6, 0.12, 0.8), (x, 6.86, (wall + back) / 2), K.SOOT)
+        p.gbox((0.6, 0.12, 0.8), (x, 6.86, (wall + back) / 2), T.INK)
     # windows with teal shutters: ground (stone), first and second floors
     def shuttered(x, y, w, h):
         window(p, x, y, w, h, wall, frame=K.CREAM)
@@ -462,7 +527,7 @@ def inn(info):
     for x in post_xs:
         p.gcyl(0.08, 0.08, 4.9 - y0, (x, y0, pz1 - 0.12), CLAPBOARD, sides=8)
         for y in (0.5, 1.3, 3.1):
-            p.gcyl(0.11, 0.11, 0.12, (x, y, pz1 - 0.12), CLAPBOARD, sides=8)
+            p.gcyl(0.11, 0.11, 0.12, (x, y, pz1 - 0.12), T.COPPER, sides=8)
     # ground-floor railings, open at the doorway strip
     gap0, gap1 = door_x - door_w / 2 - 0.1, door_x + door_w / 2 + 0.1
     for (x0, x1) in ((-hx, gap0), (gap1, hx)):
@@ -478,7 +543,18 @@ def inn(info):
         p.gbox((0.04, 0.9, 0.04), (-hx + 0.12 + k * 0.25, ground + 0.5, pz1 - 0.12), CLAPBOARD)
     # porch roof
     p.gbox((2 * hx + 0.5, 0.1, pz1 - pz0), (0, 4.95, (pz0 + pz1) / 2 - 0.02), SHINGLE,
-           tilt=K.Matrix.Rotation(math.radians(-12), 4, "X"))
+           tilt=K.Matrix.Rotation(math.radians(12), 4, "X"))
+    for i in range(13):
+        x = (i - 6) * 0.424
+        p.gbox((0.39, 0.025, 1.16), (x, 5.017, 1.57), T.PETROL if i % 3 else hexc("246975"),
+               tilt=K.Matrix.Rotation(math.radians(12), 4, "X"))
+    for y in (2.6, 4.82):
+        p.gbox((5.52, 0.105, 0.09), (0, y, pz1), T.PETROL)
+        p.gbox((5.52, 0.035, 0.095), (0, y + 0.06, pz1), T.GILT)
+    for x in post_xs:
+        for s in (-1, 1):
+            if abs(x + s * 0.39) < hx:
+                p.gbeam((x, 4.43, 2.06), (x + s * 0.39, 4.79, 2.06), 0.08, T.PETROL, sides=4)
     # the door: frame, fanlight, lanterns either side, welcome mat, boot scraper
     door_frame(p, door_x, door_w, door_top, wall, y0, K.CREAM)
     half_disc(p, door_x, door_top + 0.14, door_w / 2 + 0.06, wall + 0.07, 0.06, K.CREAM)
@@ -498,9 +574,9 @@ def inn(info):
     for dx in (-0.12, 0.12):
         p.gcyl(0.06, 0.06, 0.02, (sx - 0.4 + dx, 1.88, pz1 - 0.02), K.SOOT, sides=6, axis="south")
     # the inn's name board on the balcony fascia
-    p.gbox((1.6, 0.3, 0.05), (-1.2, ground - 0.2, pz1 + 0.02), K.TEAL)
-    p.gtext("Stage Inn", 0.18, (-1.2, ground - 0.2, pz1 + 0.048), K.CREAM)
-    body = p.finish()
+    p.gbox((2.22, 0.39, 0.05), (-1.2, ground - 0.12, pz1 + 0.02), T.PETROL)
+    p.gtext("Stage Inn", 0.29, (-1.2, ground - 0.12, pz1 + 0.048), K.CREAM)
+    body = T.finish(p)
     leaf = door_leaf("Door", door_w, door_top - y0, K.TEAL, panels=[(door_w / 2, 0.5, door_w * 0.6, 0.6),
                                                                     (door_w / 2, 1.4, door_w * 0.6, 0.6)])
     return body, leaf, (door_x - door_w / 2, y0, wall - 0.08 - 0.06)
@@ -554,11 +630,11 @@ def medical(info):
     p.gbox((2 * hx + 0.1, 0.4, wall - body_front + 0.04), (0, 4.36, (wall + body_front) / 2 + 0.0), K.CREAM)
     p.gprism([(-hx - 0.05, 4.56), (hx + 0.05, 4.56), (0, 5.55)], wall - body_front + 0.02, wall + 0.02, K.CREAM)
     # the tympanum is set back 6 cm inside the pediment's frame, the round sign in it
-    p.gprism([(-hx + 0.3, 4.62), (hx - 0.3, 4.62), (0, 5.4)], 0.02, wall + 0.025, K.WHITE)
+    p.gprism([(-hx + 0.3, 4.62), (hx - 0.3, 4.62), (0, 5.4)], 0.02, wall + 0.025, T.PETROL)
     p.gcyl(0.36, 0.36, 0.01, (0, 5.0, wall + 0.026), K.GOLD, sides=12, axis="south")
-    p.gcyl(0.32, 0.32, 0.01, (0, 5.0, wall + 0.03), K.CREAM, sides=12, axis="south")
+    p.gcyl(0.32, 0.32, 0.01, (0, 5.0, wall + 0.028), K.CREAM, sides=12, axis="south")
     for s in (-1, 1):
-        half_disc(p, s * 0.085, 5.04, 0.095, wall + 0.04, 0.005, K.MAPLE, n=6)
+        half_disc(p, s * 0.085, 5.04, 0.095, wall + 0.041, 0.005, K.MAPLE, n=6)
     p.gprism([(-0.18, 5.04), (0.18, 5.04), (0, 4.8)], 0.005, wall + 0.04, K.MAPLE)
     p.gprism([(0.02, 5.1), (0.12, 5.26), (0.22, 5.3), (0.14, 5.14)], 0.005, wall + 0.042, K.LEAF_GREEN)
     # windows with black shutters on the main front (either side of the portico)
@@ -579,6 +655,21 @@ def medical(info):
     p.gcyl(0.55, 0.0, 0.35, (0, 6.12, (body_front + back) / 2), ROOF_SLATE, sides=4)
     p.gcyl(0.015, 0.015, 0.2, (0, 6.45, (body_front + back) / 2), K.GOLD, sides=4)
     p.gprism([(-0.12, 6.56), (0.0, 6.62), (0.16, 6.56), (0.0, 6.5)], 0.01, (body_front + back) / 2, K.GOLD)
+    T.shingles(p, hx + 0.18, body_front + 0.25, back - 0.2, eave + 0.13, 5.85, T.SLATE, 10, 5, hip=1.8)
+    for s in (-1, 1):
+        p.gbeam((s * 2.52, 4.56, wall - 0.055), (0, 5.56, wall - 0.055), 0.16, T.JADE, sides=4)
+        for x in (s * (hx - 0.3), s * (vx + 0.35)):
+            for y in (0.42, 3.87):
+                T.band(p, x, col_z, y, 0.18, 0.11, T.COPPER, 10)
+        for z in (-1.3, 0.3):
+            for y in (1.55, 3.55):
+                p.gpane((s * 2.55, y, z), (0, 0, -s * 0.31), (0, 0.03, 0), K.CREAM, K.WHITE)
+                p.gpane((s * 2.55, y, z), (0, 0, -s * 0.025), (0, 0.56, 0), K.CREAM, K.WHITE)
+        for y in (0.63, 2.55, 4.65):
+            p.gbox((0.1, 0.105, 4.15), (s * hx, y, -0.67), T.PETROL if y == 4.65 else K.STONE)
+        T.lozenge(p, s * 1.17, 4.8, wall + 0.033, 0.18, 0.095, T.GILT)
+    p.gbox((0.89, 0.105, 0.89), (0, 6.1, (body_front + back) / 2), T.JADE)
+    p.gbox((5.1, 0.064, 0.1), (0, 4.15, wall - 0.02), T.COPPER)
     # two chimneys on the hips
     for sgn in (-1, 1):
         p.gbox((0.45, 1.2, 0.45), (sgn * (hx - 0.6), 5.3, back + 0.8), WHITE_BRICK)
@@ -586,9 +677,9 @@ def medical(info):
     # front steps (one step, the full portico width minus the doorway strip is flat)
     p.gbox((2 * hx, 0.1, 0.2), (0, y0 - 0.05, fz - 0.1), K.STONE_DARK)
     # the "Medical Center" board over the entrance on the entablature
-    p.gbox((2.4, 0.26, 0.02), (0, 4.36, wall + 0.03), K.TEAL)
-    p.gtext("Medical Center", 0.14, (0, 4.36, wall + 0.043), K.CREAM)
-    body = p.finish()
+    p.gbox((3.34, 0.37, 0.02), (0, 4.36, wall + 0.03), T.PETROL)
+    p.gtext("Medical Center", 0.245, (0, 4.36, wall + 0.043), K.CREAM)
+    body = T.finish(p)
     leaf = door_leaf("Door", door_w, door_top - y0 - 0.02, K.TEAL, panels=[(door_w / 2, 0.5, door_w * 0.6, 0.6),
                                                                          (door_w / 2, 1.35, door_w * 0.6, 0.6)])
     return body, leaf, (door_x - door_w / 2, y0, wall - 0.08 - 0.06)

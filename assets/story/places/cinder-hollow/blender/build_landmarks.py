@@ -20,6 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hollow_kit as K  # noqa: E402
 from mathutils import Matrix  # noqa: E402
+import hollow_trim as T  # noqa: E402
 from hollow_kit import hexc  # noqa: E402
 
 
@@ -29,7 +30,7 @@ def arch_window(p, x, y, z, w, h, frame=K.CREAM, glass=None, glow=False, depth=0
     white block (hollow_kit.py, FIRE_HOT)."""
     p.gbox((w + 0.12, h + 0.1, depth), (x, y + h / 2, z + depth / 2), frame)
     p.gcyl(w / 2 + 0.06, w / 2 + 0.06, depth, (x, y + h, z), frame, sides=10, axis="south")
-    low, high = (glass, glass) if glass is not None else (K.PANE_LOW, K.PANE_TOP)
+    low, high = (glass, glass) if glass is not None else (T.INK, T.GLASS)
     front = z + depth + 0.004
     p.gpane((x, y + h / 2, front), (w / 2, 0, 0), (0, h / 2, 0), low, high)
     p.garch((x, y + h, front), w / 2, high)
@@ -61,29 +62,37 @@ def carousel(name):
         a = i * 2 * math.pi / 12 + math.pi / 12
         p.gcyl(0.06, 0.06, 3.1, (2.55 * math.cos(a), 0.3, 2.55 * math.sin(a)), K.IRON, sides=6)
     # rim band with bulbs
-    p.gcyl(2.85, 2.85, 0.4, (0, 3.35, 0), K.MAPLE, sides=24)
+    p.gcyl(2.85, 2.85, 0.4, (0, 3.35, 0), T.PETROL, sides=24)
     p.gcyl(2.9, 2.9, 0.08, (0, 3.75, 0), K.GOLD, sides=24)
     for i in range(24):
         a = i * 2 * math.pi / 24
         col = K.MAPLE if i % 2 else K.CREAM
-        p.gbox((0.75, 0.3, 0.03), (2.88 * math.cos(a), 3.2, 2.88 * math.sin(a)), col, turn_deg=-math.degrees(a) + 90)
-        p.gcyl(0.05, 0.0, 0.1, (2.92 * math.cos(a), 3.48, 2.92 * math.sin(a)), K.EMBER, sides=4, glow="ember")
+        p.gbox((0.75, 0.33, 0.04), (2.88 * math.cos(a), 3.2, 2.88 * math.sin(a)), col, turn_deg=-math.degrees(a) + 90)
+        p.gball(0.086, (2.86 * math.cos(a), 3.55, 2.86 * math.sin(a)), K.GOLD, detail=1, glow="ember")
+        out = K.Vector((math.cos(a), 0, math.sin(a)))
+        tangent = K.Vector((-math.sin(a), 0, math.cos(a)))
+        points = [out * 2.887 + tangent * u + K.Vector((0, y, 0))
+                  for u, y in ((-0.37, 3.06), (-0.24, 2.95), (0, 2.89), (0.24, 2.95), (0.37, 3.06))]
+        p.gmesh(points, [(4, 3, 2, 1, 0)], [col] * 5)
     # striped cone roof
     for i in range(16):
         a0 = i * 2 * math.pi / 16
         a1 = (i + 1) * 2 * math.pi / 16
         col = K.MAPLE if i % 2 else K.CREAM
-        bm = K.bmesh.new()
-        v = [bm.verts.new(K.g(2.95 * math.cos(a0), 3.82, 2.95 * math.sin(a0))),
-             bm.verts.new(K.g(2.95 * math.cos(a1), 3.82, 2.95 * math.sin(a1))),
-             bm.verts.new(K.g(0.0, 5.0, 0.0))]
-        bm.faces.new(v)
-        p.add_two_tone(bm, col, col, 0, 1)
+        # Pleated silk with a contrasting starburst at the crown.
+        for r0, r1, y0, y1, fabric in ((2.95, 1.25, 3.82, 4.36, col),
+                                        (1.25, 1.16, 4.36, 4.4, T.GILT),
+                                        (1.16, 0.17, 4.4, 5.04, T.PETROL if i % 2 else T.JADE)):
+            pts = [(r * math.cos(a), y, r * math.sin(a)) for r, y, a in
+                   ((r0, y0, a0), (r1, y1, a0), (r1, y1, a1), (r0, y0, a1))]
+            p.gmesh(pts, [(0, 1, 2, 3)], [T.shade(fabric, 0.82), fabric, T.shade(fabric, 1.1), fabric])
+    T.band(p, 0, 0, 3.34, 2.9, 0.065, T.GILT, 24)
+    T.band(p, 0, 0, 0.04, 2.806, 0.21, T.PETROL, 24)
     p.gcyl(0.35, 0.2, 0.3, (0, 4.9, 0), K.GOLD, sides=8)
     p.gball(0.16, (0, 5.3, 0), K.GOLD, detail=1)
     p.gcyl(0.03, 0.0, 0.35, (0, 5.4, 0), K.GOLD, sides=4)
     # pennant on the top
-    p.gprism([(0.0, 5.6), (0.0, 5.75), (0.35, 5.67)], 0.01, 0.0, K.MAPLE)
+    p.gprism([(0.0, 5.6), (0.0, 5.75), (0.62, 5.67)], 0.01, 0.0, K.MAPLE)
     # organ box (west of the post, facing out)
     p.gbox((0.6, 0.7, 0.4), (-0.75, 0.65, 0.0), K.MAPLE, turn_deg=90)
     for k in range(5):
@@ -92,7 +101,7 @@ def carousel(name):
     for a in (0.0, math.pi / 2):
         p.gbox((1.0, 0.15, 0.5), (3.0 * math.cos(a), 0.075, 3.0 * math.sin(a)), K.STONE_DARK,
                turn_deg=-math.degrees(a) + 90)
-    return p.finish()
+    return T.finish(p)
 
 
 def titan_mount(p, x, z, y, kind, face_deg):
@@ -104,7 +113,13 @@ def titan_mount(p, x, z, y, kind, face_deg):
     p.gball(0.28, (x, y, z), body, detail=1, stretch=(1.0, 1.5) if face_deg % 180 == 0 else (1.5, 1.0), squash=0.8)
     hx = x + 0.32 * math.sin(math.radians(face_deg))
     hz = z + 0.32 * math.cos(math.radians(face_deg))
-    p.gball(0.18, (hx, y + 0.25, hz), body, detail=1)
+    p.gball(0.226, (hx, y + 0.25, hz), body, detail=1)
+    f = math.radians(face_deg)
+    for side in (-1, 1):
+        eye = (hx + 0.138 * math.sin(f) + side * 0.14 * math.cos(f), y + 0.3,
+               hz + 0.138 * math.cos(f) - side * 0.14 * math.sin(f))
+        p.gcyl(0.049, 0.018, 0.07, (eye[0], eye[1] - 0.03, eye[2]), T.INK, sides=4)
+    T.band(p, x, z, y + 0.25, 0.055, 0.12, K.GOLD, 6)
     if kind == 0:
         p.gcyl(0.06, 0.0, 0.16, (hx - 0.08, y + 0.38, hz), accent, sides=4)
         p.gcyl(0.06, 0.0, 0.16, (hx + 0.08, y + 0.38, hz), accent, sides=4)
@@ -112,7 +127,7 @@ def titan_mount(p, x, z, y, kind, face_deg):
         p.gball(0.08, (hx, y + 0.45, hz), accent, detail=0)
     else:
         p.gbox((0.5, 0.05, 0.2), (x, y + 0.1, z), accent)
-    p.gbox((0.3, 0.05, 0.25), (x, y + 0.22, z), K.MAPLE)  # saddle
+    p.gbox((0.34, 0.09, 0.29), (x, y + 0.22, z), T.WINE, turn_deg=face_deg)  # saddle
 
 
 def carousel_ride(name):
@@ -125,7 +140,8 @@ def carousel_ride(name):
         face = -math.degrees(a) + 180
         titan_mount(p, x, z, 1.05 + 0.25 * (i % 2), i % 3, face)
     p.gcyl(2.05, 2.05, 0.04, (0, 0.34, 0), K.WOOD, sides=20)
-    return p.finish()
+    T.band(p, 0, 0, 0.34, 2.054, 0.045, K.GOLD, 20)
+    return T.finish(p)
 
 
 def depot(name):
@@ -146,28 +162,34 @@ def depot(name):
     p.gbox((0.6, 0.06, 0.2), (-1.0, 1.18, d / 2 + 0.1), K.WOOD)
     p.gball(0.06, (-0.8, 1.3, d / 2 + 0.15), K.BRASS, detail=0)
     # the roof: wide eaves (1 m over) on brackets
-    p.groof(-w / 2 - 0.9, w / 2 + 0.9, d / 2 + 1.1, -d / 2 - 1.1, 2.95, 4.2, hexc("5A3A34"), hip=1.2)
-    p.groof_rows(-w / 2 - 0.9, w / 2 + 0.9, d / 2 + 1.1, -d / 2 - 1.1, 2.95, 4.2, hexc("6E4A42"), K.TEAL,
-                 rows=5, hip=1.2)
+    p.groof(-w / 2 - 0.9, w / 2 + 0.9, d / 2 + 1.1, -d / 2 - 1.1, 2.95, 4.2, T.PETROL, hip=1.2)
+    T.shingles(p, 3.9, 2.4, -2.4, 2.95, 4.2, T.PETROL, 12, 5, hip=1.2)
+    T.masonry(p, (-3, 0.36, 1.305), (6, 0, 0), 2.52, K.BRICK, 12, 14, 0.33)
     for x in (-2.6, -1.3, 0.0, 1.3, 2.6):
         for z in (d / 2, -d / 2):
             s = 1 if z > 0 else -1
             p.gbeam((x, 2.3, z), (x, 2.9, z + s * 0.8), 0.08, K.TEAL, sides=4)
     # gable with clock on the front
-    p.gprism([(-1.0, 2.95), (1.0, 2.95), (0.0, 3.8)], 0.3, d / 2 + 0.6, K.BRICK_LIGHT)
-    p.gcyl(0.3, 0.3, 0.05, (0, 3.3, d / 2 + 0.62), K.CREAM, sides=12, axis="south")
-    p.gbox((0.03, 0.2, 0.02), (0, 3.38, d / 2 + 0.68), K.IRON)
-    p.gbox((0.15, 0.03, 0.02), (0.06, 3.3, d / 2 + 0.68), K.IRON)
+    p.gprism([(-1.14, 2.88), (1.14, 2.88), (0.0, 4.07)], 1.16, 2.44, T.WINE)
+    p.gcyl(0.3, 0.3, 0.05, (0, 3.33, 2.45), K.CREAM, sides=12, axis="south")
+    p.gbox((0.03, 0.2, 0.02), (0, 3.41, 2.51), K.IRON)
+    p.gbox((0.15, 0.03, 0.02), (0.06, 3.33, 2.51), K.IRON)
     # chimney
     p.gbox((0.4, 1.2, 0.4), (1.8, 3.9, -0.3), K.BRICK_DARK)
     p.gbox((0.5, 0.1, 0.5), (1.8, 4.5, -0.3), K.SOOT)
     # the name board over the door and the chalk board "Trains: on time!" by the ticket window
-    p.gbox((1.6, 0.35, 0.05), (0, 2.55, d / 2 + 0.05), K.CREAM)
-    p.gtext("Depot", 0.22, (0, 2.55, d / 2 + 0.078), K.TEAL_DARK)
+    p.gbox((1.6, 0.35, 0.05), (0, 2.75, 2.405), K.CREAM)
+    p.gtext("Depot", 0.22, (0, 2.75, 2.434), K.TEAL_DARK)
     p.gbox((0.8, 0.5, 0.05), (2.2, 0.95, d / 2 + 0.06), K.COAL)
     p.gtext("Trains:", 0.1, (2.2, 1.06, d / 2 + 0.088), K.CREAM)
     p.gtext("on time!", 0.1, (2.2, 0.86, d / 2 + 0.088), K.CREAM)
-    return p.finish()
+    for s in (-1, 1):
+        p.gbeam((1.2 * s, 2.89, 2.45), (0, 4.12, 2.45), 0.115, T.GILT, sides=4)
+        T.panel(p, s * 0.235, 1.37, 1.374, 0.39, 0.86, T.INK, T.GLASS)
+        T.panel(p, s * 0.235, 0.67, 1.374, 0.38, 0.39, T.JADE, T.PETROL)
+        T.panel(p, s * 0.81, 2.79, 2.44, 0.07, 0.42, T.COPPER)
+    p.gbox((2.35, 0.085, 0.12), (0, 2.94, 2.42), T.GILT)
+    return T.finish(p)
 
 
 def platform(name):
@@ -187,7 +209,16 @@ def platform(name):
     p.gcyl(0.05, 0.05, 1.8, (2.3, 0.56, 0.2), K.IRON, sides=6)
     p.gball(0.14, (2.3, 2.5, 0.2), K.GOLD, glow=True)
     p.gbox((0.3, 0.6, 1.0), (-4.15, 0.8, 0), hexc("8A2A1E"))
-    return p.finish()
+    for x in (-2.86, -1.74):
+        p.gbox((0.1, 0.44, 0.33), (x, 0.78, -0.31), K.IRON)
+    for x in (-3.5, -1.2, 1.2, 3.5):
+        p.gbeam((x, 2.59, -0.3), (x, 3.09, 0.72), 0.095, T.COPPER, sides=4)
+    for i in range(18):
+        p.gpane((-3.96 + 0.466 * i, 3.26, 0), (0.224, 0, 0), (0, 0.092, -0.87),
+                T.PETROL, T.JADE if i % 3 else K.TEAL)
+    p.gbox((8.4, 0.085, 0.065), (0, 3.135, 0.92), T.GILT)
+    T.masonry(p, (-4, 0.03, 0.604), (8, 0, 0), 0.47, K.STONE, 2, 14, 0.55)
+    return T.finish(p)
 
 
 def engine(name):
@@ -196,8 +227,8 @@ def engine(name):
     # engine
     p.gcyl(0.6, 0.6, 3.0, (-0.6, 1.5, 0), K.IRON, sides=12, axis="x")
     p.gcyl(0.62, 0.62, 0.1, (2.3, 1.5, 0), K.BRASS, sides=12, axis="x")
-    p.gbox((1.5, 1.6, 1.5), (-1.2, 1.9, 0), K.IRON)
-    p.gbox((1.7, 0.12, 1.7), (-1.2, 2.75, 0), K.SOOT)
+    p.gbox((1.5, 1.6, 1.5), (-1.2, 1.9, 0), T.PETROL)
+    p.gbox((1.7, 0.12, 1.7), (-1.2, 2.75, 0), T.WINE)
     for z in (0.76, -0.76):
         p.gbox((0.6, 0.5, 0.02), (-1.2, 2.2, z), K.GOLD, glow=True)
     p.gcyl(0.2, 0.32, 0.9, (1.8, 2.0, 0), K.IRON, sides=10)
@@ -215,24 +246,43 @@ def engine(name):
     p.gcyl(0.62, 0.04, 0.7, (2.3, 0.42, 0), K.MAPLE, sides=4, axis="x")
     p.gcyl(0.15, 0.15, 0.12, (2.32, 1.85, 0), K.GOLD, sides=8, axis="x", glow=True)
     # tender
-    p.gbox((2.2, 1.3, 1.5), (-3.1, 1.2, 0), K.IRON)
+    p.gbox((2.2, 1.3, 1.5), (-3.1, 1.2, 0), T.PETROL)
     p.gbox((2.0, 0.3, 1.3), (-3.1, 1.95, 0), K.COAL)
     p.gbox((2.3, 0.1, 1.55), (-3.1, 1.6, 0), K.BRASS)
     for x in (-3.8, -2.4):
         for z in (0.72, -0.78):
             p.gcyl(0.35, 0.35, 0.06, (x, 0.35, z), hexc("8A2A1E"), sides=10, axis="south")
-    return p.finish()
+    for x in (-3.8, -2.4, -1.3, 0, 1.3):
+        radius = 0.5 if -1.4 < x < 1 else (0.38 if x > 1 else 0.35)
+        for side in (-1, 1):
+            for r, depth, col in ((radius * 0.78, 0.785, T.INK), (0.11, 0.8, T.GILT)):
+                pts = [(x + r * math.cos(i * math.tau / 10), radius + r * math.sin(i * math.tau / 10),
+                        side * depth) for i in range(10)]
+                p.gmesh(pts, [tuple(range(10))[::side]], [col] * 10)
+    for x in (-0.35, 0.98, 2.14):
+        p.gcyl(0.615, 0.615, 0.065, (x, 1.5, 0), T.COPPER, sides=12, axis="x")
+    T.band(p, 1.8, 0, 2.79, 0.33, 0.12, T.GILT, 10)
+    p.gbox((4.42, 0.085, 1.52), (0.2, 1.0, 0), T.GILT)
+    T.panel(p, -1.2, 2.2, 0.775, 0.06, 0.54, T.COPPER)
+    T.lozenge(p, -3.1, 1.06, 0.76, 0.49, 0.35, T.GILT)
+    T.lozenge(p, -3.1, 1.06, 0.765, 0.29, 0.22, T.WINE)
+    return T.finish(p)
 
 
 def rails(name):
     """4 m of track along x: two iron rails on soot sleepers on grey ballast."""
     p = K.KPiece(name)
-    p.gbox((4.0, 0.12, 2.0), (0, 0.06, 0), hexc("7A7570"))
+    p.gbox((4.0, 0.12, 2.0), (0, 0.06, 0), hexc("635A58"))
     for k in range(7):
-        p.gbox((0.22, 0.08, 1.8), (-1.72 + k * 0.57, 0.16, 0), K.SOOT)
+        x = -1.72 + k * 0.57
+        p.gbox((0.22, 0.08, 1.8), (x, 0.16, 0), K.WOOD_DARK)
+        p.gpane((x, 0.203, 0), (0.106, 0, 0), (0, 0, -0.89), K.SOOT, K.WOOD if k % 2 else T.COPPER)
     for z in (-0.55, 0.55):
         p.gbox((4.0, 0.1, 0.08), (0, 0.25, z), K.IRON_LIGHT)
-    return p.finish()
+        p.gpane((0, 0.304, z), (2, 0, 0), (0, 0, -0.035), K.STONE_DARK, K.CREAM)
+        for k in range(7):
+            p.gpane((-1.72 + k * 0.57, 0.205, z), (0.083, 0, 0), (0, 0, -0.16), T.INK, T.COPPER)
+    return T.finish(p)
 
 
 def signal_post(name):
@@ -241,8 +291,13 @@ def signal_post(name):
     p.gbox((0.9, 0.18, 0.05), (0.4, 3.0, 0), K.MAPLE)
     p.gbox((0.15, 0.18, 0.06), (0.75, 3.0, 0.005), K.CREAM)
     p.gcyl(0.08, 0.08, 0.08, (0, 3.25, 0.04), K.EMBER, sides=8, axis="south", glow="ember")
-    p.gbox((0.6, 0.6, 0.6), (0, 0.3, 0), hexc("7A7570"))
-    return p.finish()
+    p.gbox((0.6, 0.6, 0.6), (0, 0.3, 0), T.PETROL)
+    T.band(p, 0, 0, 0.6, 0.135, 0.34, T.COPPER, 6)
+    T.band(p, 0, 0, 2.7, 0.092, 0.22, K.GOLD, 6)
+    T.panel(p, 0, 3.24, 0.025, 0.31, 0.35, T.INK)
+    p.gbox((0.36, 0.065, 0.28), (0, 3.42, 0.07), T.PETROL)
+    T.lozenge(p, 0, 0.31, 0.304, 0.15, 0.19, K.GOLD)
+    return T.finish(p)
 
 
 def clock_tower(name):
@@ -259,7 +314,7 @@ def clock_tower(name):
     for y in (1.6, 2.8, 4.0):
         p.gbox((1.24, 0.06, 1.24), (0, y, 0), K.STONE_DARK)
     # clock stage
-    p.gbox((1.4, 1.3, 1.4), (0, DIAL_Y, 0), K.STONE)
+    p.gbox((1.4, 1.3, 1.4), (0, DIAL_Y, 0), T.PETROL)
     for i in range(4):
         a = i * 90
         dx, dz = math.sin(math.radians(a)), math.cos(math.radians(a))
@@ -268,7 +323,7 @@ def clock_tower(name):
         p.gcyl(0.5, 0.5, 0.06, ((0.7 + 0.06 * back) * dx, DIAL_Y, (0.7 + 0.06 * back) * dz), K.IRON, sides=16,
                axis="south" if i % 2 == 0 else "x")
         p.gcyl(0.44, 0.44, 0.05, ((0.718 + 0.05 * back) * dx, DIAL_Y, (0.718 + 0.05 * back) * dz),
-               hexc("D8C8A4"), sides=16, axis="south" if i % 2 == 0 else "x")
+               K.CREAM, sides=16, axis="south" if i % 2 == 0 else "x")
         # lit from behind at night: a candle's light over the cream, the hands dark on it
         p.gfan((0.77 * dx, DIAL_Y, 0.77 * dz), (0.43 * dz, 0, -0.43 * dx), (0, 0.43, 0), K.LAMP, sides=14,
                core=0.97, mid=0.6)
@@ -277,13 +332,31 @@ def clock_tower(name):
         for z in (-0.6, 0.6):
             p.gbox((0.18, 0.9, 0.18), (x, 6.15, z), K.STONE)
     p.gcyl(0.25, 0.12, 0.4, (0, 5.85, 0), K.BRASS, sides=10)
+    p.gcyl(0.046, 0.046, 0.42, (0, 6.22, 0), K.IRON, sides=4)
     p.gbox((1.5, 0.12, 1.5), (0, 6.65, 0), K.STONE_DARK)
-    p.gcyl(1.0, 0.0, 1.1, (0, 6.7, 0), K.COPPER, sides=4)
+    p.gcyl(1.0, 0.0, 1.1, (0, 6.7, 0), T.JADE, sides=4)
     p.gball(0.1, (0, 7.85, 0), K.GOLD, detail=0)
     # a small arched door on the south and a slit window
     arch_window(p, 0, 1.05, 0.8, 0.6, 1.1, frame=K.STONE_DARK, glass=K.HALL_DARK)
     arch_window(p, 0, 2.9, 0.6, 0.2, 0.6, frame=K.STONE_DARK, glass=K.HALL_DARK)
-    tower = p.finish()
+    for y, w, h, colour in ((1.03, 1.7, 0.1, T.COPPER), (4.34, 1.6, 0.17, T.PETROL),
+                            (4.44, 1.56, 0.065, T.GILT), (5.69, 1.62, 0.1, T.GILT), (6.66, 1.62, 0.1, T.PETROL)):
+        p.gbox((w, h, w), (0, y, 0), colour)
+    for i in range(4):
+        a = i * math.pi / 2
+        front = K.Vector((math.sin(a), 0, math.cos(a)))
+        right = K.Vector((math.cos(a), 0, -math.sin(a)))
+        up = K.Vector((0, 1, 0))
+        for j in range(12):
+            b = j * math.pi / 6
+            radial = up * math.cos(b) + right * math.sin(b)
+            tangent = right * math.cos(b) - up * math.sin(b)
+            p.gpane(front * 0.769 + up * DIAL_Y + radial * 0.375, tangent * 0.021,
+                    radial * (0.054 if j % 3 == 0 else 0.032), T.INK, T.INK)
+        p.gbox((0.155, 3.24, 0.155), tuple((right + front) * 0.56 + up * 2.72), K.BRICK_DARK)
+        for j in range(6):
+            p.gbox((0.18, 0.15, 0.18), tuple((right + front) * 0.56 + up * (1.3 + j * 0.56)), K.STONE)
+    tower = T.finish(p)
     hands = []
     for i in range(4):
         for kind, length, width, out in (("HourHand", 0.26, 0.06, 0.77), ("MinuteHand", 0.38, 0.04, 0.785)):
@@ -336,11 +409,26 @@ def mill(name):
     # sawtooth-ish roof: three low ridges
     for k in range(3):
         x0 = -w / 2 + k * w / 3
-        p.groof(x0, x0 + w / 3, d / 2 + 0.2, -d / 2 - 0.2, h + 0.1, h + 1.2, hexc("4A3A36"))
+        p.groof(x0, x0 + w / 3, d / 2 + 0.2, -d / 2 - 0.2, h + 0.1, h + 1.2, T.INK)
+    T.shingles(p, 5.5, 3.2, -3.2, 6.1, 7.2, T.SLATE, 16, 5)
+    T.masonry(p, (-5.5, 0.53, 3.007), (11, 0, 0), 5.35, K.BRICK, 20, 24, 0.22)
+    for s in (-1, 1):
+        T.masonry(p, (s * 5.505, 0.52, s * 3), (0, 0, -s * 6), 5.4, K.BRICK, 18, 13, 0.22)
+        for z in (-1.8, 0, 1.8):
+            p.gpane((s * 5.513, 4.47, z), (0, 0, -s * 0.5), (0, 0.84, 0), K.STONE, K.CREAM)
+            p.gpane((s * 5.518, 4.47, z), (0, 0, -s * 0.425), (0, 0.77, 0), T.INK, T.GLASS)
+            p.gpane((s * 5.524, 4.47, z), (0, 0, -s * 0.036), (0, 0.8, 0), K.IRON, K.IRON)
+    for x in (-5.5, -3.5, -2.1, -0.7, 0.7, 2.1, 3.5, 5.5):
+        p.gbox((0.46, 0.2, 0.27), (x, 5.79, 3.06), K.STONE)
+        p.gbox((0.38, 0.12, 0.26), (x, 3.2, 3.045), T.COPPER)
     # bell cupola
-    p.gbox((1.0, 1.0, 1.0), (0, h + 1.6, 0), K.CREAM)
+    for x in (-0.45, 0.45):
+        for z in (-0.45, 0.45):
+            p.gbox((0.14, 1.0, 0.14), (x, h + 1.6, z), K.CREAM)
+    p.gbox((1.23, 0.14, 1.23), (0, 8.1, 0), T.COPPER)
+    p.gcyl(0.04, 0.04, 0.45, (0, 7.65, 0), K.IRON)
     p.gcyl(0.2, 0.1, 0.3, (0, h + 1.4, 0.0), K.BRASS, sides=8)
-    p.gcyl(0.8, 0.0, 0.8, (0, h + 2.1, 0), K.COPPER, sides=4)
+    p.gcyl(0.8, 0.0, 0.8, (0, h + 2.1, 0), T.JADE, sides=4)
     # big sliding door
     p.gbox((2.0, 2.6, 0.08), (2.0, 1.8, d / 2 + 0.05), K.IRON)
     p.gbox((2.0, 0.1, 0.09), (2.0, 1.8, d / 2 + 0.06), K.IRON_LIGHT)
@@ -353,9 +441,9 @@ def mill(name):
                 seed=ivy.randrange(999))
     # water wheel on its race (west end)
     p.gbox((1.0, 0.6, d), (-w / 2 - 0.6, 0.3, 0), K.STONE_DARK)
-    p.gbox((0.8, 0.05, d), (-w / 2 - 0.6, 0.55, 0), K.TEAL)
+    p.gbox((0.8, 0.05, d), (-w / 2 - 0.6, 0.59, 0), K.TEAL)
     p.gcyl(1.6, 1.6, 0.5, (-w / 2 - 0.85, 1.9, 0.5), K.WOOD_DARK, sides=14, axis="x")
-    p.gcyl(1.35, 1.35, 0.52, (-w / 2 - 0.86, 1.9, 0.5), K.WOOD, sides=14, axis="x")
+    p.gcyl(1.35, 1.35, 0.52, (-w / 2 - 0.86, 1.9, 0.5), T.INK, sides=14, axis="x")
     p.gcyl(0.25, 0.25, 0.6, (-w / 2 - 0.9, 1.9, 0.5), K.IRON, sides=8, axis="x")
     # the two stacks: 8 sides, iron bands, a lighter band near the top, glowing lip
     for sx in (-3.5, 3.5):
@@ -365,7 +453,7 @@ def mill(name):
         for y in (4.0, 8.0, 11.0):
             r = 0.75 - 0.25 * (y - 1.4) / 12.6
             p.gcyl(r + 0.04, r + 0.04, 0.18, (sx, y, -4.5), K.IRON, sides=8)
-        p.gcyl(0.56, 0.54, 0.6, (sx, 12.4, -4.5), K.BRICK_LIGHT, sides=8)
+        p.gcyl(0.56, 0.54, 0.6, (sx, 12.4, -4.5), K.STONE, sides=8)
         p.gcyl(0.6, 0.6, 0.25, (sx, 13.8, -4.5), K.IRON, sides=8)
         p.gcyl(0.45, 0.45, 0.05, (sx, 14.02, -4.5), K.EMBER, sides=8, glow="ember")
         embers(p, sx, 14.1, -4.5, seed=int(sx * 10))
@@ -387,9 +475,23 @@ def mill(name):
     p.gfan((fx, 0.7, d / 2 + 0.49), (0.55, 0, 0), (0, 0.75, 0), K.FIRE_HOT, sides=10)
     p.gfan((fx, 1.3, d / 2 + 0.6), (2.4, 0, 0), (0, 1.3, 0), K.FIRE_DEEP, sides=14)
     # the name board on the front over the door
-    p.gbox((3.0, 0.5, 0.06), (0, 5.45, d / 2 + 0.18), K.CREAM)
-    p.gtext("Mill Works", 0.28, (0, 5.45, d / 2 + 0.213), K.BRICK_DARK)
-    return p.finish()
+    p.gbox((3.0, 0.5, 0.06), (0, 5.45, d / 2 + 0.18), T.PETROL)
+    p.gtext("Mill Works", 0.32, (0, 5.45, d / 2 + 0.213), K.CREAM)
+    for i in range(7):
+        a = math.pi * i / 7
+        p.gbox((0.065, 2.77, 0.115), (-6.4, 1.9, 0.5), K.WOOD_LIGHT, tilt=Matrix.Rotation(a, 4, "X"))
+    for x in (-3.5, 3.5):
+        for y, r in ((8.17, 0.67), (11.18, 0.6), (13.62, 0.55)):
+            T.band(p, x, -4.5, y, r, 0.13, T.COPPER, 8)
+    for sign in (-1, 1):
+        p.gbeam((2, 0.64, 3.15), (2 + sign * 0.89, 3, 3.15), 0.11, T.COPPER, sides=4)
+    for x, height in ((-2.46, 0.63), (-2.08, 1.05), (-1.78, 0.71)):
+        T.lozenge(p, x, 0.32 + height * 0.46, 3.474, 0.2, height * 0.54, K.EMBER)
+    for i in range(9):
+        a = math.pi * (i + 0.5) / 9
+        p.gbox((0.26, 0.25, 0.08), (fx + 0.83 * math.cos(a), 1.96 + 0.83 * math.sin(a), 3.46),
+               K.STONE, tilt=Matrix.Rotation(-a, 4, "Y"))
+    return T.finish(p)
 
 
 def fire_tower(name):
@@ -399,7 +501,7 @@ def fire_tower(name):
     top = 9.6
     for sx in (-1, 1):
         for sz in (-1, 1):
-            p.gbeam((sx * 1.5, 0, sz * 1.5), (sx * 0.9, top, sz * 0.9), 0.14, K.IRON, sides=4)
+            p.gbeam((sx * 1.5, 0, sz * 1.5), (sx * 0.9, top, sz * 0.9), 0.19, T.PETROL, sides=4)
             p.gbox((0.5, 0.3, 0.5), (sx * 1.5, 0.15, sz * 1.5), K.STONE)
     for k in range(5):
         y0 = k * top / 5
@@ -414,6 +516,10 @@ def fire_tower(name):
         # zigzag stair flight inside
         s = 1 if k % 2 == 0 else -1
         p.gbeam((-s * 0.6, y0 + 0.1, 0.2), (s * 0.6, y1, 0.2), 0.35, K.WOOD_DARK, sides=4)
+        for j in range(6):
+            t = (j + 0.5) / 6
+            p.gpane((s * (t - 0.5) * 1.2, y0 + t * (y1 - y0) + 0.19, 0.2),
+                    (0.145, 0, 0), (0, 0, -0.42), T.COPPER, K.WOOD_LIGHT)
     p.gbox((2.4, 0.15, 2.4), (0, top, 0), K.WOOD_DARK)
     p.gbox((2.2, 0.9, 2.2), (0, top + 0.6, 0), K.CREAM)
     for i in range(4):
@@ -426,10 +532,20 @@ def fire_tower(name):
     for x in (-1.1, 1.1):
         for z in (-1.1, 1.1):
             p.gbox((0.1, 0.8, 0.1), (x, top + 1.45, z), K.IRON)
-    p.gcyl(1.9, 0.0, 1.1, (0, top + 1.85, 0), K.MAPLE, sides=4)
+    p.gbox((2.61, 0.13, 2.61), (0, top + 1.78, 0), T.PETROL)
+    p.groof(-1.36, 1.36, 1.36, -1.36, top + 1.86, top + 2.95, T.WINE, hip=1.33)
     p.gcyl(0.03, 0.03, 0.9, (0, top + 2.9, 0), K.IRON, sides=4)
-    p.gprism([(0.0, top + 3.4), (0.0, top + 3.75), (0.55, top + 3.58)], 0.01, 0.0, K.GOLD)
-    return p.finish()
+    p.gprism([(0.0, top + 3.4), (0.0, top + 3.75), (0.95, top + 3.58)], 0.01, 0.0, K.GOLD)
+    for y, colour in ((9.83, T.WINE), (10.42, T.COPPER)):
+        p.gbox((2.29, 0.18, 2.29), (0, y, 0), colour)
+    for s in (-1, 1):
+        for x in (-0.36, 0.36):
+            p.gbox((0.055, 0.82, 0.075), (x, 10.95, s * 1.11), K.CREAM)
+            p.gbox((0.075, 0.82, 0.055), (s * 1.11, 10.95, x), K.CREAM)
+        for z in (-1, 1):
+            p.gbeam((s * 1.08, 8.7, z * 1.08), (s * 1.38, top, z * 1.38), 0.12, T.COPPER, sides=4)
+    p.gbox((2.82, 0.15, 2.82), (0, top, 0), T.COPPER)
+    return T.finish(p)
 
 
 def star_dome(name):
@@ -439,17 +555,33 @@ def star_dome(name):
     p.gcyl(3.6, 3.6, 0.3, (0, 0, 0), K.STONE_DARK, sides=20)
     p.gcyl(3.4, 3.4, 2.2, (0, 0.3, 0), K.STONE, sides=20)
     p.gcyl(3.5, 3.5, 0.18, (0, 2.5, 0), K.STONE_DARK, sides=20)
-    for i in range(8):
-        a = math.radians(i * 45 + 22.5)
-        p.gcyl(0.32, 0.32, 0.06, (3.38 * math.sin(a), 1.5, 3.38 * math.cos(a)), K.GOLD,
-               sides=8, axis="south" if i in (0, 3, 4, 7) else "x", glow=True)
-    rng = random.Random(5)
-    for i in range(14):
-        a = rng.uniform(-1.2, 1.2)
-        y = rng.uniform(0.6, 2.3)
-        p.gcyl(0.08, 0.0, 0.02, (3.42 * math.sin(a), y, 3.42 * math.cos(a)), K.GOLD, sides=5, axis="south")
-    # dome (a squashed half ball)
-    p.gball(3.3, (0, 2.6, 0), K.WHITE, detail=2, squash=0.75, floor=2.6)
+    # Set round brass portholes square to the drum, stars between them.
+    for i in range(10):
+        a = (i + 0.5) * math.tau / 10
+        front = K.Vector((math.sin(a), 0, math.cos(a)))
+        right = K.Vector((math.cos(a), 0, -math.sin(a)))
+        up = K.Vector((0, 1, 0))
+        for r, depth, colour, lit in ((0.44, 3.412, T.PETROL, False), (0.32, 3.42, K.GOLD, True)):
+            pts = [front * depth + up * (1.54 + r * math.sin(j * math.pi / 5))
+                   + right * r * math.cos(j * math.pi / 5) for j in range(10)]
+            p.gmesh(pts, [tuple(range(10))], [colour] * 10, glow=lit)
+        for y in (0.86, 2.2):
+            p.gmesh([front * 3.418 + right * dx + up * (y + dy)
+                     for dx, dy in ((0, -0.18), (0.13, 0), (0, 0.18), (-0.13, 0))], [(0, 1, 2, 3)], [T.GILT] * 4)
+    T.band(p, 0, 0, 0.31, 3.413, 0.19, T.PETROL, 20)
+    T.band(p, 0, 0, 2.5, 3.51, 0.19, T.GILT, 20)
+    # Curved metal panels, alternating cool highlights at their seams.
+    n = 24
+    for i in range(n):
+        points, colours = [], []
+        for j in range(7):
+            t = j * math.pi / 12
+            for k in (i, i + 1):
+                a = k * math.tau / n
+                r = 3.3 * math.cos(t)
+                points.append((r * math.sin(a), 2.6 + 2.475 * math.sin(t), r * math.cos(a)))
+                colours.append(K.mix(hexc("7894AF") if k == i else hexc("B6CED8"), K.WHITE, 0.85 * math.sin(t)))
+        p.gmesh(points, [(j, j + 1, j + 3, j + 2) for j in range(0, 10, 2)] + [(10, 11, 12)], colours)
     # the slit: a violet band over the top from front to back
     # (following the dome's curve: an ellipsoid 3.3 m round, 2.475 m tall, from y 2.6)
     curve = []
@@ -458,6 +590,8 @@ def star_dome(name):
         curve.append((0.0, 2.6 + 2.475 * math.sqrt(max(0.0, 1.0 - (z / 3.3) ** 2)) + 0.02, z))
     for a, b in zip(curve, curve[1:]):
         p.gbeam(a, b, 0.5, K.VIOLET, sides=4)
+        for x in (-0.235, 0.235):
+            p.gbeam((x, a[1] + 0.04, a[2]), (x, b[1] + 0.04, b[2]), 0.074, T.GILT, sides=4)
         p.gmesh([(sx * 0.3, q[1] + 0.27, q[2]) for q in (a, b) for sx in (-1, 1)], [(0, 1, 3, 2)],
                 [hexc("6A3CC8")] * 4, glow="Beam")
     # starlight standing in the slit
@@ -466,11 +600,18 @@ def star_dome(name):
     p.gbox((1.8, 2.2, 1.0), (0, 1.1, 3.6), K.STONE)
     p.gbox((2.0, 0.15, 1.2), (0, 2.25, 3.6), K.STONE_DARK)
     p.gbox((0.9, 1.6, 0.06), (0, 0.9, 4.12), K.VIOLET)
-    p.gbox((1.4, 0.3, 0.05), (0, 1.95, 4.14), K.CREAM)
+    p.gbox((1.4, 0.3, 0.05), (0, 1.95, 4.14), T.INK)
+    for i in range(-2, 3):
+        T.lozenge(p, i * 0.25, 1.95, 4.17, 0.07, 0.11 if i == 0 else 0.07, T.GILT)
     # telescope on a plinth by the door
     p.gbox((0.5, 0.9, 0.5), (1.8, 0.45, 4.3), K.STONE)
     p.gcyl(0.1, 0.14, 0.9, (1.8, 1.1, 4.3), K.BRASS, sides=8, axis="x")
-    return p.finish()
+    p.gcyl(0.055, 0.055, 0.2, (1.95, 0.9, 4.3), T.INK, sides=6)
+    p.gcyl(0.155, 0.155, 0.13, (2.57, 1.1, 4.3), T.PETROL, sides=8, axis="x")
+    p.gbox((2.06, 0.12, 1.22), (0, 2.31, 3.6), T.PETROL)
+    T.lozenge(p, 0, 1.18, 4.16, 0.23, 0.37, T.GILT)
+    T.lozenge(p, 0, 1.18, 4.165, 0.36, 0.11, K.CREAM)
+    return T.finish(p)
 
 
 def wolf_watch(name):
@@ -481,9 +622,10 @@ def wolf_watch(name):
     for x in (-1.8, 1.8):
         for z in (-1.3, 1.3):
             p.gcyl(0.1, 0.1, 1.2, (x, 0, z), K.WOOD_DARK, sides=6)
-    p.gbox((4.0, 0.12, 3.0), (0, 1.2, 0), hexc("8C7A66"))
+    p.gbox((4.0, 0.12, 3.0), (0, 1.2, 0), K.WOOD_DARK)
     for k in range(10):
-        p.gbox((0.02, 0.01, 3.0), (-1.8 + k * 0.4, 1.265, 0), K.WOOD_DARK)
+        p.gpane((-1.8 + k * 0.4, 1.266, 0), (0.193, 0, 0), (0, 0, -1.5),
+                T.shade(K.WOOD_LIGHT, 1.05 + (k % 3) * 0.1), K.WOOD)
     for (w, d, x, z) in ((4.0, 0.06, 0, 1.47), (0.06, 3.0, -1.97, 0), (0.06, 3.0, 1.97, 0)):
         p.gbox((w, 0.06, d), (x, 2.1, z), K.IRON)
         p.gbox((w, 0.04, d), (x, 1.65, z), K.IRON)
@@ -506,7 +648,16 @@ def wolf_watch(name):
     # steps down at the back-east
     for k in range(4):
         p.gbox((0.9, 0.08, 0.35), (2.45, 1.05 - k * 0.3, -0.6 + k * 0.32), K.WOOD)
-    return p.finish()
+    T.shingles(p, 1.1, -0.1, -1.7, 3.1, 3.6, T.WINE, 5, 3, x=-1)
+    for x in (-1.95, 1.95):
+        for z in (-1.46, 0, 1.46):
+            p.gbox((0.095, 0.93, 0.095), (x, 1.7, z), T.PETROL)
+            p.gbox((0.14, 0.09, 0.14), (x, 2.18, z), T.GILT)
+    for k in range(2):
+        p.gbeam((2.12 + k * 0.66, 1.15, -0.78), (2.12 + k * 0.66, 0.02, 0.5), 0.15, K.WOOD_DARK, sides=4)
+    p.gbox((1.69, 0.34, 0.065), (-1, 2.58, -1.46), T.PETROL)
+    p.gtext("Wolf Watch", 0.18, (-1, 2.58, -1.498), K.GOLD, turn_deg=180)
+    return T.finish(p)
 
 
 def footbridge(name):
@@ -520,35 +671,50 @@ def footbridge(name):
         zm = (z0 + z1) / 2
         y = 0.35 * math.cos(zm / 2.0 * math.pi / 2)
         p.gbox((2.6, 0.18, z1 - z0 + 0.02), (0, y, zm), K.STONE)
+        for j in range(4):
+            p.gpane((-0.975 + j * 0.65, y + 0.095, zm), (0.319, 0, 0), (0, 0, -0.239),
+                    T.shade(K.STONE, 0.83 + 0.045 * ((j + k) % 4)), K.STONE)
         for sx in (-1.45, 1.45):
+            p.gpane((sx, y + 0.706, zm), (0.15, 0, 0), (0, 0, -0.246), T.PETROL, T.JADE)
             p.gbox((0.3, 0.7, z1 - z0 + 0.02), (sx, y + 0.35, zm), K.STONE if k % 2 else K.STONE_DARK)
     # arch faces
     p.gbox((3.2, 0.5, 0.25), (0, -0.15, 0), K.STONE_DARK)  # pier under the arch (in the water)
     p.gbox((0.35, 0.35, 0.12), (1.45, 0.95, 0.0), K.STONE_DARK)  # date stone on the parapet
     for z in (-1.6, 0.4, 1.4):
         p.gball(0.18, (-1.45, 0.75, z), K.MOSS, detail=0, squash=0.4)
-    return p.finish()
+    for x in (-1.45, 1.45):
+        for z in (-1.8, 1.8):
+            p.gcyl(0.21, 0.13, 0.26, (x, 0.74, z), T.GILT, sides=4)
+    return T.finish(p)
 
 
 def cinderpup_statue(name):
     """The bronze Cinderpup on a limestone plinth with a plaque and flowers. 1.2 x 1.2 m, 2.2 m."""
     p = K.KPiece(name)
-    bronze = hexc("8C5A2E")
+    bronze = hexc("A85229")
     p.gbox((1.2, 0.25, 1.2), (0, 0.125, 0), K.STONE_DARK, bevel=0.03)
     p.gbox((0.9, 0.9, 0.9), (0, 0.7, 0), K.STONE)
     p.gbox((1.0, 0.1, 1.0), (0, 1.2, 0), K.STONE_DARK)
     p.gbox((0.5, 0.25, 0.03), (0, 0.75, 0.46), K.BRASS)
     # the pup: sitting, head up, flame tail
     p.gball(0.32, (0, 1.55, -0.05), bronze, detail=1, squash=1.1, stretch=(0.9, 1.0))
-    p.gball(0.25, (0, 2.0, 0.1), bronze, detail=1)
-    p.gball(0.1, (0, 1.95, 0.33), hexc("D8A060"), detail=0)  # the worn shiny nose
+    p.gball(0.31, (0, 2.0, 0.1), bronze, detail=1)
+    p.gball(0.134, (0, 1.94, 0.36), hexc("D8A060"), detail=0)  # the worn shiny nose
     for x in (-0.13, 0.13):
         p.gcyl(0.08, 0.0, 0.22, (x, 2.15, 0.05), bronze, sides=4)
         p.gcyl(0.07, 0.07, 0.3, (x, 1.25, 0.18), bronze, sides=6)
     p.gcyl(0.12, 0.0, 0.5, (0, 1.4, -0.4), bronze, sides=5)
     for i, x in enumerate((-0.35, -0.15, 0.25, 0.4)):
         p.gball(0.07, (x, 0.3, 0.6), [K.MAPLE, K.GOLD, hexc("F2E6F0"), K.OAK][i], detail=0)
-    return p.finish()
+    p.gball(0.062, (0, 1.98, 0.474), T.INK)
+    for side in (-1, 1):
+        p.gball(0.053, (side * 0.129, 2.049, 0.338), T.INK)
+        T.lozenge(p, side * 0.128, 2.068, 0.382, 0.014, 0.017, K.CREAM)
+        T.lozenge(p, side * 0.085, 0.803, 0.48, 0.032, 0.04, T.WINE)
+    T.lozenge(p, 0, 0.719, 0.48, 0.099, 0.064, T.WINE)
+    p.gbox((0.966, 0.11, 0.966), (0, 0.32, 0), T.PETROL)
+    T.band(p, 0, 0, 1.704, 0.255, 0.084, K.GOLD, 8)
+    return T.finish(p)
 
 
 def town_wall(name):
@@ -556,26 +722,34 @@ def town_wall(name):
     top to 1.4 m, a stone post with a round cap at its west end (pieces join end to end). Budget 80."""
     p = K.KPiece(name)
     p.gbox((2.0, 0.7, 0.4), (0, 0.35, 0), K.STONE)
-    p.gbox((0.5, 1.45, 0.5), (-1.0, 0.725, 0), K.STONE_DARK)
-    p.gcyl(0.28, 0.0, 0.22, (-1.0, 1.45, 0), K.STONE, sides=4)
+    p.gbox((0.5, 1.45, 0.5), (-1.0, 0.725, 0), hexc("44545A"))
+    p.gcyl(0.28, 0.0, 0.22, (-1.0, 1.45, 0), T.COPPER, sides=4)
     p.gbox((1.5, 0.05, 0.05), (0.0, 1.35, 0), K.IRON)
     for k in range(3):
         p.gbox((0.04, 0.65, 0.04), (-0.4 + k * 0.45, 1.02, 0), K.IRON)
-    return p.finish()
+
+    return T.finish(p)
 
 
 def flatboat(name):
     p = K.KPiece(name)
     p.gbox((5.0, 0.5, 2.0), (0, 0.25, 0), K.WOOD, bevel=0.06)
     p.gbox((4.8, 0.05, 1.8), (0, 0.5, 0), K.WOOD_LIGHT)
-    p.gbox((1.8, 1.0, 1.4), (-0.8, 1.0, 0), K.WOOD_DARK)
-    p.groof(-1.9, 0.3, 0.8, -0.8, 1.5, 1.85, K.WOOD)
+    p.gbox((1.8, 1.0, 1.4), (-0.8, 1.0, 0), T.PETROL)
+    p.groof(-1.9, 0.3, 0.8, -0.8, 1.5, 1.85, T.WINE)
     p.gbox((0.4, 0.3, 0.02), (-0.8, 1.1, 0.71), K.GOLD, glow=True)
     p.gbeam((2.0, 0.6, 0), (3.6, 0.2, 0.0), 0.08, K.WOOD_DARK)
     for (x, z) in ((1.2, 0.5), (1.6, -0.4)):
         p.gcyl(0.25, 0.25, 0.5, (x, 0.52, z), K.WOOD, sides=8)
     p.gcyl(0.2, 0.2, 0.1, (0.9, 0.52, -0.6), hexc("C9A870"), sides=8)
-    return p.finish()
+    for x, z in ((1.2, 0.5), (1.6, -0.4)):
+        for y in (0.62, 0.89):
+            T.band(p, x, z, y, 0.255, 0.07, T.INK, 8)
+    for sign in (-1, 1):
+        p.gbox((4.85, 0.085, 0.08), (0, 0.55, sign * 0.91), T.COPPER)
+    for z in (-0.38, 0.38):
+        p.gpane((0.105, 1.11, z), (0, 0, -0.22), (0, 0.18, 0), T.INK, T.GLASS)
+    return T.finish(p)
 
 
 
